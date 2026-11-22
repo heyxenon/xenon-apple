@@ -1,0 +1,35 @@
+name: Xenon
+options:
+  bundleIdPrefix: dev.xenon
+  deploymentTarget: { iOS: "17.0", macOS: "15.0" }
+targetTemplates:
+  App:
+    type: application
+    sources: [Shared]
+    dependencies:
+      # Built from shared/libxenon: gomobile bind -target=ios,macos -o ../../apple/Vendor/Xenon.xcframework ./bind
+      - framework: Vendor/Xenon.xcframework
+        embed: false
+      - sdk: libresolv.tbd
+    info:
+      path: build/Info-${target_name}.plist
+      properties:
+        CFBundleDisplayName: Xenon
+        UILaunchScreen: {}
+targets:
+  XenonMac:
+    platform: macOS
+    templates: [App]
+    settings:
+      base:
+        PRODUCT_NAME: Xenon
+        PRODUCT_MODULE_NAME: XenonApp
+        PRODUCT_BUNDLE_IDENTIFIER: dev.xenon.mac
+  XenonPhone:
+    platform: iOS
+    templates: [App]
+    settings:
+      base:
+        PRODUCT_NAME: Xenon
+        PRODUCT_MODULE_NAME: XenonApp
+        PRODUCT_BUNDLE_IDENTIFIER: dev.xenon.phone
