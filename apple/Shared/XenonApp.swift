@@ -30,6 +30,11 @@ struct Screen: View {
             } else {
                 Text("Joining…")
             }
+            if device.choosing {
+                ModelPicker(providers: device.models(), onPicked: device.use)
+            } else {
+                ChatView(chat: device.chat) { device.choosing = true }
+            }
         }
         .padding(24)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -54,6 +59,8 @@ final class Device: NSObject, BindHostProtocol {
     var link: URL?
     var name: String?
     var peers: [Peer] = []
+    var choosing = false
+    let chat = Chat()
     @ObservationIgnored private var xenon: BindXenon?
 
     override init() {
@@ -62,19 +69,28 @@ final class Device: NSObject, BindHostProtocol {
     }
 
     private func start() {
-        let settings: [String: String] = [
+        var settings: [String: Any] = [
             "dir": URL.applicationSupportDirectory.appending(path: "Xenon/network").path,
             "hostname": hostname,
             "label": label,
             "kind": kind,
             "platform": platform,
+            "zone": TimeZone.current.identifier,
         ]
+        let picked = UserDefaults.standard
+        if let provider = picked.string(forKey: "provider"), let key = try? keys.string(forKey: provider) {
+            settings["model"] = ["provider": provider, "name": picked.string(forKey: "model") ?? "", "key": key]
+        } else {
+            choosing = true
+        }
         var failed: NSError?
-        guard let xenon = BindNew(String(data: try! JSONEncoder().encode(settings), encoding: .utf8), self, &failed) else {
+        let json = try! JSONSerialization.data(withJSONObject: settings)
+        guard let xenon = BindNew(String(decoding: json, as: UTF8.self), self, &failed) else {
             error = failed?.localizedDescription
             return
         }
         self.xenon = xenon
+        chat.xenon = xenon
         Thread {
             do {
                 try xenon.start()
@@ -82,6 +98,22 @@ final class Device: NSObject, BindHostProtocol {
                 DispatchQueue.main.async { self.error = error.localizedDescription }
             }
         }.start()
+    }
+
+    func models() -> [Provider] {
+        guard let json = try? xenon?.call("models", args: "{}") else { return [] }
+        return (try? JSONDecoder().decode([Provider].self, from: Data(json.utf8))) ?? []
+    }
+
+    // use saves the picked model and restarts xenon, which reads it at startup.
+    func use(provider: String, model: String, key: String) throws {
+        try keys.setString(key, forKey: provider)
+        UserDefaults.standard.set(provider, forKey: "provider")
+        UserDefaults.standard.set(model, forKey: "model")
+        choosing = false
+        name = nil
+        xenon?.stop()
+        start()
     }
 
     func event(_ topic: String?, body: String?) {
@@ -99,6 +131,8 @@ final class Device: NSObject, BindHostProtocol {
                 name = nil
                 xenon?.stop()
                 start() // signs in again
+            case "step", "done":
+                chat.onEvent(topic ?? "", body)
             default:
                 break
             }
@@ -117,3 +151,16 @@ private let label = UIDevice.current.name
 private let kind = "phone"
 private let platform = "ios"
 #endif
+
+// gomobile returns a non-optional string with an error pointer, which Swift
+// doesn't import as throwing.
+extension BindXenon {
+    func call(_ name: String, args: String) throws -> String {
+        var error: NSError?
+        let result = call(name, args: args, error: &error)
+        if let error {
+            throw error
+        }
+        return result
+    }
+}
