@@ -74,6 +74,7 @@ final class Device: NSObject, BindHostProtocol {
             error = failed?.localizedDescription
             return
         }
+        announce(xenon)
         self.xenon = xenon
         Thread {
             do {
@@ -82,6 +83,18 @@ final class Device: NSObject, BindHostProtocol {
                 DispatchQueue.main.async { self.error = error.localizedDescription }
             }
         }.start()
+    }
+
+    // announce tells the other devices what this one can do for control: a Mac
+    // can be a buddy; an iPhone, iPad or watch can't.
+    private func announce(_ xenon: BindXenon) {
+        #if os(macOS)
+        xenon.setBuddy(true)
+        #endif
+    }
+
+    func radio(_ op: String?) throws {
+        throw NSError(domain: "xenon", code: 1, userInfo: [NSLocalizedDescriptionKey: "This device can't be a keyboard yet."])
     }
 
     func event(_ topic: String?, body: String?) {
