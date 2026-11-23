@@ -97,6 +97,10 @@ final class Device: NSObject, BindHostProtocol {
         throw NSError(domain: "xenon", code: 1, userInfo: [NSLocalizedDescriptionKey: "This device can't be a keyboard yet."])
     }
 
+    func press(_ input: String?) throws {
+        throw NSError(domain: "xenon", code: 1, userInfo: [NSLocalizedDescriptionKey: "This device can't press on itself yet."])
+    }
+
     func event(_ topic: String?, body: String?) {
         let body = Data((body ?? "").utf8)
         DispatchQueue.main.async { [self] in
