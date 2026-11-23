@@ -7,7 +7,8 @@ targetTemplates:
     type: application
     sources: [Shared]
     dependencies:
-      # Built from shared/libxenon: gomobile bind -target=ios,macos -o ../../apple/Vendor/Xenon.xcframework ./bind
+      # Built from shared/libxenon: gomobile bind -target=ios,macos -tags ts_omit_peerapiserver -o ../../apple/Vendor/Xenon.xcframework ./bind
+      # (the tag leaves out tsnet's peer API, which xenon doesn't use and which listens on a real port here)
       - framework: Vendor/Xenon.xcframework
         embed: false
       - sdk: libresolv.tbd
@@ -20,6 +21,10 @@ targets:
   XenonMac:
     platform: macOS
     templates: [App]
+    sources: [Mac]
+    info:
+      properties:
+        NSBluetoothAlwaysUsageDescription: "Xenon makes this Mac a keyboard and mouse for another of your devices when you ask it to."
     settings:
       base:
         PRODUCT_NAME: Xenon
