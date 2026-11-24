@@ -22,7 +22,7 @@ struct Actions: View {
             Button("Forget") { device.forget(peer.name) }
         } else if device.state.buddy, ["ios", "ipados"].contains(peer.state.platform) {
             Button("Be its keyboard") {
-                bluetooth = peer.state.bluetooth
+                bluetooth = ""
                 asking = true
             }
             .alert("Be \(peer.name)'s keyboard", isPresented: $asking) {

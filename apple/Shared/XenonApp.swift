@@ -138,7 +138,6 @@ final class Device: NSObject, BindHostProtocol {
     struct State: Decodable {
         var platform = ""
         var presses = false
-        var bluetooth = ""
         var buddy = false
         var buddyFor: [String]? // null while it is no one's keyboard
         var sharing = false
