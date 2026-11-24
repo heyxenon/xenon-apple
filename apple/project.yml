@@ -26,6 +26,10 @@ targetTemplates:
       properties:
         CFBundleDisplayName: Xenon
         UILaunchScreen: {}
+        NSCalendarsFullAccessUsageDescription: Xenon reads and adds events when you ask.
+        NSRemindersFullAccessUsageDescription: Xenon reads and adds reminders when you ask.
+        NSContactsUsageDescription: Xenon finds people when you ask.
+        NSLocationWhenInUseUsageDescription: Xenon tells you where you are when you ask.
 targets:
   XenonMac:
     platform: macOS
