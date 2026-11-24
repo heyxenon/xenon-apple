@@ -2,16 +2,25 @@ name: Xenon
 options:
   bundleIdPrefix: dev.xenon
   deploymentTarget: { iOS: "17.0", macOS: "15.0" }
+packages:
+  Valet:
+    url: https://github.com/square/Valet
+    from: 5.1.0
 targetTemplates:
   App:
     type: application
     sources: [Shared]
     dependencies:
-      # Built from shared/libxenon: gomobile bind -target=ios,macos -tags ts_omit_peerapiserver -o ../../apple/Vendor/Xenon.xcframework ./bind
-      # (the tag leaves out tsnet's peer API, which xenon doesn't use and which listens on a real port here)
+      # Built by shared/libxenon/build.sh apple.
       - framework: Vendor/Xenon.xcframework
         embed: false
       - sdk: libresolv.tbd
+      - package: Valet
+    entitlements:
+      path: build/${target_name}.entitlements
+      properties:
+        # Valet keeps API keys in the data protection keychain, which needs it.
+        keychain-access-groups: [$(AppIdentifierPrefix)dev.xenon]
     info:
       path: build/Info-${target_name}.plist
       properties:
