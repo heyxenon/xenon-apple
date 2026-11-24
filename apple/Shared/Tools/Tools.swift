@@ -24,6 +24,7 @@ enum Tools {
         DeviceState(),
         Drag(elements: elements),
         ListApps(),
+        ListWindows(),
         PressKey(elements: elements),
         ReadScreen(elements: elements),
         RunCommand(),
