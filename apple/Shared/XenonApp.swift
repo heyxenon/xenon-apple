@@ -8,6 +8,9 @@ struct XenonApp: App {
     var body: some Scene {
         WindowGroup {
             Screen(device: device)
+                #if os(iOS)
+                .onOpenURL(perform: RunShortcut.returned)
+                #endif
         }
     }
 }

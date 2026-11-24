@@ -41,4 +41,70 @@ struct RunShortcut: Tool {
         return ["output": text.trimmingCharacters(in: .whitespacesAndNewlines)]
     }
 }
+#else
+import UIKit
+
+// The Shortcuts app's x-callback-url runs the shortcut, after the person
+// allows it, and calls back to xenon://shortcut/… with its text.
+struct RunShortcut: Tool {
+    let name = "run_shortcut"
+    private let limit = Duration.seconds(60)
+
+    // waiting is the run that waits for the Shortcuts app to call back.
+    @MainActor private static var waiting: CheckedContinuation<[String: Any], Error>?
+
+    func run(_ args: [String: Any]) async throws -> [String: Any] {
+        guard let shortcut = args["name"] as? String else {
+            throw ToolError("name is missing.")
+        }
+        guard Self.waiting == nil else {
+            throw ToolError("Another shortcut is still running.")
+        }
+        guard await allowed("Run the shortcut “\(shortcut)”?") else {
+            throw ToolError("The person didn't allow the shortcut “\(shortcut)”.")
+        }
+        var query = [URLQueryItem(name: "name", value: shortcut)]
+        if let input = args["input"] as? String {
+            query += [URLQueryItem(name: "input", value: "text"), URLQueryItem(name: "text", value: input)]
+        }
+        for answer in ["success", "error", "cancel"] {
+            query.append(URLQueryItem(name: "x-\(answer)", value: "xenon://shortcut/\(answer)"))
+        }
+        var link = URLComponents(string: "shortcuts://x-callback-url/run-shortcut")!
+        link.queryItems = query
+        guard await UIApplication.shared.open(link.url!) else {
+            throw ToolError("The Shortcuts app isn't on this phone.")
+        }
+        let timeout = Task {
+            try await Task.sleep(for: limit)
+            Self.finish(.failure(ToolError("The shortcut didn't finish within a minute.")))
+        }
+        defer { timeout.cancel() }
+        return try await withCheckedThrowingContinuation { Self.waiting = $0 }
+    }
+
+    // returned takes the Shortcuts app's call back to xenon://shortcut/….
+    @MainActor
+    static func returned(_ url: URL) {
+        guard url.host == "shortcut" else { return }
+        let query = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
+        func value(_ name: String) -> String {
+            query.first { $0.name == name }?.value ?? ""
+        }
+        switch url.lastPathComponent {
+        case "success":
+            finish(.success(["output": value("result")]))
+        case "cancel":
+            finish(.failure(ToolError("The shortcut was cancelled.")))
+        default:
+            finish(.failure(ToolError("The shortcut failed: \(value("errorMessage"))")))
+        }
+    }
+
+    @MainActor
+    private static func finish(_ result: Result<[String: Any], Error>) {
+        waiting?.resume(with: result)
+        waiting = nil
+    }
+}
 #endif
