@@ -23,6 +23,7 @@ enum Tools {
         DeviceState(),
         ListApps(),
         RunCommand(),
+        RunShortcut(),
     ]
     #else
     private static let all: [any Tool] = [
