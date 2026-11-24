@@ -76,6 +76,7 @@ final class Device: NSObject, BindHostProtocol {
             "kind": kind,
             "platform": platform,
             "zone": TimeZone.current.identifier,
+            "tools": Tools.names,
         ]
         let picked = UserDefaults.standard
         if let provider = picked.string(forKey: "provider"), let key = try? keys.string(forKey: provider) {
@@ -116,6 +117,22 @@ final class Device: NSObject, BindHostProtocol {
         start()
     }
 
+    // runTool answers a "tool" event with the tool's result or error.
+    private func runTool(_ body: Data) {
+        guard let call = try? JSONSerialization.jsonObject(with: body) as? [String: Any],
+              let id = call["id"] as? String, let name = call["name"] as? String else { return }
+        Task { @MainActor in
+            var answer: [String: Any] = ["id": id]
+            do {
+                answer["result"] = try await Tools.run(name, call["arguments"] as? [String: Any] ?? [:])
+            } catch {
+                answer["error"] = error.localizedDescription
+            }
+            let json = try! JSONSerialization.data(withJSONObject: answer)
+            _ = try? xenon?.call("result", args: String(decoding: json, as: UTF8.self))
+        }
+    }
+
     func event(_ topic: String?, body: String?) {
         let body = Data((body ?? "").utf8)
         DispatchQueue.main.async { [self] in
@@ -133,6 +150,8 @@ final class Device: NSObject, BindHostProtocol {
                 start() // signs in again
             case "step", "done":
                 chat.onEvent(topic ?? "", body)
+            case "tool":
+                runTool(body)
             default:
                 break
             }

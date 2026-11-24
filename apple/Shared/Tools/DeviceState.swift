@@ -1,0 +1,50 @@
+#if os(macOS)
+import AppKit
+import IOKit.ps
+
+struct DeviceState: Tool {
+    let name = "device_state"
+
+    func run(_: [String: Any]) -> [String: Any] {
+        let workspace = NSWorkspace.shared
+        // The session only has this key while the screen is locked.
+        let session = CGSessionCopyCurrentDictionary() as? [String: Any]
+        var state: [String: Any] = [
+            "locked": session?["CGSSessionScreenIsLocked"] as? Bool ?? false,
+            "screensaver": workspace.runningApplications.contains { $0.bundleIdentifier == "com.apple.ScreenSaver.Engine" },
+        ]
+        if let app = workspace.frontmostApplication, let name = app.localizedName {
+            let version = app.bundleURL.flatMap(Bundle.init(url:))?.infoDictionary?["CFBundleShortVersionString"] as? String
+            state["in_front"] = [name, version].compactMap { $0 }.joined(separator: " ")
+        }
+        let info = IOPSCopyPowerSourcesInfo().takeRetainedValue()
+        let sources = IOPSCopyPowerSourcesList(info).takeRetainedValue() as [CFTypeRef]
+        let battery = sources.lazy
+            .compactMap { IOPSGetPowerSourceDescription(info, $0)?.takeUnretainedValue() as? [String: Any] }
+            .first { $0[kIOPSTypeKey] as? String == kIOPSInternalBatteryType }
+        if let battery {
+            state["battery"] = battery[kIOPSCurrentCapacityKey]
+            state["charging"] = battery[kIOPSIsChargingKey]
+        }
+        return state
+    }
+}
+#else
+import UIKit
+
+struct DeviceState: Tool {
+    let name = "device_state"
+
+    func run(_: [String: Any]) -> [String: Any] {
+        let device = UIDevice.current
+        device.isBatteryMonitoringEnabled = true
+        return [
+            "model": device.model,
+            "system": "\(device.systemName) \(device.systemVersion)",
+            "battery": Int(device.batteryLevel * 100),
+            "charging": [.charging, .full].contains(device.batteryState),
+            "low_power": ProcessInfo.processInfo.isLowPowerModeEnabled,
+        ]
+    }
+}
+#endif
