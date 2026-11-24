@@ -17,6 +17,7 @@ targetTemplates:
       properties:
         CFBundleDisplayName: Xenon
         UILaunchScreen: {}
+        NSLocalNetworkUsageDescription: "Xenon connects straight to your other devices on this network, so their screens and control stay quick."
 targets:
   XenonMac:
     platform: macOS
