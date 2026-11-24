@@ -87,6 +87,24 @@ final class Elements {
         }
     }
 
+    // ref is the text itself when it's a ref on the latest screen. Otherwise
+    // the text is a label, looked up on the screen as it is now: the element
+    // with that label, or else the first whose label holds it, ignoring case.
+    func ref(for text: String) throws -> String {
+        if latest[text] != nil {
+            return text
+        }
+        _ = try read()
+        let refs = (0..<latest.count).map { "e\($0 + 1)" }
+        if let ref = refs.first(where: { latest[$0]!.label.caseInsensitiveCompare(text) == .orderedSame }) {
+            return ref
+        }
+        if let ref = refs.first(where: { latest[$0]!.label.localizedCaseInsensitiveContains(text) }) {
+            return ref
+        }
+        throw ToolError("Nothing called “\(text)” is on the screen.")
+    }
+
     func find(_ ref: String) throws -> Element {
         guard let element = latest[ref] else {
             throw ToolError("There is no \(ref) on the latest screen. Read the screen again.")
