@@ -19,6 +19,31 @@ enum Input {
         post(.leftMouseUp, at: point)
     }
 
+    // type posts text as key events to the app with pid. One key event carries
+    // at most 20 UTF-16 units, so longer text goes in pieces, whole characters
+    // each.
+    static func type(_ text: String, to pid: pid_t) {
+        var piece: [UniChar] = []
+        for character in text {
+            let units = Array(String(character).utf16)
+            if piece.count + units.count > 20 {
+                typePiece(piece, to: pid)
+                piece = []
+            }
+            piece += units
+        }
+        typePiece(piece, to: pid)
+    }
+
+    private static func typePiece(_ units: [UniChar], to pid: pid_t) {
+        guard !units.isEmpty else { return }
+        for down in [true, false] {
+            let event = CGEvent(keyboardEventSource: nil, virtualKey: 0, keyDown: down)
+            event?.keyboardSetUnicodeString(stringLength: units.count, unicodeString: units)
+            event?.postToPid(pid)
+        }
+    }
+
     private static func post(_ type: CGEventType, at point: CGPoint) {
         CGEvent(mouseEventSource: nil, mouseType: type, mouseCursorPosition: point, mouseButton: .left)?.post(tap: .cghidEventTap)
     }
