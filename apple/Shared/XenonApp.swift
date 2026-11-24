@@ -223,7 +223,7 @@ final class Device: NSObject, BindHostProtocol {
         } else {
             Task { @MainActor [self] in
                 do {
-                    let started = try await Sharing(sent: { [xenon] in try? xenon?.shareFrame($0, micros: $1) }, stopped: { self.share(false) })
+                    let started = try await Sharing(sent: { [xenon] in xenon?.shareFrame($0, micros: $1) }, stopped: { self.share(false) })
                     sharing?.stop()
                     sharing = started
                     call("share", ["on": true]) { _ in self.readState() }
