@@ -26,6 +26,7 @@ enum Tools {
         FocusWindow(elements: elements),
         ListApps(),
         ListWindows(),
+        OpenApp(elements: elements),
         PressKey(elements: elements),
         ReadScreen(elements: elements),
         RunCommand(),
