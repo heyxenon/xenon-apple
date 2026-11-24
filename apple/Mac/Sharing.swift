@@ -7,6 +7,8 @@ import VideoToolbox
 final class Sharing: NSObject, SCStreamOutput, SCStreamDelegate {
     private static let longest: CGFloat = 1920 // pixels on the long side
     private static let framesPerSecond = 30
+    private static let bitRate = 8_000_000
+    private static let keyFrameSeconds = 2 // at least this often, so a watcher that lost the picture gets it back
     private let queue = DispatchQueue(label: "xenon-share")
     private let width, height: Int
     private let sent: (Data, Int64) -> Void
@@ -104,9 +106,9 @@ final class Sharing: NSObject, SCStreamOutput, SCStreamDelegate {
                 kVTCompressionPropertyKey_RealTime: true,
                 kVTCompressionPropertyKey_ProfileLevel: kVTProfileLevel_H264_ConstrainedBaseline_AutoLevel,
                 kVTCompressionPropertyKey_AllowFrameReordering: false,
-                kVTCompressionPropertyKey_MaxKeyFrameIntervalDuration: 2,
+                kVTCompressionPropertyKey_MaxKeyFrameIntervalDuration: Self.keyFrameSeconds,
                 kVTCompressionPropertyKey_ExpectedFrameRate: Self.framesPerSecond,
-                kVTCompressionPropertyKey_AverageBitRate: 8_000_000,
+                kVTCompressionPropertyKey_AverageBitRate: Self.bitRate,
             ] as CFDictionary)
         }
         return made
