@@ -11,7 +11,7 @@ targetTemplates:
     type: application
     sources: [Shared]
     dependencies:
-      # Built from shared/libxenon: gomobile bind -target=ios,macos -o ../../apple/Vendor/Xenon.xcframework ./bind
+      # Built by shared/libxenon/build.sh apple.
       - framework: Vendor/Xenon.xcframework
         embed: false
       - sdk: libresolv.tbd
