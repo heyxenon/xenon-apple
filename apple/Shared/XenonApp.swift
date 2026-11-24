@@ -87,6 +87,7 @@ struct Screen: View {
                         Actions(device: device, peer: peer)
                     }
                 }
+                Pairings(device: device)
                 #if os(macOS)
                 if !device.state.presses {
                     HStack {
@@ -143,11 +144,28 @@ final class Device: NSObject, BindHostProtocol {
         var sharing = false
     }
 
+    // ControlView is who controls this device and what it controls, each
+    // through a pairing. A list is null while it has no rows.
+    struct ControlView: Decodable {
+        var controlling: [Row]?
+        var controlled: [Row]?
+        var hint = ""
+    }
+
+    struct Row: Decodable, Identifiable {
+        let device: String
+        let online: Bool
+        let paired: Bool
+        let busy: String // the device controlling through this pairing now, or ""
+        var id: String { device }
+    }
+
     var error: String?
     var link: URL?
     var name: String?
     var state = State() // this device's own, as the others see it
     var peers: [Peer] = []
+    var control = ControlView()
     var said: String?
     var controlled: String? // the device this one presses on now
     var watched: String? // the device whose screen shows here now
@@ -276,7 +294,7 @@ final class Device: NSObject, BindHostProtocol {
         }.start()
     }
 
-    // readState reads this device's own state, which no event brings. It
+    // readState reads this device's own state now, before its event. It
     // never waits for the radio, so it may run on the main thread.
     func readState() {
         let own = xenon?.call("state", args: nil, error: nil) ?? ""
@@ -312,6 +330,10 @@ final class Device: NSObject, BindHostProtocol {
                 readState()
             case "peers":
                 peers = (try? JSONDecoder().decode([Peer].self, from: body)) ?? []
+            case "state":
+                state = (try? JSONDecoder().decode(State.self, from: body)) ?? State()
+            case "control":
+                control = (try? JSONDecoder().decode(ControlView.self, from: body)) ?? ControlView()
             case "released":
                 if controlled == (try? JSONDecoder().decode([String: String].self, from: body))?["target"] {
                     controlled = nil
@@ -352,9 +374,11 @@ private let hostname = (Host.current().localizedName ?? "mac").lowercased().filt
 private let label = Host.current().localizedName ?? "Mac"
 private let kind = "laptop"
 private let platform = "macos"
+let model = "Mac"
 #else
 private let hostname = "iphone"
 private let label = UIDevice.current.name
 private let kind = "phone"
 private let platform = "ios"
+let model = "iPhone"
 #endif

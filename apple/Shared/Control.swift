@@ -1,13 +1,11 @@
 import AVFoundation
 import SwiftUI
 
-// Actions are what this device can do with peer: press on it, watch its
-// screen, and be its Bluetooth keyboard, which only a Mac can.
+// Actions are what this device can do with peer: press on it and watch its
+// screen.
 struct Actions: View {
     let device: Device
     let peer: Device.Peer
-    @State private var asking = false
-    @State private var bluetooth = ""
 
     var body: some View {
         if peer.online, peer.state.platform.isEmpty, !device.pressable(peer) { // its Xenon is closed, so it tells nothing
@@ -21,20 +19,65 @@ struct Actions: View {
                 Button("Watch") { device.watch(peer.name) }
             }
         }
-        if device.state.buddyFor?.contains(peer.name) == true {
-            Button("Forget") { device.forget(peer.name) }
-        } else if device.state.buddy, ["ios", "ipados"].contains(peer.state.platform) {
-            Button("Be its keyboard") {
-                bluetooth = ""
-                asking = true
+    }
+}
+
+// Pairings show who controls this device and what it controls, each through
+// a Bluetooth pairing.
+struct Pairings: View {
+    let device: Device
+
+    var body: some View {
+        section("Controls this \(model)", device.control.controlling, buddy: true)
+        section("This \(model) controls", device.control.controlled, buddy: false)
+        if !device.control.hint.isEmpty {
+            Text(device.control.hint)
+        }
+    }
+
+    @ViewBuilder
+    private func section(_ title: String, _ rows: [Device.Row]?, buddy: Bool) -> some View {
+        if let rows, !rows.isEmpty {
+            Text(title).font(.headline)
+            ForEach(rows) { Pairing(device: device, row: $0, buddy: buddy) }
+        }
+    }
+}
+
+// Pairing is one row of Pairings: a buddy row is a device that controls this
+// one, any other a device this one controls. Neither an iPhone nor a Mac can
+// tell its own Bluetooth name, so a buddy pairing asks for it too.
+struct Pairing: View {
+    let device: Device
+    let row: Device.Row
+    let buddy: Bool
+    @State private var asking = false
+    @State private var bluetooth = ""
+
+    var body: some View {
+        HStack {
+            Text(row.device).foregroundStyle(row.online ? .primary : .secondary)
+            if row.paired {
+                Text("Paired").foregroundStyle(.secondary)
+                if !buddy || row.online { // a buddy forgets this device itself, so it has to be online to
+                    Button("Forget") { buddy ? device.forget(device.name ?? "", buddy: row.device) : device.forget(row.device) }
+                }
+            } else if row.online {
+                Button("Pair") {
+                    bluetooth = ""
+                    asking = true
+                }
+                .alert(buddy ? "This \(model)'s Bluetooth name" : "Be \(row.device)'s keyboard", isPresented: $asking) {
+                    TextField(buddy ? "Bluetooth name" : "Its Bluetooth name", text: $bluetooth)
+                    Button("Pair") { buddy ? device.pair(device.name ?? "", bluetooth, buddy: row.device) : device.pair(row.device, bluetooth) }
+                    Button("Cancel", role: .cancel) {}
+                } message: {
+                    Text(buddy ? "It is the name in Settings › General › About › Name. Open Settings › Bluetooth here and keep it open." : "It is the name in Settings › General › About on \(row.device). Open Settings › Bluetooth there and keep it open.")
+                }
             }
-            .alert("Be \(peer.name)'s keyboard", isPresented: $asking) {
-                TextField("Its Bluetooth name", text: $bluetooth)
-                Button("Pair") { device.pair(peer.name, bluetooth) }
-                Button("Cancel", role: .cancel) {}
-            } message: {
-                Text("It is the name in Settings › General › About on \(peer.name). Open Settings › Bluetooth there and keep it open.")
-            }
+        }
+        if !row.busy.isEmpty {
+            Text(buddy ? "\(row.busy) is controlling this \(model) through it" : "\(row.busy) is controlling it").foregroundStyle(.secondary)
         }
     }
 }
@@ -136,17 +179,17 @@ extension Device {
     }
 
     // pair makes this Mac peer's Bluetooth keyboard once the person accepts
-    // on both.
-    func pair(_ peer: String, _ bluetooth: String) {
-        call("pair", ["device": peer, "bluetooth": bluetooth]) { ok in
+    // on both; with buddy, it asks buddy to be the keyboard of peer, this device.
+    func pair(_ peer: String, _ bluetooth: String, buddy: String = "") {
+        call("pair", ["device": peer, "bluetooth": bluetooth, "buddy": buddy]) { ok in
             if ok { self.said = nil }
             self.readState()
         }
-        said = "Tap Pair on \(peer) when it asks, and Connect here if this Mac asks."
+        said = buddy.isEmpty ? "Tap Pair on \(peer) when it asks, and Connect here if this Mac asks." : "Tap Pair here when it asks, and on \(buddy) if it asks."
     }
 
-    func forget(_ peer: String) {
-        call("forget", ["device": peer]) { _ in self.readState() }
+    func forget(_ peer: String, buddy: String = "") {
+        call("forget", ["device": peer, "buddy": buddy]) { _ in self.readState() }
     }
 }
 
