@@ -34,6 +34,7 @@ enum Tools {
         AddEvent(),
         AddReminder(),
         DeviceState(),
+        FindContacts(),
         ListEvents(),
         ListReminders(),
     ]
