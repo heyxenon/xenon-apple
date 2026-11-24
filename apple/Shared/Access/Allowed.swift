@@ -11,4 +11,19 @@ func allowed(_ question: String) async -> Bool {
     alert.addButton(withTitle: "Don't Allow")
     return alert.runModal() == .alertFirstButtonReturn
 }
+#else
+import UIKit
+
+// allowed asks the person, in a stock alert, whether a tool may go ahead.
+@MainActor
+func allowed(_ question: String) async -> Bool {
+    let scene = UIApplication.shared.connectedScenes.first as? UIWindowScene
+    guard let screen = scene?.keyWindow?.rootViewController else { return false }
+    return await withCheckedContinuation { answer in
+        let alert = UIAlertController(title: question, message: nil, preferredStyle: .alert)
+        alert.addAction(UIAlertAction(title: "Allow", style: .default) { _ in answer.resume(returning: true) })
+        alert.addAction(UIAlertAction(title: "Don't Allow", style: .cancel) { _ in answer.resume(returning: false) })
+        screen.present(alert, animated: true)
+    }
+}
 #endif
