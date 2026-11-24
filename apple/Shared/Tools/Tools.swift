@@ -32,6 +32,7 @@ enum Tools {
         Tap(elements: elements),
         TapAt(elements: elements),
         TypeText(elements: elements),
+        Zoom(elements: elements),
     ]
     #else
     private static let all: [any Tool] = [

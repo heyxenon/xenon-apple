@@ -80,6 +80,16 @@ enum Input {
         wheel?.post(tap: .cghidEventTap)
     }
 
+    // zoom turns the wheel three notches at point with cmd held, which zooms
+    // maps, Preview and many other apps. There is no public way to pinch.
+    static func zoom(closer: Bool, at point: CGPoint) {
+        post(.mouseMoved, at: point)
+        let wheel = CGEvent(scrollWheelEvent2Source: nil, units: .line, wheelCount: 1, wheel1: closer ? 3 : -3, wheel2: 0, wheel3: 0)
+        wheel?.location = point
+        wheel?.flags = .maskCommand
+        wheel?.post(tap: .cghidEventTap)
+    }
+
     // type posts text as key events to the app with pid. One key event carries
     // at most 20 UTF-16 units, so longer text goes in pieces, whole characters
     // each.
