@@ -37,6 +37,7 @@ enum Tools {
         FindContacts(),
         ListEvents(),
         ListReminders(),
+        WhereAmI(),
     ]
     #endif
 
