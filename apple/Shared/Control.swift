@@ -10,6 +10,9 @@ struct Actions: View {
     @State private var bluetooth = ""
 
     var body: some View {
+        if peer.online, peer.state.platform.isEmpty, !device.pressable(peer) { // its Xenon is closed, so it tells nothing
+            Text("Open Xenon on it to use it.").foregroundStyle(.secondary)
+        }
         if device.remote == nil {
             if device.pressable(peer) {
                 Button("Control") { device.control(peer) }
@@ -80,6 +83,9 @@ struct Remote: View {
                             .allowsHitTesting(false)
                     }
                 }
+            if let said = device.said {
+                Text(said).padding(12)
+            }
         }
         .interactiveDismissDisabled(device.controlled != nil) // a drag on the picture is for the device controlled
         #if os(macOS)

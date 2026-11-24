@@ -319,6 +319,7 @@ final class Device: NSObject, BindHostProtocol {
                 }
             case "unwatched":
                 if watched == (try? JSONDecoder().decode([String: String].self, from: body))?["device"] {
+                    said = said ?? watched.map { "\($0) stopped sharing its screen." } // a watch that failed already said why
                     watched = nil
                 }
             #if os(macOS)
