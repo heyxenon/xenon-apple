@@ -13,7 +13,7 @@ struct Actions: View {
             if device.pressable(peer) {
                 Button("Control") { device.control(peer) }
             }
-            if peer.state.sharing {
+            if ["android", "macos"].contains(peer.state.platform) { // one not sharing is asked to
                 Button("Watch") { device.watch(peer.name) }
             }
         }

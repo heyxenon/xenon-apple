@@ -220,6 +220,7 @@ final class Device: NSObject, BindHostProtocol {
             call("share", ["on": false]) { _ in self.readState() }
         } else if !CGRequestScreenCaptureAccess() {
             said = "Allow Xenon in System Settings › Privacy & Security › Screen & System Audio Recording."
+            call("share", ["on": false]) // so a device waiting to watch hears no
         } else {
             Task { @MainActor [self] in
                 do {
@@ -229,6 +230,7 @@ final class Device: NSObject, BindHostProtocol {
                     call("share", ["on": true]) { _ in self.readState() }
                 } catch {
                     said = error.localizedDescription
+                    call("share", ["on": false])
                 }
             }
         }
@@ -321,6 +323,10 @@ final class Device: NSObject, BindHostProtocol {
                     watched = nil
                 }
             #if os(macOS)
+            case "asked": // a device wants to watch: shares once Screen Recording is allowed, else asks for it
+                share(true)
+            case "unshare":
+                share(false)
             case "encode":
                 sharing?.encode((try? JSONDecoder().decode([String: Bool].self, from: body))?["on"] == true)
             case "keyframe":
