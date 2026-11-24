@@ -31,6 +31,7 @@ enum Tools {
     ]
     #else
     private static let all: [any Tool] = [
+        AddEvent(),
         DeviceState(),
         ListEvents(),
     ]
