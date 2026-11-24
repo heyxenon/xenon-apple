@@ -1,0 +1,25 @@
+#if os(macOS)
+import AppKit
+
+// zoom zooms in or out at a place in the window in front, 0 to 1000 across it.
+struct Zoom: Tool {
+    let name = "zoom"
+    let needs = [Access.accessibility]
+    let elements: Elements
+
+    func run(_ args: [String: Any]) async throws -> [String: Any] {
+        guard let x = args["x"] as? Int, let y = args["y"] as? Int else {
+            throw ToolError("x and y are missing.")
+        }
+        let direction = args["direction"] as? String
+        guard direction == "in" || direction == "out" else {
+            throw ToolError("direction is in or out.")
+        }
+        let window = try FrontWindow()
+        let point = try window.point(x: x, y: y)
+        try await Input.front(window.element)
+        Input.zoom(closer: direction == "in", at: point)
+        return try await elements.settled().json
+    }
+}
+#endif
