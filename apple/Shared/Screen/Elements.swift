@@ -20,6 +20,15 @@ final class Elements {
         let elements: [String]
 
         var json: [String: Any] { ["in_front": inFront, "elements": elements] }
+
+        // shows is whether the text is in the window's name or an element's
+        // line, ignoring case.
+        func shows(_ text: String) -> Bool {
+            if inFront.localizedCaseInsensitiveContains(text) {
+                return true
+            }
+            return elements.contains { $0.localizedCaseInsensitiveContains(text) }
+        }
     }
 
     // mostElements bounds one screen, so a huge list or document can't flood the model.
@@ -60,6 +69,22 @@ final class Elements {
             screen = again
         }
         return screen
+    }
+
+    // waitFor reads the screen every half second until the text is on it, for
+    // at most 15 seconds, as old xenon did.
+    func waitFor(_ text: String) async throws -> View {
+        let until = ContinuousClock.now + .seconds(15)
+        while true {
+            let screen = try read()
+            if screen.shows(text) {
+                return screen
+            }
+            if ContinuousClock.now >= until {
+                throw ToolError("“\(text)” didn't appear within 15 seconds.")
+            }
+            try await Task.sleep(for: .milliseconds(500))
+        }
     }
 
     func find(_ ref: String) throws -> Element {
