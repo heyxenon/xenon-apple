@@ -45,6 +45,24 @@ enum Input {
         post(.leftMouseUp, at: point)
     }
 
+    // scroll turns the wheel five lines at point; up shows what is above.
+    static func scroll(_ direction: String, at point: CGPoint) throws {
+        var vertical: Int32 = 0
+        var horizontal: Int32 = 0
+        switch direction {
+        case "up": vertical = 5
+        case "down": vertical = -5
+        case "left": horizontal = 5
+        case "right": horizontal = -5
+        default: throw ToolError("direction is up, down, left or right.")
+        }
+        // The wheel turns whatever is under the pointer.
+        post(.mouseMoved, at: point)
+        let wheel = CGEvent(scrollWheelEvent2Source: nil, units: .line, wheelCount: 2, wheel1: vertical, wheel2: horizontal, wheel3: 0)
+        wheel?.location = point
+        wheel?.post(tap: .cghidEventTap)
+    }
+
     // type posts text as key events to the app with pid. One key event carries
     // at most 20 UTF-16 units, so longer text goes in pieces, whole characters
     // each.

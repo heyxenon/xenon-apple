@@ -27,6 +27,7 @@ enum Tools {
         ReadScreen(elements: elements),
         RunCommand(),
         RunShortcut(),
+        Scroll(elements: elements),
         Tap(elements: elements),
         TypeText(elements: elements),
     ]
