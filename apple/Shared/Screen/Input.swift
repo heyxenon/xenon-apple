@@ -49,6 +49,19 @@ enum Input {
         post(right ? .rightMouseUp : .leftMouseUp, at: point, button: button)
     }
 
+    // drag presses at start, moves to end over seconds, and lets go there.
+    static func drag(from start: CGPoint, to end: CGPoint, seconds: Double) async throws {
+        let steps = max(1, Int(seconds * 60))
+        post(.leftMouseDown, at: start)
+        for step in 1...steps {
+            let part = Double(step) / Double(steps)
+            let point = CGPoint(x: start.x + (end.x - start.x) * part, y: start.y + (end.y - start.y) * part)
+            post(.leftMouseDragged, at: point)
+            try await Task.sleep(for: .seconds(seconds / Double(steps)))
+        }
+        post(.leftMouseUp, at: end)
+    }
+
     // scroll turns the wheel five lines at point; up shows what is above.
     static func scroll(_ direction: String, at point: CGPoint) throws {
         var vertical: Int32 = 0
