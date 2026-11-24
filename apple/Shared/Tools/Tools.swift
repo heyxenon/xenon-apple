@@ -29,6 +29,7 @@ enum Tools {
         RunShortcut(),
         Scroll(elements: elements),
         Tap(elements: elements),
+        TapAt(elements: elements),
         TypeText(elements: elements),
     ]
     #else

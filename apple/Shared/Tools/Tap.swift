@@ -16,7 +16,7 @@ struct Tap: Tool {
         let pressed = element.press && AXUIElementPerformAction(element.ax, kAXPressAction as CFString) == .success
         if !pressed {
             try await Input.front(element.ax)
-            Input.click(at: CGPoint(x: element.frame.midX, y: element.frame.midY))
+            try await Input.click(at: CGPoint(x: element.frame.midX, y: element.frame.midY))
         }
         return try await elements.settled().json
     }
