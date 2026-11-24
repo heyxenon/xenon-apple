@@ -33,7 +33,7 @@ struct Screen: View {
             if device.choosing {
                 ModelPicker(providers: device.models(), onPicked: device.use)
             } else {
-                ChatView(chat: device.chat) { device.choosing = true }
+                ChatView(chat: device.chat, gate: device.gate) { device.choosing = true }
             }
         }
         .padding(24)
@@ -61,6 +61,7 @@ final class Device: NSObject, BindHostProtocol {
     var peers: [Peer] = []
     var choosing = false
     let chat = Chat()
+    let gate = Gate()
     @ObservationIgnored private var xenon: BindXenon?
 
     override init() {
@@ -124,7 +125,7 @@ final class Device: NSObject, BindHostProtocol {
         Task { @MainActor in
             var answer: [String: Any] = ["id": id]
             do {
-                answer["result"] = try await Tools.run(name, call["arguments"] as? [String: Any] ?? [:])
+                answer["result"] = try await Tools.run(name, call["arguments"] as? [String: Any] ?? [:], gate: gate)
             } catch {
                 answer["error"] = error.localizedDescription
             }

@@ -5,8 +5,15 @@ import Foundation
 protocol Tool {
     var name: String { get }
 
+    // needs is what the tool can't run without; Tools checks it first.
+    var needs: [Access] { get }
+
     // run returns the tool's result, or throws if it can't run.
     @MainActor func run(_ args: [String: Any]) async throws -> [String: Any]
+}
+
+extension Tool {
+    var needs: [Access] { [] }
 }
 
 // Tools are the tools this app offers, one per line in alphabetical order.
@@ -18,10 +25,11 @@ enum Tools {
     static var names: [String] { all.map(\.name) }
 
     @MainActor
-    static func run(_ name: String, _ args: [String: Any]) async throws -> [String: Any] {
+    static func run(_ name: String, _ args: [String: Any], gate: Gate) async throws -> [String: Any] {
         guard let tool = all.first(where: { $0.name == name }) else {
             throw ToolError("There is no tool named \(name).")
         }
+        try gate.require(tool.needs)
         return try await tool.run(args)
     }
 }

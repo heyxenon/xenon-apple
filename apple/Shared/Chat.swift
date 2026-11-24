@@ -62,6 +62,7 @@ final class Chat {
 
 struct ChatView: View {
     let chat: Chat
+    let gate: Gate
     let changeModel: () -> Void
     @State private var text = ""
 
@@ -79,6 +80,12 @@ struct ChatView: View {
                             if let error = turn.error {
                                 Text(error).foregroundStyle(.red)
                             }
+                        }
+                    }
+                    if !gate.missing.isEmpty && !chat.answering {
+                        Button("Continue") {
+                            gate.continued()
+                            chat.ask("Continue.")
                         }
                     }
                 }
