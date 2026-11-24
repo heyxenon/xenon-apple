@@ -34,6 +34,9 @@ targets:
   XenonPhone:
     platform: iOS
     templates: [App]
+    info:
+      properties:
+        UIBackgroundModes: [audio] # the picture in the corner over other apps plays only with audio on
     settings:
       base:
         PRODUCT_NAME: Xenon

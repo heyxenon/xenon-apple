@@ -1,4 +1,5 @@
 import AVFoundation
+import AVKit
 import SwiftUI
 
 // Player shows a watched screen's frames on layer as they come: H.264 in
@@ -30,11 +31,13 @@ final class Player {
         renderer.enqueue(Self.sample(pictures, format: format, key: key))
     }
 
+    // size is the picture's size in pixels, once a key frame has come.
+    var size: CGSize? { format.map { CMVideoFormatDescriptionGetPresentationDimensions($0, usePixelAspectRatio: false, useCleanAperture: true) } }
+
     // spot is where point is on the picture the layer shows in bounds, 0..1
     // across and down; without a picture, bounds stands for the whole screen.
     // A buddy doesn't clamp, and a drag can leave the picture.
     func spot(_ point: CGPoint, in bounds: CGRect) -> (x: CGFloat, y: CGFloat) {
-        let size = format.map { CMVideoFormatDescriptionGetPresentationDimensions($0, usePixelAspectRatio: false, useCleanAperture: true) }
         let shown = size.map { AVMakeRect(aspectRatio: $0, insideRect: bounds) } ?? bounds
         return (min(max((point.x - shown.minX) / shown.width, 0), 1), min(max((point.y - shown.minY) / shown.height, 0), 1))
     }
@@ -205,15 +208,25 @@ final class PictureView: UIView {
 
     private let device: Device
     private lazy var player = Player(layer as! AVSampleBufferDisplayLayer)
+    private lazy var corner = AVPictureInPictureController(contentSource: .init(sampleBufferDisplayLayer: player.layer, playbackDelegate: self))
     private var movedAt = 0.0
 
     init(_ device: Device) {
         self.device = device
         super.init(frame: .zero)
         device.player = player
+        if device.watched != nil { keepInCorner() }
     }
 
     required init?(coder: NSCoder) { nil }
+
+    // keepInCorner lets the picture go on in a small window over other apps
+    // once the person leaves xenon, which iOS allows only while audio plays.
+    private func keepInCorner() {
+        try? AVAudioSession.sharedInstance().setCategory(.playback, options: .mixWithOthers) // the person's music plays on
+        try? AVAudioSession.sharedInstance().setActive(true)
+        corner.canStartPictureInPictureAutomaticallyFromInline = true
+    }
 
     override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) { finger(touches.first!, down: true) }
     override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent?) { finger(touches.first!, down: true, moved: true) }
@@ -227,6 +240,24 @@ final class PictureView: UIView {
         movedAt = touch.timestamp
         let spot = player.spot(touch.location(in: self), in: bounds)
         device.send(["touch": ["finger": 0, "x": spot.x, "y": spot.y, "down": down]])
+    }
+}
+
+// The picture in the corner is live: it has no end, never pauses, and
+// can't skip.
+extension PictureView: AVPictureInPictureSampleBufferPlaybackDelegate {
+    func pictureInPictureController(_ controller: AVPictureInPictureController, setPlaying playing: Bool) {}
+
+    func pictureInPictureControllerTimeRangeForPlayback(_ controller: AVPictureInPictureController) -> CMTimeRange {
+        CMTimeRange(start: .negativeInfinity, duration: .positiveInfinity)
+    }
+
+    func pictureInPictureControllerIsPlaybackPaused(_ controller: AVPictureInPictureController) -> Bool { false }
+
+    func pictureInPictureController(_ controller: AVPictureInPictureController, didTransitionToRenderSize size: CMVideoDimensions) {}
+
+    func pictureInPictureController(_ controller: AVPictureInPictureController, skipByInterval interval: CMTime, completion: @escaping () -> Void) {
+        completion()
     }
 }
 #endif

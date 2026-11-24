@@ -1,3 +1,4 @@
+import AVFoundation
 import SwiftUI
 
 // Actions are what this device can do with peer: press on it, watch its
@@ -40,6 +41,7 @@ struct Remote: View {
     let device: Device
     #if os(macOS)
     @Environment(\.dismissWindow) private var dismissWindow
+    @State private var full: NSRect? // the window's frame while it is small
     #else
     @State private var typed = ""
     #endif
@@ -54,6 +56,9 @@ struct Remote: View {
                 } else if let watched = device.watched {
                     Text("Watching \(watched)")
                     Spacer()
+                    #if os(macOS)
+                    Button(full == nil ? "Small" : "Back to full", action: corner)
+                    #endif
                     Button("Stop watching", action: device.close)
                 }
             }
@@ -78,8 +83,13 @@ struct Remote: View {
         }
         .interactiveDismissDisabled(device.controlled != nil) // a drag on the picture is for the device controlled
         #if os(macOS)
-        .frame(minWidth: 480, minHeight: 320)
-        .onChange(of: device.remote) { if $1 == nil { dismissWindow(id: "remote") } }
+        .frame(minWidth: full == nil ? 480 : nil, minHeight: full == nil ? 320 : nil)
+        .onChange(of: device.remote) {
+            if $1 == nil {
+                if full != nil { corner() } // macOS opens the next remote in this window: full size again
+                dismissWindow(id: "remote")
+            }
+        }
         .onDisappear(perform: device.close)
         #endif
     }
@@ -133,6 +143,32 @@ extension Device {
         call("forget", ["device": peer]) { _ in self.readState() }
     }
 }
+
+#if os(macOS)
+extension Remote {
+    // corner floats the remote over every window, on every space, small in
+    // the top right of its screen, or puts it back as it was. It stays 360
+    // wide for the bar above the picture, so a tall picture has room beside it.
+    func corner() {
+        guard let window = NSApp.keyWindow, let screen = window.screen else { return }
+        if let full {
+            window.level = .normal
+            window.collectionBehavior.subtract([.canJoinAllSpaces, .fullScreenAuxiliary])
+            window.setFrame(full, display: true, animate: true)
+            self.full = nil
+            return
+        }
+        full = window.frame
+        window.level = .floating
+        window.collectionBehavior.formUnion([.canJoinAllSpaces, .fullScreenAuxiliary])
+        let picture = AVMakeRect(aspectRatio: device.player?.size ?? CGSize(width: 16, height: 9), insideRect: CGRect(x: 0, y: 0, width: 360, height: 360))
+        let header = window.contentLayoutRect.height - (device.player?.layer.bounds.height ?? 0)
+        var frame = window.frameRect(forContentRect: CGRect(x: 0, y: 0, width: 360, height: picture.height + header))
+        frame.origin = CGPoint(x: screen.visibleFrame.maxX - frame.width, y: screen.visibleFrame.maxY - frame.height)
+        window.setFrame(frame, display: true, animate: true)
+    }
+}
+#endif
 
 #if os(iOS)
 extension Remote {
