@@ -1,16 +1,57 @@
 import SwiftUI
 import Xenon
+#if os(macOS)
+import ServiceManagement
+#endif
 
 @main
 struct XenonApp: App {
     @State private var device = Device()
 
+    #if os(macOS)
+    init() {
+        // The first launch also opens xenon at login, so the Mac's tools stay
+        // reachable from the person's other devices.
+        if !UserDefaults.standard.bool(forKey: "opensAtLogin") {
+            try? SMAppService.mainApp.register()
+            UserDefaults.standard.set(true, forKey: "opensAtLogin")
+        }
+    }
+
+    // On the Mac, xenon keeps running in the menu bar after its window closes.
+    var body: some Scene {
+        Window("Xenon", id: "xenon") {
+            Screen(device: device)
+        }
+        MenuBarExtra("Xenon", systemImage: "sparkle") {
+            MenuBarItems()
+        }
+    }
+    #else
     var body: some Scene {
         WindowGroup {
             Screen(device: device)
+                .onOpenURL(perform: RunShortcut.returned)
+        }
+    }
+    #endif
+}
+
+#if os(macOS)
+struct MenuBarItems: View {
+    @Environment(\.openWindow) private var openWindow
+
+    var body: some View {
+        Button("Open Xenon") {
+            openWindow(id: "xenon")
+            NSApp.activate()
+        }
+        Button("Quit Xenon") {
+            NSApp.terminate(nil)
         }
     }
 }
+#endif
 
 struct Screen: View {
     let device: Device

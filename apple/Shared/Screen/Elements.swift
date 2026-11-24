@@ -20,6 +20,15 @@ final class Elements {
         let elements: [String]
 
         var json: [String: Any] { ["in_front": inFront, "elements": elements] }
+
+        // shows is whether the text is in the window's name or an element's
+        // line, ignoring case.
+        func shows(_ text: String) -> Bool {
+            if inFront.localizedCaseInsensitiveContains(text) {
+                return true
+            }
+            return elements.contains { $0.localizedCaseInsensitiveContains(text) }
+        }
     }
 
     // mostElements bounds one screen, so a huge list or document can't flood the model.
@@ -60,6 +69,40 @@ final class Elements {
             screen = again
         }
         return screen
+    }
+
+    // waitFor reads the screen every half second until the text is on it, for
+    // at most 15 seconds, as old xenon did.
+    func waitFor(_ text: String) async throws -> View {
+        let until = ContinuousClock.now + .seconds(15)
+        while true {
+            let screen = try read()
+            if screen.shows(text) {
+                return screen
+            }
+            if ContinuousClock.now >= until {
+                throw ToolError("“\(text)” didn't appear within 15 seconds.")
+            }
+            try await Task.sleep(for: .milliseconds(500))
+        }
+    }
+
+    // ref is the text itself when it's a ref on the latest screen. Otherwise
+    // the text is a label, looked up on the screen as it is now: the element
+    // with that label, or else the first whose label holds it, ignoring case.
+    func ref(for text: String) throws -> String {
+        if latest[text] != nil {
+            return text
+        }
+        _ = try read()
+        let refs = (0..<latest.count).map { "e\($0 + 1)" }
+        if let ref = refs.first(where: { latest[$0]!.label.caseInsensitiveCompare(text) == .orderedSame }) {
+            return ref
+        }
+        if let ref = refs.first(where: { latest[$0]!.label.localizedCaseInsensitiveContains(text) }) {
+            return ref
+        }
+        throw ToolError("Nothing called “\(text)” is on the screen.")
     }
 
     func find(_ ref: String) throws -> Element {
@@ -151,6 +194,38 @@ struct FrontWindow {
         self.element = window
         self.title = window.string(kAXTitleAttribute) ?? ""
         self.frame = window.frame ?? .zero
+    }
+
+    // point turns x and y, each 0 to 1000 across the window, into a place on
+    // the screen.
+    func point(x: Int, y: Int) throws -> CGPoint {
+        guard (0...1000).contains(x), (0...1000).contains(y) else {
+            throw ToolError("x and y are 0 to 1000 across the window in front.")
+        }
+        return CGPoint(x: frame.minX + frame.width * Double(x) / 1000, y: frame.minY + frame.height * Double(y) / 1000)
+    }
+}
+
+// OpenWindow is a window of an app in the Dock, minimized ones too.
+struct OpenWindow {
+    let app: NSRunningApplication
+    let element: AXUIElement
+    let title: String
+    let minimized: Bool
+
+    // all lists the open windows, xenon's own left out.
+    @MainActor
+    static func all() -> [OpenWindow] {
+        var windows: [OpenWindow] = []
+        for app in NSWorkspace.shared.runningApplications where app.activationPolicy == .regular && app.processIdentifier != getpid() {
+            let ax = AXUIElementCreateApplication(app.processIdentifier)
+            for window in ax.value(kAXWindowsAttribute) as? [AXUIElement] ?? [] {
+                let title = window.string(kAXTitleAttribute) ?? ""
+                let minimized = window.value(kAXMinimizedAttribute) as? Bool ?? false
+                windows.append(OpenWindow(app: app, element: window, title: title, minimized: minimized))
+            }
+        }
+        return windows
     }
 }
 

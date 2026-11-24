@@ -22,12 +22,22 @@ enum Tools {
     private static let elements = Elements()
     private static let all: [any Tool] = [
         DeviceState(),
+        Do(elements: elements),
+        Drag(elements: elements),
+        FocusWindow(elements: elements),
         ListApps(),
+        ListWindows(),
+        OpenApp(elements: elements),
+        PressKey(elements: elements),
         ReadScreen(elements: elements),
         RunCommand(),
         RunShortcut(),
+        Scroll(elements: elements),
         Tap(elements: elements),
+        TapAt(elements: elements),
         TypeText(elements: elements),
+        WaitFor(elements: elements),
+        Zoom(elements: elements),
     ]
     #else
     private static let all: [any Tool] = [
@@ -37,6 +47,7 @@ enum Tools {
         FindContacts(),
         ListEvents(),
         ListReminders(),
+        RunShortcut(),
         WhereAmI(),
     ]
     #endif
