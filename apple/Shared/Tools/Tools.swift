@@ -19,9 +19,11 @@ extension Tool {
 // Tools are the tools this app offers, one per line in alphabetical order.
 enum Tools {
     #if os(macOS)
+    private static let elements = Elements()
     private static let all: [any Tool] = [
         DeviceState(),
         ListApps(),
+        ReadScreen(elements: elements),
         RunCommand(),
         RunShortcut(),
     ]
