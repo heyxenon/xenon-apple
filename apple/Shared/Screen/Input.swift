@@ -40,9 +40,13 @@ enum Input {
         try await Task.sleep(for: .milliseconds(300))
     }
 
-    static func click(at point: CGPoint) {
-        post(.leftMouseDown, at: point)
-        post(.leftMouseUp, at: point)
+    // click presses at point and lets go after seconds; right clicks with the
+    // right button.
+    static func click(at point: CGPoint, holding seconds: Double = 0, right: Bool = false) async throws {
+        let button: CGMouseButton = right ? .right : .left
+        post(right ? .rightMouseDown : .leftMouseDown, at: point, button: button)
+        try await Task.sleep(for: .seconds(seconds))
+        post(right ? .rightMouseUp : .leftMouseUp, at: point, button: button)
     }
 
     // scroll turns the wheel five lines at point; up shows what is above.
@@ -96,8 +100,8 @@ enum Input {
         }
     }
 
-    private static func post(_ type: CGEventType, at point: CGPoint) {
-        CGEvent(mouseEventSource: nil, mouseType: type, mouseCursorPosition: point, mouseButton: .left)?.post(tap: .cghidEventTap)
+    private static func post(_ type: CGEventType, at point: CGPoint, button: CGMouseButton = .left) {
+        CGEvent(mouseEventSource: nil, mouseType: type, mouseCursorPosition: point, mouseButton: button)?.post(tap: .cghidEventTap)
     }
 }
 #endif

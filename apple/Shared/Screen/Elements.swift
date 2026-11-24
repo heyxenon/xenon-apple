@@ -152,6 +152,15 @@ struct FrontWindow {
         self.title = window.string(kAXTitleAttribute) ?? ""
         self.frame = window.frame ?? .zero
     }
+
+    // point turns x and y, each 0 to 1000 across the window, into a place on
+    // the screen.
+    func point(x: Int, y: Int) throws -> CGPoint {
+        guard (0...1000).contains(x), (0...1000).contains(y) else {
+            throw ToolError("x and y are 0 to 1000 across the window in front.")
+        }
+        return CGPoint(x: frame.minX + frame.width * Double(x) / 1000, y: frame.minY + frame.height * Double(y) / 1000)
+    }
 }
 
 @MainActor
