@@ -27,6 +27,7 @@ enum Tools {
         RunCommand(),
         RunShortcut(),
         Tap(elements: elements),
+        TypeText(elements: elements),
     ]
     #else
     private static let all: [any Tool] = [
