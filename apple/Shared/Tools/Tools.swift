@@ -23,6 +23,7 @@ enum Tools {
     private static let all: [any Tool] = [
         DeviceState(),
         Drag(elements: elements),
+        FocusWindow(elements: elements),
         ListApps(),
         ListWindows(),
         PressKey(elements: elements),
