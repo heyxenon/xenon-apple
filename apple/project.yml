@@ -34,7 +34,7 @@ targetTemplates:
     info:
       path: build/Info-${target_name}.plist
       properties:
-        CFBundleDisplayName: $(PRODUCT_NAME)
+        CFBundleDisplayName: $(APP_DISPLAY_NAME)
         # macOS and iOS show this when xenon first reaches a device on the local network.
         NSLocalNetworkUsageDescription: xenon reaches your other devices on this network.
 targets:
@@ -49,6 +49,7 @@ targets:
     settings:
       base:
         PRODUCT_NAME: Xenon
+        APP_DISPLAY_NAME: xenon
         PRODUCT_MODULE_NAME: XenonApp
         PRODUCT_BUNDLE_IDENTIFIER: dev.xenon.mac
       configs:
@@ -59,6 +60,7 @@ targets:
         # can't save API keys.
         Test:
           PRODUCT_NAME: Xenon Test
+          APP_DISPLAY_NAME: xenon test
           PRODUCT_BUNDLE_IDENTIFIER: dev.xenon.mac.test
           CODE_SIGN_IDENTITY: "-"
           CODE_SIGN_STYLE: Manual
@@ -72,12 +74,13 @@ targets:
         # The Shortcuts app calls back to xenon://shortcut/… with a shortcut's text.
         CFBundleURLTypes:
           - CFBundleURLSchemes: [xenon]
-        NSCalendarsFullAccessUsageDescription: Xenon reads and adds events when you ask.
-        NSRemindersFullAccessUsageDescription: Xenon reads and adds reminders when you ask.
-        NSContactsUsageDescription: Xenon finds people when you ask.
-        NSLocationWhenInUseUsageDescription: Xenon tells you where you are when you ask.
+        NSCalendarsFullAccessUsageDescription: xenon reads and adds events when you ask.
+        NSRemindersFullAccessUsageDescription: xenon reads and adds reminders when you ask.
+        NSContactsUsageDescription: xenon finds people when you ask.
+        NSLocationWhenInUseUsageDescription: xenon tells you where you are when you ask.
     settings:
       base:
         PRODUCT_NAME: Xenon
+        APP_DISPLAY_NAME: xenon
         PRODUCT_MODULE_NAME: XenonApp
         PRODUCT_BUNDLE_IDENTIFIER: dev.xenon.phone
