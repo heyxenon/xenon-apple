@@ -1,7 +1,9 @@
 #if os(macOS)
 import Foundation
+import System
 
-// A zsh login shell in xenon's workspace folder, stopped after two minutes.
+// A zsh login shell in xenon's folder, where files sent to this Mac arrive,
+// stopped with everything it started after two minutes.
 struct RunCommand: Tool {
     let name = "run_command"
     private let limit = Duration.seconds(120)
@@ -12,32 +14,27 @@ struct RunCommand: Tool {
             throw ToolError("command is missing.")
         }
         let files = FileManager.default
-        let workspace = URL.applicationSupportDirectory.appending(path: "Xenon/workspace")
-        try files.createDirectory(at: workspace, withIntermediateDirectories: true)
-        // A file, not a pipe: a command that prints a lot can't fill it and stall.
+        // Go keeps the xenon folder in the network folder the app gives it.
+        let folder = URL.applicationSupportDirectory.appending(path: "Xenon/network/xenon")
+        try files.createDirectory(at: folder, withIntermediateDirectories: true)
         let log = files.temporaryDirectory.appending(path: UUID().uuidString)
-        files.createFile(atPath: log.path, contents: nil)
         defer { try? files.removeItem(at: log) }
-
-        let shell = Process()
-        shell.executableURL = URL(filePath: "/bin/zsh")
-        shell.arguments = ["-lc", command]
-        shell.currentDirectoryURL = workspace
-        shell.standardInput = FileHandle.nullDevice
-        let printed = try FileHandle(forWritingTo: log)
-        shell.standardOutput = printed
-        shell.standardError = printed
-        let finished = try await shell.run(stoppingAfter: limit)
+        let printed = try FileDescriptor.create(log)
+        defer { try? printed.close() }
+        let status = try await runStopping("/bin/zsh", ["-lc", command], in: folder, printingTo: printed, limit: limit)
 
         var output = String(decoding: try Data(contentsOf: log), as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
         if output.count > mostPrinted {
             // The end is where errors and results usually are.
             output = "…" + output.suffix(mostPrinted)
         }
-        guard finished else {
+        if status.stopped {
             throw ToolError("Stopped after two minutes. It printed: \(output)")
         }
-        return ["exit_code": shell.terminationStatus, "output": output]
+        guard case .exited(let code) = status else {
+            throw ToolError("The command crashed (\(status)). It printed: \(output)")
+        }
+        return ["exit_code": code, "output": output]
     }
 }
 #endif

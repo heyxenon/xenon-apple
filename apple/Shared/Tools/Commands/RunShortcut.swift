@@ -1,5 +1,6 @@
 #if os(macOS)
 import Foundation
+import System
 
 // The shortcuts command, after the person allows it.
 struct RunShortcut: Tool {
@@ -25,16 +26,15 @@ struct RunShortcut: Tool {
             try input.write(to: given, atomically: true, encoding: .utf8)
             arguments += ["--input-path", given.path]
         }
-        let shortcuts = Process()
-        shortcuts.executableURL = URL(filePath: "/usr/bin/shortcuts")
-        shortcuts.arguments = arguments
-        let errors = Pipe()
-        shortcuts.standardError = errors
-        guard try await shortcuts.run(stoppingAfter: limit) else {
+        let log = folder.appending(path: "log.txt")
+        let printed = try FileDescriptor.create(log)
+        defer { try? printed.close() }
+        let status = try await runStopping("/usr/bin/shortcuts", arguments, printingTo: printed, limit: limit)
+        if status.stopped {
             throw ToolError("The shortcut didn't finish within a minute.")
         }
-        guard shortcuts.terminationStatus == 0 else {
-            let reason = String(decoding: errors.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
+        guard status.isSuccess else {
+            let reason = (try? String(contentsOf: log, encoding: .utf8)) ?? ""
             throw ToolError("The shortcut failed: \(reason.trimmingCharacters(in: .whitespacesAndNewlines))")
         }
         let text = (try? String(contentsOf: output, encoding: .utf8)) ?? ""
