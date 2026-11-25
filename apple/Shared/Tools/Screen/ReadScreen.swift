@@ -1,13 +1,14 @@
 #if os(macOS)
-// screen lists the window in front and its elements. It sends no picture: an
-// app tool's result is JSON, which carries no image.
+// screen lists the window in front and its elements, with a picture of it.
 struct ReadScreen: Tool {
     let name = "screen"
-    let needs = [Access.accessibility]
+    let needs = [Access.accessibility, Access.screenRecording]
     let elements: Elements
 
-    func run(_: [String: Any]) throws -> [String: Any] {
-        try elements.read().json
+    func run(_: [String: Any]) async throws -> [String: Any] {
+        var screen = try elements.read().json
+        screen["picture"] = try await FrontWindow().picture()
+        return screen
     }
 }
 #endif
