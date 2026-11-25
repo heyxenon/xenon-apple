@@ -100,12 +100,33 @@ enum Input {
 
     // zoom turns the wheel three notches at point with cmd held, which zooms
     // maps, Preview and many other apps. There is no public way to pinch.
+    // Posting cmd with the wheel leaves macOS holding cmd afterwards, which
+    // turns the person's typing into shortcuts, so cmd is let go of after it.
     static func zoom(closer: Bool, at point: CGPoint) {
+        // A cmd the person is holding themselves stays theirs to let go of.
+        let personHoldsCommand = CGEventSource.flagsState(.hidSystemState).contains(.maskCommand)
         post(.mouseMoved, at: point)
         let wheel = CGEvent(scrollWheelEvent2Source: nil, units: .line, wheelCount: 1, wheel1: closer ? 3 : -3, wheel2: 0, wheel3: 0)
         wheel?.location = point
         wheel?.flags = .maskCommand
         wheel?.post(tap: .cghidEventTap)
+        if !personHoldsCommand {
+            letGoOfCommand()
+        }
+    }
+
+    // letGoOfCommand sends what the cmd key itself sends, a press and then a
+    // release as modifier changes, from the hidSystemState source, where macOS
+    // keeps the cmd the wheel left held. A release alone isn't what the key
+    // sends, and the pair is what clears it.
+    private static func letGoOfCommand() {
+        let source = CGEventSource(stateID: .hidSystemState)
+        for down in [true, false] {
+            let cmd = CGEvent(keyboardEventSource: source, virtualKey: CGKeyCode(kVK_Command), keyDown: down)
+            cmd?.type = .flagsChanged
+            cmd?.flags = down ? .maskCommand : []
+            cmd?.post(tap: .cghidEventTap)
+        }
     }
 
     // type posts text as key events to the app with pid. One key event carries
@@ -137,6 +158,8 @@ enum Input {
         for down in [true, false] {
             let event = CGEvent(keyboardEventSource: nil, virtualKey: 0, keyDown: down)
             event?.keyboardSetUnicodeString(stringLength: units.count, unicodeString: units)
+            // No modifiers, whatever is held, so the text never reads as a shortcut.
+            event?.flags = []
             event?.postToPid(pid)
         }
     }
