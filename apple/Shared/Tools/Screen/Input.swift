@@ -31,13 +31,31 @@ enum Input {
     ]
 
     // front brings the app that owns element to the front, so the events
-    // reach its window and not one over it.
+    // reach its window and not one over it. macOS ignores activate() from an
+    // app that isn't in front itself, so it asks through Accessibility too, and
+    // fails if the app still isn't in front after a second.
     static func front(_ element: AXUIElement) async throws {
         var pid: pid_t = 0
         AXUIElementGetPid(element, &pid)
-        guard NSWorkspace.shared.frontmostApplication?.processIdentifier != pid else { return }
+        if isFront(pid) {
+            return
+        }
+        AXUIElementSetAttributeValue(AXUIElementCreateApplication(pid), kAXFrontmostAttribute as CFString, kCFBooleanTrue)
         NSRunningApplication(processIdentifier: pid)?.activate()
-        try await Task.sleep(for: .milliseconds(300))
+        for _ in 0..<10 {
+            try await Task.sleep(for: .milliseconds(100))
+            if isFront(pid) {
+                return
+            }
+        }
+        // The element's window, or the element itself when it's a window or an app.
+        let window = element.element(kAXWindowAttribute) ?? element
+        let title = window.string(kAXTitleAttribute) ?? "The app"
+        throw ToolError("“\(title)” didn't come to the front. Ask the person to click it, then try again.")
+    }
+
+    private static func isFront(_ pid: pid_t) -> Bool {
+        NSWorkspace.shared.frontmostApplication?.processIdentifier == pid
     }
 
     // click presses at point and lets go after seconds; right clicks with the
