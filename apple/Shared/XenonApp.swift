@@ -15,8 +15,10 @@ struct XenonApp: App {
             MainView(device: device)
                 .task { await askToOpenAtLogin() }
         }
-        MenuBarExtra("Xenon", systemImage: "sparkle") {
+        MenuBarExtra {
             MenuBarItems()
+        } label: {
+            MenuBarLabel()
         }
     }
     #else
