@@ -9,19 +9,11 @@ struct XenonApp: App {
     @State private var device = Device()
 
     #if os(macOS)
-    init() {
-        // The first launch also opens xenon at login, so the Mac's tools stay
-        // reachable from the person's other devices.
-        if !UserDefaults.standard.bool(forKey: "opensAtLogin") {
-            try? SMAppService.mainApp.register()
-            UserDefaults.standard.set(true, forKey: "opensAtLogin")
-        }
-    }
-
     // On the Mac, xenon keeps running in the menu bar after its window closes.
     var body: some Scene {
         Window("Xenon", id: "xenon") {
             Screen(device: device)
+                .task { await askToOpenAtLogin() }
         }
         MenuBarExtra("Xenon", systemImage: "sparkle") {
             MenuBarItems()
@@ -38,6 +30,22 @@ struct XenonApp: App {
 }
 
 #if os(macOS)
+// askToOpenAtLogin asks the person once whether xenon opens at login, so the
+// Mac's tools stay reachable from their other devices. When registering
+// fails, it asks again next launch.
+@MainActor
+private func askToOpenAtLogin() async {
+    guard !UserDefaults.standard.bool(forKey: "askedToOpenAtLogin") else { return }
+    if await allowed("Open Xenon when you log in, so your other devices can reach this Mac?") {
+        do {
+            try SMAppService.mainApp.register()
+        } catch {
+            return
+        }
+    }
+    UserDefaults.standard.set(true, forKey: "askedToOpenAtLogin")
+}
+
 struct MenuBarItems: View {
     @Environment(\.openWindow) private var openWindow
 

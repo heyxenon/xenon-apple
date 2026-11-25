@@ -25,14 +25,6 @@ targetTemplates:
       path: build/Info-${target_name}.plist
       properties:
         CFBundleDisplayName: Xenon
-        UILaunchScreen: {}
-        # The Shortcuts app calls back to xenon://shortcut/… with a shortcut's text.
-        CFBundleURLTypes:
-          - CFBundleURLSchemes: [xenon]
-        NSCalendarsFullAccessUsageDescription: Xenon reads and adds events when you ask.
-        NSRemindersFullAccessUsageDescription: Xenon reads and adds reminders when you ask.
-        NSContactsUsageDescription: Xenon finds people when you ask.
-        NSLocationWhenInUseUsageDescription: Xenon tells you where you are when you ask.
 targets:
   XenonMac:
     platform: macOS
@@ -45,6 +37,16 @@ targets:
   XenonPhone:
     platform: iOS
     templates: [App]
+    info:
+      properties:
+        UILaunchScreen: {}
+        # The Shortcuts app calls back to xenon://shortcut/… with a shortcut's text.
+        CFBundleURLTypes:
+          - CFBundleURLSchemes: [xenon]
+        NSCalendarsFullAccessUsageDescription: Xenon reads and adds events when you ask.
+        NSRemindersFullAccessUsageDescription: Xenon reads and adds reminders when you ask.
+        NSContactsUsageDescription: Xenon finds people when you ask.
+        NSLocationWhenInUseUsageDescription: Xenon tells you where you are when you ask.
     settings:
       base:
         PRODUCT_NAME: Xenon

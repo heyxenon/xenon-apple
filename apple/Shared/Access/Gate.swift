@@ -17,8 +17,8 @@ final class Gate: NSObject, UNUserNotificationCenterDelegate {
     @MainActor
     func require(_ needs: [Access]) throws {
         let lacking = needs.filter { !$0.granted }
-        guard !lacking.isEmpty else { return }
         missing = lacking
+        guard !lacking.isEmpty else { return }
         let what = lacking.map(\.what).joined(separator: " and ")
         Task {
             if inFront {
