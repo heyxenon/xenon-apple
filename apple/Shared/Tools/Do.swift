@@ -20,19 +20,35 @@ struct Do: Tool {
                 tapTargets[index] = try elements.find(ref)
             }
         }
+        // The steps are meant for the app in front now, or the one an open_app
+        // or focus_window step brings forward. Another app that comes forward,
+        // by the person or by a step, stops the run before it acts there.
+        var front = try? FrontWindow()
         for (index, step) in steps.enumerated() {
             guard let kind = step.keys.first, let value = step[kind] as? String else {
                 throw ToolError("Step \(index + 1) has no action.")
             }
+            let now = try? FrontWindow()
+            if now?.pid != front?.pid {
+                return try await stopped("Step \(index + 1) stopped: \(now?.app ?? "another app") came to the front.")
+            }
             do {
                 try await take(kind, value, tapping: tapTargets[index])
             } catch {
-                var screen = try await elements.settled().json
-                screen["failure"] = "Step \(index + 1), \(kind): \(error.localizedDescription)"
-                return screen
+                return try await stopped("Step \(index + 1), \(kind): \(error.localizedDescription)")
+            }
+            if kind == "open_app" || kind == "focus_window" {
+                front = try? FrontWindow()
             }
         }
         return try await elements.settled().json
+    }
+
+    // stopped ends the run early: the screen as it is, with what stopped it.
+    private func stopped(_ failure: String) async throws -> [String: Any] {
+        var screen = try await elements.settled().json
+        screen["failure"] = failure
+        return screen
     }
 
     // take takes one step. A tap step taps the element its ref named, or else
