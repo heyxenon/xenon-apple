@@ -6,21 +6,28 @@ import CoreLocation
 struct WhereAmI: Tool {
     let name = "where_am_i"
     let needs = [Access.location]
+    private let limitSeconds = 15
 
     func run(_: [String: Any]) async throws -> [String: Any] {
         // With Location Services off, no location would ever come.
         guard CLLocationManager.locationServicesEnabled() else {
             throw ToolError("Location Services is off on this phone.")
         }
-        var found: CLLocation?
-        for try await update in CLLocationUpdate.liveUpdates() {
-            if let location = update.location {
-                found = location
-                break
+        let finding = Task { () -> CLLocation? in
+            for try await update in CLLocationUpdate.liveUpdates() {
+                if let location = update.location {
+                    return location
+                }
             }
+            return nil
         }
-        guard let location = found else {
-            throw ToolError("The phone couldn't find where it is.")
+        let timeout = Task {
+            try await Task.sleep(for: .seconds(limitSeconds))
+            finding.cancel()
+        }
+        defer { timeout.cancel() }
+        guard let location = try? await finding.value else {
+            throw ToolError("The phone couldn't find where it is within \(limitSeconds) seconds.")
         }
         var result: [String: Any] = [
             "latitude": location.coordinate.latitude,
