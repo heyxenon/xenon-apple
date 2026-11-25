@@ -269,7 +269,6 @@ final class Device: NSObject, BindHostProtocol {
     // macOS sends no notice when Accessibility is turned on or off.
     @objc private func activated() {
         xenon?.setPresses(AXIsProcessTrusted())
-        readState()
     }
 
     // share starts or stops sharing this Mac's screen. Capture starts before
@@ -278,7 +277,7 @@ final class Device: NSObject, BindHostProtocol {
         if !on {
             sharing?.stop()
             sharing = nil
-            call("share", ["on": false]) { _ in self.readState() }
+            call("share", ["on": false])
         } else if !CGRequestScreenCaptureAccess() {
             said = "Allow Xenon in System Settings › Privacy & Security › Screen & System Audio Recording."
             call("share", ["on": false]) // so a device waiting to watch hears no
@@ -288,7 +287,7 @@ final class Device: NSObject, BindHostProtocol {
                     let started = try await Sharing(sent: { [xenon] in xenon?.shareFrame($0, micros: $1) }, stopped: { self.share(false) })
                     sharing?.stop()
                     sharing = started
-                    call("share", ["on": true]) { _ in self.readState() }
+                    call("share", ["on": true])
                 } catch {
                     said = error.localizedDescription
                     call("share", ["on": false])
@@ -338,13 +337,6 @@ final class Device: NSObject, BindHostProtocol {
         }.start()
     }
 
-    // readState reads this device's own state now, before its event. It
-    // never waits for the radio, so it may run on the main thread.
-    func readState() {
-        let own = xenon?.call("state", args: nil, error: nil) ?? ""
-        state = (try? JSONDecoder().decode(State.self, from: Data(own.utf8))) ?? State()
-    }
-
     // send presses input on the device this one controls, e.g. ["text": "hi"].
     // Inputs go in order from one background queue, as a mouse sends many a
     // second; a failed one is dropped, and control ending shows on its own.
@@ -371,7 +363,6 @@ final class Device: NSObject, BindHostProtocol {
             case "up":
                 link = nil
                 name = (try? JSONSerialization.jsonObject(with: body) as? [String: Any])?["Name"] as? String
-                readState()
             case "peers":
                 peers = (try? JSONDecoder().decode([Peer].self, from: body)) ?? []
             case "state":

@@ -183,13 +183,12 @@ extension Device {
     func pair(_ peer: String, _ bluetooth: String, buddy: String = "") {
         call("pair", ["device": peer, "bluetooth": bluetooth, "buddy": buddy]) { ok in
             if ok { self.said = nil }
-            self.readState()
         }
         said = buddy.isEmpty ? "Tap Pair on \(peer) when it asks, and Connect here if this Mac asks." : "Tap Pair here when it asks, and on \(buddy) if it asks."
     }
 
     func forget(_ peer: String, buddy: String = "") {
-        call("forget", ["device": peer, "buddy": buddy]) { _ in self.readState() }
+        call("forget", ["device": peer, "buddy": buddy])
     }
 }
 
