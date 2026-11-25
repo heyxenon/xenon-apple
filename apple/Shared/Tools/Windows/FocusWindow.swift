@@ -11,13 +11,21 @@ struct FocusWindow: Tool {
         guard let name = args["window"] as? String else {
             throw ToolError("window is missing.")
         }
-        let window = try find(name)
-        AXUIElementSetAttributeValue(window.element, kAXMinimizedAttribute as CFString, kCFBooleanFalse)
-        AXUIElementPerformAction(window.element, kAXRaiseAction as CFString)
-        try await Input.front(window.element)
-        // The app is in front now; its window in front must be this one.
+        var window = try find(name)
         let app = AXUIElementCreateApplication(window.app.processIdentifier)
-        guard let focused = app.element(kAXFocusedWindowAttribute), CFEqual(focused, window.element) else {
+        if window.onOtherSpace {
+            // macOS moves to a Space with the app's windows when the app comes to the front.
+            try await Input.front(app)
+            window = try find(window.title)
+        }
+        guard let element = window.element else {
+            throw ToolError("“\(window.title)” is on another Space. Ask the person to switch to it.")
+        }
+        AXUIElementSetAttributeValue(element, kAXMinimizedAttribute as CFString, kCFBooleanFalse)
+        AXUIElementPerformAction(element, kAXRaiseAction as CFString)
+        try await Input.front(element)
+        // The app is in front now; its window in front must be this one.
+        guard let focused = app.element(kAXFocusedWindowAttribute), CFEqual(focused, element) else {
             throw ToolError("“\(window.title)” didn't come to the front. Ask the person to click it, then try again.")
         }
         return try await elements.settled().json
