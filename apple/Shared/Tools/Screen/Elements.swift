@@ -6,10 +6,10 @@ import AppKit
 @MainActor
 final class Elements {
     struct Element {
+        let ref: String
         let ax: AXUIElement
         let kind: String
         let label: String
-        let frame: CGRect
         let press: Bool
         let edit: Bool
         let scroll: Bool
@@ -49,9 +49,8 @@ final class Elements {
         latest = [:]
         var lines: [String] = []
         for element in found {
-            let ref = "e\(lines.count + 1)"
-            latest[ref] = element
-            lines.append(line(ref, element))
+            latest[element.ref] = element
+            lines.append(line(element))
         }
         return View(inFront: "“\(window.title)” — \(window.app)", elements: lines)
     }
@@ -117,9 +116,10 @@ final class Elements {
         let edit = element.canSet(kAXValueAttribute) && role != kAXScrollBarRole
         let scroll = role == kAXScrollAreaRole
         let useful = !label.isEmpty || press || edit || scroll
-        if useful, let box = element.frame, box.intersects(window) {
+        if useful, let frame = element.frame, frame.intersects(window) {
             let kind = element.string(kAXRoleDescriptionAttribute) ?? ""
-            found.append(Element(ax: element, kind: kind, label: label, frame: box, press: press, edit: edit, scroll: scroll))
+            let ref = "e\(found.count + 1)"
+            found.append(Element(ref: ref, ax: element, kind: kind, label: label, press: press, edit: edit, scroll: scroll))
         }
         for child in element.children {
             visit(child, depth: depth + 1, within: window, into: &found)
@@ -127,8 +127,8 @@ final class Elements {
     }
 
     // line reads as "e3 button “OK” invoke".
-    private func line(_ ref: String, _ element: Element) -> String {
-        var parts = [ref, element.kind]
+    private func line(_ element: Element) -> String {
+        var parts = [element.ref, element.kind]
         if !element.label.isEmpty {
             parts.append("“\(element.label)”")
         }

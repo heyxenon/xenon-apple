@@ -16,12 +16,20 @@ struct Tap: Tool {
         return try await elements.settled().json
     }
 
+    // press reads where the element is now, since the window may have changed
+    // since the screen was read, then presses it.
     func press(_ element: Elements.Element) async throws {
-        let pressed = element.press && AXUIElementPerformAction(element.ax, kAXPressAction as CFString) == .success
-        if !pressed {
-            try await Input.front(element.ax)
-            try await Input.click(at: CGPoint(x: element.frame.midX, y: element.frame.midY))
+        guard let frame = element.ax.frame else {
+            throw ToolError("\(element.ref) is gone. Read the screen again.")
         }
+        if element.press {
+            guard AXUIElementPerformAction(element.ax, kAXPressAction as CFString) == .success else {
+                throw ToolError("\(element.ref) didn't take the press. Read the screen again.")
+            }
+            return
+        }
+        try await Input.front(element.ax)
+        try await Input.click(at: CGPoint(x: frame.midX, y: frame.midY))
     }
 }
 #endif
