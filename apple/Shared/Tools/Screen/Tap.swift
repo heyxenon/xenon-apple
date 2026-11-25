@@ -18,11 +18,13 @@ struct Tap: Tool {
 
     // press reads where the element is now, since the window may have changed
     // since the screen was read, then presses it.
+    @MainActor
     func press(_ element: Elements.Element) async throws {
         guard let frame = element.ax.frame else {
             throw ToolError("\(element.ref) is gone. Read the screen again.")
         }
         if element.press {
+            try PermissionPrompt.refuseIfShowing(acting: element.ax)
             guard AXUIElementPerformAction(element.ax, kAXPressAction as CFString) == .success else {
                 throw ToolError("\(element.ref) didn't take the press. Read the screen again.")
             }
