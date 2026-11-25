@@ -9,14 +9,16 @@ struct DeviceState: Tool {
         let workspace = NSWorkspace.shared
         // The session only has this key while the screen is locked.
         let session = CGSessionCopyCurrentDictionary() as? [String: Any]
+        let locked = session?["CGSSessionScreenIsLocked"] as? Bool ?? false
         var state: [String: Any] = [
-            "locked": session?["CGSSessionScreenIsLocked"] as? Bool ?? false,
+            "locked": locked,
             "screensaver": workspace.runningApplications.contains { $0.bundleIdentifier == "com.apple.ScreenSaver.Engine" },
         ]
         if let app = workspace.frontmostApplication, let name = app.localizedName {
             let version = app.bundleURL.flatMap(Bundle.init(url:))?.infoDictionary?["CFBundleShortVersionString"] as? String
             state["in_front"] = [name, version].compactMap { $0 }.joined(separator: " ")
         }
+        state.merge(frontWindow(locked: locked)) { _, new in new }
         let info = IOPSCopyPowerSourcesInfo().takeRetainedValue()
         let sources = IOPSCopyPowerSourcesList(info).takeRetainedValue() as [CFTypeRef]
         let battery = sources.lazy
@@ -27,6 +29,23 @@ struct DeviceState: Tool {
             state["charging"] = battery[kIOPSIsChargingKey]
         }
         return state
+    }
+
+    // frontWindow tells the window in front and whether xenon can operate it,
+    // or why not, so the model knows before it tries a screen tool.
+    @MainActor
+    private func frontWindow(locked: Bool) -> [String: Any] {
+        if locked {
+            return ["can_operate": false, "why_not": "The Mac is locked."]
+        }
+        guard AXIsProcessTrusted() else {
+            return ["can_operate": false, "why_not": "Xenon needs Accessibility."]
+        }
+        do {
+            return ["window": try FrontWindow().title, "can_operate": true]
+        } catch {
+            return ["can_operate": false, "why_not": error.localizedDescription]
+        }
     }
 }
 #else

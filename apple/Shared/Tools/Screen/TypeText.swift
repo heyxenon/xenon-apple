@@ -14,7 +14,7 @@ struct TypeText: Tool {
         let window = try FrontWindow()
         let app = AXUIElementCreateApplication(window.pid)
         guard let field = app.element(kAXFocusedUIElementAttribute) else {
-            throw ToolError("Nothing has keyboard focus. Tap a text field first.")
+            throw ToolError("No text field is focused. Tap one first.")
         }
         try await Input.front(field)
         if args["clear"] as? Bool == true {

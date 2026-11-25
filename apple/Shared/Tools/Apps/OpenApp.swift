@@ -17,7 +17,7 @@ struct OpenApp: Tool {
         let exact = names.first { $0.caseInsensitiveCompare(wanted) == .orderedSame }
         let partly = names.first { $0.localizedCaseInsensitiveContains(wanted) }
         guard let found = exact ?? partly, let url = apps[found] else {
-            throw ToolError("No app called \(wanted). See list_apps.")
+            throw ToolError("There is no app named \(wanted).")
         }
         let app = try await NSWorkspace.shared.openApplication(at: url, configuration: NSWorkspace.OpenConfiguration())
         // An app can take a few seconds to start and show its window.
