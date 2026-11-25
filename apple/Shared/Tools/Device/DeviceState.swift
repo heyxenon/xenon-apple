@@ -14,9 +14,9 @@ struct DeviceState: Tool {
             "locked": locked,
             "screensaver": workspace.runningApplications.contains { $0.bundleIdentifier == "com.apple.ScreenSaver.Engine" },
         ]
-        if let app = workspace.frontmostApplication, let name = app.localizedName {
-            let version = app.bundleURL.flatMap(Bundle.init(url:))?.infoDictionary?["CFBundleShortVersionString"] as? String
-            state["in_front"] = [name, version].compactMap { $0 }.joined(separator: " ")
+        if let app = workspace.frontmostApplication, let url = app.bundleURL {
+            let version = Bundle(url: url)?.infoDictionary?["CFBundleShortVersionString"] as? String
+            state["in_front"] = [shownName(of: url), version].compactMap { $0 }.joined(separator: " ")
         }
         state.merge(frontWindow(locked: locked)) { _, new in new }
         let info = IOPSCopyPowerSourcesInfo().takeRetainedValue()
@@ -29,6 +29,13 @@ struct DeviceState: Tool {
             state["charging"] = battery[kIOPSIsChargingKey]
         }
         return state
+    }
+
+    // shownName is the app's name as the person sees it in Finder, which
+    // follows a renamed copy, without ".app".
+    private func shownName(of app: URL) -> String {
+        let name = FileManager.default.displayName(atPath: app.path)
+        return name.hasSuffix(".app") ? String(name.dropLast(".app".count)) : name
     }
 
     // frontWindow tells the window in front and whether xenon can operate it,
