@@ -1,7 +1,7 @@
 #if os(macOS)
 import AppKit
 
-// open_app opens an app by its name, or else by part of it, and returns its
+// open_app opens an app by its package or its name, and returns its
 // screen once it's in front.
 struct OpenApp: Tool {
     let name = "open_app"
@@ -12,11 +12,7 @@ struct OpenApp: Tool {
         guard let wanted = args["app"] as? String else {
             throw ToolError("app is missing.")
         }
-        let apps = ListApps.installed()
-        let names = apps.keys.sorted()
-        let exact = names.first { $0.caseInsensitiveCompare(wanted) == .orderedSame }
-        let partly = names.first { $0.localizedCaseInsensitiveContains(wanted) }
-        guard let found = exact ?? partly, let url = apps[found] else {
+        guard let url = appURL(wanted) else {
             throw ToolError("There is no app named \(wanted).")
         }
         let app = try await NSWorkspace.shared.openApplication(at: url, configuration: NSWorkspace.OpenConfiguration())
@@ -28,6 +24,20 @@ struct OpenApp: Tool {
             try await Task.sleep(for: .milliseconds(200))
         }
         return try await elements.settled().json
+    }
+
+    // appURL finds the app by its package, the bundle id list_apps gives, or
+    // else by its name, or by part of it.
+    private func appURL(_ wanted: String) -> URL? {
+        if let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: wanted) {
+            return url
+        }
+        let apps = ListApps.installed()
+        let names = apps.keys.sorted()
+        let exact = names.first { $0.caseInsensitiveCompare(wanted) == .orderedSame }
+        let partly = names.first { $0.localizedCaseInsensitiveContains(wanted) }
+        guard let found = exact ?? partly else { return nil }
+        return apps[found]
     }
 }
 #endif

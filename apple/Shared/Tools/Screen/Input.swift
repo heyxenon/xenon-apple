@@ -48,9 +48,13 @@ enum Input {
                 return
             }
         }
-        // The element's window, or the element itself when it's a window or an app.
+        // The element's window, or the element itself when it's a window or an
+        // app; a window without a title goes by its app's name.
         let window = element.element(kAXWindowAttribute) ?? element
-        let title = window.string(kAXTitleAttribute) ?? "The app"
+        var title = window.string(kAXTitleAttribute) ?? ""
+        if title.isEmpty {
+            title = NSRunningApplication(processIdentifier: pid)?.localizedName ?? "The app"
+        }
         throw ToolError("“\(title)” didn't come to the front. Ask the person to click it, then try again.")
     }
 
