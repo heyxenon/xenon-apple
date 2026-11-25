@@ -16,7 +16,7 @@ struct Do: Tool {
         // refs the tap steps name are looked up first, on the screen the model read.
         var tapTargets: [Int: Elements.Element] = [:]
         for (index, step) in steps.enumerated() {
-            if let ref = step["tap"] as? String, isRef(ref) {
+            if let ref = step["tap"] as? String, Elements.isRef(ref) {
                 tapTargets[index] = try elements.find(ref)
             }
         }
@@ -36,16 +36,13 @@ struct Do: Tool {
     }
 
     // take takes one step. A tap step taps the element its ref named, or else
-    // the one its label names now.
+    // the one its label names on the screen the step before left.
+    @MainActor
     private func take(_ kind: String, _ value: String, tapping element: Elements.Element?) async throws {
         switch kind {
         case "tap":
             let tap = Tap(elements: elements)
-            if let element {
-                try await tap.press(element)
-            } else {
-                try await tap.press(elements.element(labelled: value))
-            }
+            try await tap.press(element ?? elements.find(value))
             _ = try await elements.settled()
         case "type":
             _ = try await TypeText(elements: elements).run(["text": value])
@@ -62,10 +59,6 @@ struct Do: Tool {
         default:
             throw ToolError("\(kind) is not a step on the Mac.")
         }
-    }
-
-    private func isRef(_ text: String) -> Bool {
-        text.hasPrefix("e") && Int(text.dropFirst()) != nil
     }
 }
 #endif
