@@ -4,8 +4,14 @@ import Foundation
 struct ListApps: Tool {
     let name = "list_apps"
 
+    // run lists each app's name and, as its package, its bundle id.
     func run(_: [String: Any]) -> [String: Any] {
-        ["apps": Self.installed().keys.sorted { $0.localizedStandardCompare($1) == .orderedAscending }]
+        let installed = Self.installed().sorted { $0.key.localizedStandardCompare($1.key) == .orderedAscending }
+        var apps: [[String: Any]] = []
+        for (name, url) in installed {
+            apps.append(["name": name, "package": Bundle(url: url)?.bundleIdentifier ?? ""])
+        }
+        return ["apps": apps]
     }
 
     // installed maps each app's name to where it is, in the Applications
