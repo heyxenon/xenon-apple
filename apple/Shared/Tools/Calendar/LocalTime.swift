@@ -1,3 +1,4 @@
+#if os(iOS)
 import Foundation
 
 // localTime reads and writes times as the calendar and reminder tools give
@@ -8,3 +9,4 @@ let localTime: DateFormatter = {
     formatter.dateFormat = "yyyy-MM-dd HH:mm"
     return formatter
 }()
+#endif

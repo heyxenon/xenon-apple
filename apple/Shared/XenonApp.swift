@@ -12,7 +12,7 @@ struct XenonApp: App {
     // On the Mac, xenon keeps running in the menu bar after its window closes.
     var body: some Scene {
         Window("Xenon", id: "xenon") {
-            Screen(device: device)
+            MainView(device: device)
                 .task { await askToOpenAtLogin() }
         }
         MenuBarExtra("Xenon", systemImage: "sparkle") {
@@ -22,7 +22,7 @@ struct XenonApp: App {
     #else
     var body: some Scene {
         WindowGroup {
-            Screen(device: device)
+            MainView(device: device)
                 .onOpenURL(perform: RunShortcut.returned)
         }
     }
@@ -61,7 +61,7 @@ struct MenuBarItems: View {
 }
 #endif
 
-struct Screen: View {
+struct MainView: View {
     let device: Device
 
     var body: some View {
