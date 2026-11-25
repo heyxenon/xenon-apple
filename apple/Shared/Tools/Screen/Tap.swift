@@ -1,18 +1,18 @@
 #if os(macOS)
 import AppKit
 
-// tap presses an element with its own action where it has one, else clicks
-// its centre.
+// tap presses an element, named by its ref or its label, with its own action
+// where it has one, else clicks its centre.
 struct Tap: Tool {
     let name = "tap"
     let needs = [Access.accessibility]
     let elements: Elements
 
     func run(_ args: [String: Any]) async throws -> [String: Any] {
-        guard let ref = args["ref"] as? String else {
+        guard let target = args["ref"] as? String else {
             throw ToolError("ref is missing.")
         }
-        try await press(try elements.find(ref))
+        try await press(try elements.find(target))
         return try await elements.settled().json
     }
 

@@ -82,25 +82,27 @@ final class Elements {
         }
     }
 
-    // element(labelled:) looks the label up on the screen as it is now: the
-    // element with that label, or else the first whose label holds it,
-    // ignoring case.
-    func element(labelled label: String) throws -> Element {
-        _ = try read()
-        if let element = latest.first(where: { $0.label.caseInsensitiveCompare(label) == .orderedSame }) {
+    // find takes a ref, or else an element's label on the latest screen: the
+    // whole label first, then part of it, ignoring case.
+    func find(_ target: String) throws -> Element {
+        if let element = latest.first(where: { $0.ref == target }) {
             return element
         }
-        if let element = latest.first(where: { $0.label.localizedCaseInsensitiveContains(label) }) {
+        if Self.isRef(target) {
+            throw ToolError("There is no \(target) on the latest screen. Read the screen again.")
+        }
+        if let element = latest.first(where: { $0.label.caseInsensitiveCompare(target) == .orderedSame }) {
             return element
         }
-        throw ToolError("Nothing called “\(label)” is on the screen.")
+        if let element = latest.first(where: { $0.label.localizedCaseInsensitiveContains(target) }) {
+            return element
+        }
+        throw ToolError("Nothing called “\(target)” is on the screen.")
     }
 
-    func find(_ ref: String) throws -> Element {
-        guard let element = latest.first(where: { $0.ref == ref }) else {
-            throw ToolError("There is no \(ref) on the latest screen. Read the screen again.")
-        }
-        return element
+    // isRef is whether the text is written as a ref, such as e12.
+    nonisolated static func isRef(_ text: String) -> Bool {
+        text.hasPrefix("e") && Int(text.dropFirst()) != nil
     }
 
     private func visit(_ element: AXUIElement, depth: Int, within window: CGRect, into found: inout [Element]) {
