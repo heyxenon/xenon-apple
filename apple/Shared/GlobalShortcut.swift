@@ -30,7 +30,8 @@ struct MenuBarLabel: View {
     @Environment(\.openWindow) private var openWindow
 
     var body: some View {
-        Image(systemName: "sparkle")
+        Image("MenuBarIcon")
+            .accessibilityLabel("xenon")
             .task {
                 GlobalShortcut.listen {
                     openWindow(id: "xenon")
