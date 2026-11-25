@@ -45,21 +45,27 @@ struct RunShortcut: Tool {
 import UIKit
 
 // The Shortcuts app's x-callback-url runs the shortcut, after the person
-// allows it, and calls back to xenon://shortcut/… with its text.
+// allows it, and calls back to xenon://shortcut/<id>/… with its text.
 struct RunShortcut: Tool {
     let name = "run_shortcut"
     private let limit = Duration.seconds(60)
 
-    // waiting is the run that waits for the Shortcuts app to call back.
+    // running names the one run the Shortcuts app may call back to, and
+    // waiting is where its answer goes.
+    @MainActor private static var running: UUID?
     @MainActor private static var waiting: CheckedContinuation<[String: Any], Error>?
 
     func run(_ args: [String: Any]) async throws -> [String: Any] {
         guard let shortcut = args["name"] as? String else {
             throw ToolError("name is missing.")
         }
-        guard Self.waiting == nil else {
+        // Claimed before the first await, so no other run starts while this one asks.
+        guard Self.running == nil else {
             throw ToolError("Another shortcut is still running.")
         }
+        let id = UUID()
+        Self.running = id
+        defer { Self.running = nil }
         guard await allowed("Run the shortcut “\(shortcut)”?") else {
             throw ToolError("The person didn't allow the shortcut “\(shortcut)”.")
         }
@@ -68,7 +74,7 @@ struct RunShortcut: Tool {
             query += [URLQueryItem(name: "input", value: "text"), URLQueryItem(name: "text", value: input)]
         }
         for answer in ["success", "error", "cancel"] {
-            query.append(URLQueryItem(name: "x-\(answer)", value: "xenon://shortcut/\(answer)"))
+            query.append(URLQueryItem(name: "x-\(answer)", value: "xenon://shortcut/\(id.uuidString)/\(answer)"))
         }
         var link = URLComponents(string: "shortcuts://x-callback-url/run-shortcut")!
         link.queryItems = query
@@ -83,15 +89,18 @@ struct RunShortcut: Tool {
         return try await withCheckedThrowingContinuation { Self.waiting = $0 }
     }
 
-    // returned takes the Shortcuts app's call back to xenon://shortcut/….
+    // returned takes the Shortcuts app's call back to
+    // xenon://shortcut/<id>/<answer>, and ignores one for any other run.
     @MainActor
     static func returned(_ url: URL) {
-        guard url.host == "shortcut" else { return }
+        // xenon://shortcut/<id>/<answer> has pathComponents ["/", id, answer].
+        let path = url.pathComponents
+        guard url.host == "shortcut", path.count == 3, path[1] == running?.uuidString else { return }
         let query = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
         func value(_ name: String) -> String {
             query.first { $0.name == name }?.value ?? ""
         }
-        switch url.lastPathComponent {
+        switch path[2] {
         case "success":
             finish(.success(["output": value("result")]))
         case "cancel":
