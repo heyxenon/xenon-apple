@@ -4,16 +4,73 @@ import Xenon
 @main
 struct XenonApp: App {
     @State private var device = Device()
+    #if os(macOS)
+    @NSApplicationDelegateAdaptor private var delegate: Delegate
+    #endif
 
     var body: some Scene {
+        #if os(macOS)
+        // A Window, so Open brings back the one window; openWindow makes a
+        // new one each time for a WindowGroup.
+        Window("Xenon", id: "main") {
+            Screen(device: device)
+        }
+        // The remote opens from Control or Watch only: not at launch, and
+        // not from the Window menu with nothing to show.
+        Window("Remote", id: "remote") {
+            Remote(device: device)
+        }
+        .restorationBehavior(.disabled)
+        .commandsRemoved()
+        MenuBarExtra("Xenon", systemImage: "network") {
+            Status(device: device)
+        }
+        #else
         WindowGroup {
             Screen(device: device)
         }
+        #endif
     }
 }
 
+#if os(macOS)
+// Delegate keeps xenon running once its window closes, so the other devices
+// can still reach this Mac; an app whose main scene is a Window quits with it.
+final class Delegate: NSObject, NSApplicationDelegate {
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
+        false
+    }
+}
+
+// Status is xenon in the menu bar, there also while its window is closed.
+struct Status: View {
+    let device: Device
+    @Environment(\.openWindow) private var openWindow
+
+    var body: some View {
+        if let error = device.error {
+            Text("Couldn't join: \(error)")
+        } else if let name = device.name {
+            Text("On the network as \(name)")
+        } else {
+            Text("Joining…")
+        }
+        Button("Open") {
+            openWindow(id: "main")
+            NSApplication.shared.activate()
+        }
+        Button("Quit") {
+            NSApplication.shared.terminate(nil)
+        }
+    }
+}
+#endif
+
 struct Screen: View {
     let device: Device
+    #if os(macOS)
+    @Environment(\.openWindow) private var openWindow
+    #endif
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -25,7 +82,25 @@ struct Screen: View {
             } else if let name = device.name {
                 Text("This is \(name)").font(.title2)
                 ForEach(device.peers) { peer in
-                    Text(peer.online ? "\(peer.name) · online" : "\(peer.name) · offline")
+                    HStack {
+                        Text(peer.online ? "\(peer.name) · online" : "\(peer.name) · offline")
+                        Actions(device: device, peer: peer)
+                    }
+                }
+                Pairings(device: device)
+                #if os(macOS)
+                if !device.state.presses {
+                    HStack {
+                        Text("Let your other devices press on this Mac")
+                        Button("Turn on") {
+                            AXIsProcessTrustedWithOptions([kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true] as CFDictionary)
+                        }
+                    }
+                }
+                Toggle("Share this screen", isOn: Binding(get: { device.state.sharing }, set: device.share))
+                #endif
+                if let said = device.said {
+                    Text(said)
                 }
             } else {
                 Text("Joining…")
@@ -38,6 +113,13 @@ struct Screen: View {
         }
         .padding(24)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        #if os(macOS)
+        .onChange(of: device.remote) { if $1 != nil { openWindow(id: "remote") } }
+        #else
+        .sheet(isPresented: Binding(get: { device.remote != nil }, set: { _ in device.close() })) {
+            Remote(device: device)
+        }
+        #endif
     }
 }
 
@@ -47,24 +129,67 @@ final class Device: NSObject, BindHostProtocol {
     struct Peer: Decodable, Identifiable {
         let name: String
         let online: Bool
+        let state: State
         var id: String { name }
 
         enum CodingKeys: String, CodingKey {
             case name = "Name"
             case online = "Online"
+            case state = "State"
         }
+    }
+
+    // State is what a device tells the others about itself, the parts this
+    // app reads. An offline peer's is empty.
+    struct State: Decodable {
+        var platform = ""
+        var presses = false
+        var buddy = false
+        var buddyFor: [String]? // null while it is no one's keyboard
+        var sharing = false
+    }
+
+    // ControlView is who controls this device and what it controls, each
+    // through a pairing. A list is null while it has no rows.
+    struct ControlView: Decodable {
+        var controlling: [Row]?
+        var controlled: [Row]?
+        var hint = ""
+    }
+
+    struct Row: Decodable, Identifiable {
+        let device: String
+        let online: Bool
+        let paired: Bool
+        let busy: String // the device controlling through this pairing now, or ""
+        var id: String { device }
     }
 
     var error: String?
     var link: URL?
     var name: String?
+    var state = State() // this device's own, as the others see it
     var peers: [Peer] = []
+    var control = ControlView()
+    var said: String?
+    var controlled: String? // the device this one presses on now
+    var watched: String? // the device whose screen shows here now
     var choosing = false
     let chat = Chat()
+    @ObservationIgnored weak var player: Player? // the remote's, for frame to feed
     @ObservationIgnored private var xenon: BindXenon?
+    private let pressing = DispatchQueue(label: "xenon-press")
+    #if os(macOS)
+    @ObservationIgnored @MainActor private lazy var bluetooth = Radio()
+    private let presser = Presser()
+    @ObservationIgnored private var sharing: Sharing?
+    #endif
 
     override init() {
         super.init()
+        #if os(macOS)
+        NotificationCenter.default.addObserver(self, selector: #selector(activated), name: NSApplication.didBecomeActiveNotification, object: nil)
+        #endif
         start()
     }
 
@@ -89,6 +214,7 @@ final class Device: NSObject, BindHostProtocol {
             error = failed?.localizedDescription
             return
         }
+        announce(xenon)
         self.xenon = xenon
         chat.xenon = xenon
         Thread {
@@ -98,6 +224,20 @@ final class Device: NSObject, BindHostProtocol {
                 DispatchQueue.main.async { self.error = error.localizedDescription }
             }
         }.start()
+    }
+
+    // restart stops xenon and starts it again, letting go of what the old one
+    // controlled, watched and shared.
+    private func restart() {
+        name = nil
+        controlled = nil
+        watched = nil
+        #if os(macOS)
+        sharing?.stop()
+        sharing = nil
+        #endif
+        xenon?.stop()
+        start()
     }
 
     func models() -> [Provider] {
@@ -111,9 +251,107 @@ final class Device: NSObject, BindHostProtocol {
         UserDefaults.standard.set(provider, forKey: "provider")
         UserDefaults.standard.set(model, forKey: "model")
         choosing = false
-        name = nil
-        xenon?.stop()
-        start()
+        restart()
+    }
+
+    // announce tells the other devices what this one can do for control: a Mac
+    // can be a buddy, and press on itself once Accessibility is on; an iPhone,
+    // iPad or watch can't.
+    private func announce(_ xenon: BindXenon) {
+        #if os(macOS)
+        xenon.setBuddy(true)
+        xenon.setPresses(AXIsProcessTrusted())
+        #endif
+    }
+
+    #if os(macOS)
+    // activated tells the others again whether this Mac can press on itself:
+    // macOS sends no notice when Accessibility is turned on or off.
+    @objc private func activated() {
+        xenon?.setPresses(AXIsProcessTrusted())
+    }
+
+    // share starts or stops sharing this Mac's screen. Capture starts before
+    // Go lets anyone watch, and the share ends when the capture does.
+    func share(_ on: Bool) {
+        if !on {
+            sharing?.stop()
+            sharing = nil
+            call("share", ["on": false])
+        } else if !CGRequestScreenCaptureAccess() {
+            said = "Allow Xenon in System Settings › Privacy & Security › Screen & System Audio Recording."
+            call("share", ["on": false]) // so a device waiting to watch hears no
+        } else {
+            Task { @MainActor [self] in
+                do {
+                    let started = try await Sharing(sent: { [xenon] in xenon?.shareFrame($0, micros: $1) }, stopped: { self.share(false) })
+                    sharing?.stop()
+                    sharing = started
+                    call("share", ["on": true])
+                } catch {
+                    said = error.localizedDescription
+                    call("share", ["on": false])
+                }
+            }
+        }
+    }
+    #endif
+
+    // radio is Go's Host.Radio. IOBluetooth wants the main thread, and Go's
+    // thread waits for the answer, so no call may come from the main thread.
+    func radio(_ op: String?) throws {
+        #if os(macOS)
+        let done = DispatchSemaphore(value: 0)
+        nonisolated(unsafe) var failed: Error?
+        Task { @MainActor in
+            do { try await bluetooth.run(Data((op ?? "").utf8)) } catch { failed = error }
+            done.signal()
+        }
+        done.wait()
+        if let failed { throw failed }
+        #else
+        throw NSError(domain: "xenon", code: 1, userInfo: [NSLocalizedDescriptionKey: "An iPhone can't be a Bluetooth keyboard."])
+        #endif
+    }
+
+    func press(_ input: String?) throws {
+        #if os(macOS)
+        try presser.press(Data((input ?? "").utf8))
+        #else
+        throw NSError(domain: "xenon", code: 1, userInfo: [NSLocalizedDescriptionKey: "An iPhone can't press on itself."])
+        #endif
+    }
+
+    // call runs the Go call name off the main thread, as radio needs, then
+    // says why it failed, if it did, and tells done whether it worked.
+    func call(_ name: String, _ args: some Encodable, done: @escaping (Bool) -> Void = { _ in }) {
+        said = nil
+        let body = String(data: try! JSONEncoder().encode(args), encoding: .utf8)
+        Thread { [xenon] in
+            var failed: NSError?
+            _ = xenon?.call(name, args: body, error: &failed)
+            DispatchQueue.main.async {
+                if let failed { self.said = failed.localizedDescription }
+                done(failed == nil)
+            }
+        }.start()
+    }
+
+    // send presses input on the device this one controls, e.g. ["text": "hi"].
+    // Inputs go in order from one background queue, as a mouse sends many a
+    // second; a failed one is dropped, and control ending shows on its own.
+    func send(_ input: [String: Any]) {
+        guard let controlled else { return }
+        let args = try! JSONSerialization.data(withJSONObject: input.merging(["target": controlled]) { $1 })
+        pressing.async { [xenon] in _ = xenon?.call("press", args: String(data: args, encoding: .utf8), error: nil) }
+    }
+
+    // frame is Go's Host.Frame: it feeds the remote's picture, on the main
+    // thread, while the remote watches device.
+    func frame(_ device: String?, frame: Data?) {
+        DispatchQueue.main.async { [self] in
+            if device == watched, let frame { player?.play(frame) }
+        }
     }
 
     func event(_ topic: String?, body: String?) {
@@ -127,10 +365,32 @@ final class Device: NSObject, BindHostProtocol {
                 name = (try? JSONSerialization.jsonObject(with: body) as? [String: Any])?["Name"] as? String
             case "peers":
                 peers = (try? JSONDecoder().decode([Peer].self, from: body)) ?? []
+            case "state":
+                state = (try? JSONDecoder().decode(State.self, from: body)) ?? State()
+            case "control":
+                control = (try? JSONDecoder().decode(ControlView.self, from: body)) ?? ControlView()
+            case "released":
+                if controlled == (try? JSONDecoder().decode([String: String].self, from: body))?["target"] {
+                    controlled = nil
+                    said = "Control ended"
+                }
+            case "unwatched":
+                if watched == (try? JSONDecoder().decode([String: String].self, from: body))?["device"] {
+                    said = said ?? watched.map { "\($0) stopped sharing its screen." } // a watch that failed already said why
+                    watched = nil
+                }
+            #if os(macOS)
+            case "asked": // a device wants to watch: shares once Screen Recording is allowed, else asks for it
+                share(true)
+            case "unshare":
+                share(false)
+            case "encode":
+                sharing?.encode((try? JSONDecoder().decode([String: Bool].self, from: body))?["on"] == true)
+            case "keyframe":
+                sharing?.keyFrame()
+            #endif
             case "removed":
-                name = nil
-                xenon?.stop()
-                start() // signs in again
+                restart() // signs in again
             case "step", "done":
                 chat.onEvent(topic ?? "", body)
             default:
@@ -145,11 +405,13 @@ private let hostname = (Host.current().localizedName ?? "mac").lowercased().filt
 private let label = Host.current().localizedName ?? "Mac"
 private let kind = "laptop"
 private let platform = "macos"
+let model = "Mac"
 #else
 private let hostname = "iphone"
 private let label = UIDevice.current.name
 private let kind = "phone"
 private let platform = "ios"
+let model = "iPhone"
 #endif
 
 // gomobile returns a non-optional string with an error pointer, which Swift
