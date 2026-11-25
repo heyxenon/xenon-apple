@@ -12,13 +12,16 @@ struct Tap: Tool {
         guard let ref = args["ref"] as? String else {
             throw ToolError("ref is missing.")
         }
-        let element = try elements.find(ref)
+        try await press(try elements.find(ref))
+        return try await elements.settled().json
+    }
+
+    func press(_ element: Elements.Element) async throws {
         let pressed = element.press && AXUIElementPerformAction(element.ax, kAXPressAction as CFString) == .success
         if !pressed {
             try await Input.front(element.ax)
             try await Input.click(at: CGPoint(x: element.frame.midX, y: element.frame.midY))
         }
-        return try await elements.settled().json
     }
 }
 #endif
