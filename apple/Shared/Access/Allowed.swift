@@ -18,7 +18,13 @@ import UIKit
 @MainActor
 func allowed(_ question: String) async -> Bool {
     let scene = UIApplication.shared.connectedScenes.first as? UIWindowScene
-    guard let screen = scene?.keyWindow?.rootViewController else { return false }
+    // An alert shows over whatever is presented already, such as a sheet.
+    var top = scene?.keyWindow?.rootViewController
+    while let presented = top?.presentedViewController {
+        top = presented
+    }
+    // One question at a time: an alert can't show over another.
+    guard let screen = top, !(screen is UIAlertController) else { return false }
     return await withCheckedContinuation { answer in
         let alert = UIAlertController(title: question, message: nil, preferredStyle: .alert)
         alert.addAction(UIAlertAction(title: "Allow", style: .default) { _ in answer.resume(returning: true) })
