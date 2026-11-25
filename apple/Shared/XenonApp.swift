@@ -167,20 +167,36 @@ final class Device: NSObject, BindHostProtocol {
         start()
     }
 
-    // runTool answers a "tool" event with the tool's result or error.
+    // runTool answers a "tool" event with the tool's result or error. Go also
+    // asks "allow" this way; it isn't a tool in the catalogue.
     private func runTool(_ body: Data) {
         guard let call = try? JSONSerialization.jsonObject(with: body) as? [String: Any],
               let id = call["id"] as? String, let name = call["name"] as? String else { return }
         Task { @MainActor in
             var answer: [String: Any] = ["id": id]
             do {
-                answer["result"] = try await Tools.run(name, call["arguments"] as? [String: Any] ?? [:], gate: gate)
+                if name == "allow" {
+                    answer["result"] = try allowFiles()
+                } else {
+                    answer["result"] = try await Tools.run(name, call["arguments"] as? [String: Any] ?? [:], gate: gate)
+                }
             } catch {
                 answer["error"] = error.localizedDescription
             }
             let json = try! JSONSerialization.data(withJSONObject: answer)
             _ = try? xenon?.call("result", args: String(decoding: json, as: UTF8.self))
         }
+    }
+
+    // allowFiles answers Go before it uses a file outside xenon's folder.
+    // macOS asks the person for each protected folder by itself; an iPhone app
+    // only has its own folder.
+    private func allowFiles() throws -> [String: Any] {
+        #if os(macOS)
+        return [:]
+        #else
+        throw ToolError("This iPhone only lets Xenon use its own folder.")
+        #endif
     }
 
     func event(_ topic: String?, body: String?) {
