@@ -13,7 +13,7 @@ struct TypeText: Tool {
         }
         let window = try FrontWindow()
         let app = AXUIElementCreateApplication(window.pid)
-        guard let field = app.element(kAXFocusedUIElementAttribute) else {
+        guard let field = app.element(kAXFocusedUIElementAttribute), takesText(field) else {
             throw ToolError("No text field is focused. Tap one first.")
         }
         try await Input.front(field)
@@ -24,6 +24,16 @@ struct TypeText: Tool {
         var screen = try await elements.settled().json
         screen["field"] = field.string(kAXValueAttribute) ?? ""
         return screen
+    }
+
+    // takesText is whether typing goes into the element: a text field, a text
+    // area or a combo box, or anything else whose text can be set. A focused
+    // window or button doesn't take it.
+    private func takesText(_ element: AXUIElement) -> Bool {
+        if let role = element.string(kAXRoleAttribute), [kAXTextFieldRole, kAXTextAreaRole, kAXComboBoxRole].contains(role) {
+            return true
+        }
+        return element.canSet(kAXValueAttribute) && element.string(kAXValueAttribute) != nil
     }
 }
 #endif
