@@ -79,6 +79,7 @@ final class Device: NSObject, BindHostProtocol {
     var picturing = false // the watched screen's first frame has come
     var watchEnded: String? // why watching ended, shown until the person closes the view
     var status: Word? // what Go says about who answers: that nothing does, or that it's offline
+    var modelFailed: String? // why the last model loaded in the background isn't in place
     var welcomed: Bool // first run is over
     var accounts: [Account] = [] // subscription accounts, signed in or not
     var requestedPage: Page? // a page another window asks the main window to show
@@ -230,6 +231,22 @@ final class Device: NSObject, BindHostProtocol {
     // Nothing can be sent until something answers.
     var needsModel: Bool {
         status?.word == "model.nothing_answers"
+    }
+
+    // GGUF repos on Hugging Face that match query, for a model on this device.
+    @MainActor
+    func searchModels(_ query: String) async throws -> [String] {
+        guard let xenon else { return [] }
+        let found: [String]? = try await xenon.callInBackground("search_models", ["query": query])
+        return found ?? []
+    }
+
+    // A repo's models, one per quantization, e.g. "unsloth/Qwen3.5-0.8B-GGUF:Q4_0".
+    @MainActor
+    func quants(_ repo: String) async throws -> [String] {
+        guard let xenon else { return [] }
+        let found: [String]? = try await xenon.callInBackground("quants", ["repo": repo])
+        return found ?? []
     }
 
     // A model's name as its provider lists it, or its ID when unknown.
@@ -464,6 +481,8 @@ final class Device: NSObject, BindHostProtocol {
                 chats.thisDevice = name ?? ""
             case "peers":
                 peers = (try? JSONDecoder().decode([Peer].self, from: body)) ?? []
+            case "model": // a model loaded in the background is in place, or why it isn't
+                modelFailed = (try? JSONDecoder().decode([String: String].self, from: body))?["error"].map(Word.say)
             case "status": // {} while all is well
                 status = try? JSONDecoder().decode(Word.self, from: body)
             case "state":

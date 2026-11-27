@@ -22,7 +22,7 @@ struct Provider: Decodable, Identifiable {
 }
 
 // Who answers now, and the ways to choose: a ChatGPT plan, another device
-// that answers, or a cloud service with an API key.
+// that answers, a model on this Mac, or a cloud service with an API key.
 struct ModelPage: View {
     let device: Device
     var picked: (() -> Void)? // first run moves on once a model is saved
@@ -43,6 +43,9 @@ struct ModelPage: View {
             Section {
                 AnotherDevice(device: device) { picked?() }
             }
+            #if os(macOS)
+            LocalSection(device: device, picked: picked)
+            #endif
             CloudSection(device: device, picked: picked)
         }
         .formStyle(.grouped)
