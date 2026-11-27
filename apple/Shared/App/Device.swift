@@ -2,9 +2,7 @@ import SwiftUI
 import Valet
 import Xenon
 
-// Runs xenon here and keeps what the screens show. Each feature's part of it
-// lives beside that feature, as an extension: who answers and accounts in
-// Model, control and pairing in Devices, and showing this Mac's screen in Mac.
+// Runs xenon here and keeps what the screens show.
 @Observable
 final class Device: NSObject, BindHostProtocol {
     struct Peer: Decodable, Identifiable {
@@ -93,7 +91,7 @@ final class Device: NSObject, BindHostProtocol {
     let chats = Chats()
     let gate = Gate()
     @ObservationIgnored weak var player: Player? // the remote's, for frame to feed
-    @ObservationIgnored var xenon: BindXenon?
+    @ObservationIgnored private(set) var xenon: BindXenon?
     var knownModels: [Provider] = [] // read once from "models"
     private let pressing = DispatchQueue(label: "xenon-press")
     @ObservationIgnored @MainActor private lazy var signInPage = SignInPage()
