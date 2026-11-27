@@ -18,7 +18,7 @@ struct TapAt: Tool {
         let window = try FrontWindow()
         let point = try window.point(x: x, y: y)
         try await Input.front(window.element)
-        await Cursor.tap(at: point)
+        await Cursor.tap(at: point, holding: seconds)
         try await Input.click(at: point, holding: seconds, right: args["right"] as? Bool == true)
         return try await elements.settled().json
     }

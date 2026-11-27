@@ -1,17 +1,17 @@
 #if os(macOS)
 import SwiftUI
 
-// CursorScene is what the cursor panel shows, in the panel's points counted
-// from its top left.
+// CursorScene is what the panel shows, in points from its top left.
 @MainActor
 @Observable
 final class CursorScene {
     var size = CGSize.zero
-    // dot is where xenon's cursor is, or nil while it's hidden.
+    // dot keeps its place while hidden, so the next glide starts there.
     var dot: CGPoint?
-    // dotID changes when the dot should fade in afresh rather than glide.
+    var dotShown = false
+    // A new dotID fades in a fresh dot rather than gliding the old one.
     var dotID = 0
-    // framed is whether the glow round the screen shows.
+    // framed shows the glow round the screen.
     var framed = false
     var effect: CursorEffect?
 }
@@ -32,9 +32,7 @@ struct CursorEffect: Identifiable {
     let at: CGPoint
 }
 
-// CursorView draws xenon's cursor: the glow round the screen, the latest
-// action's effect, and the dot on top. It's only a picture, so VoiceOver
-// skips it.
+// CursorView is only a picture, so VoiceOver skips it.
 struct CursorView: View {
     let scene: CursorScene
 
@@ -51,6 +49,7 @@ struct CursorView: View {
             if let dot = scene.dot {
                 Dot()
                     .position(dot)
+                    .opacity(scene.dotShown ? 1 : 0)
                     .id(scene.dotID)
                     .transition(.opacity)
             }
@@ -61,7 +60,6 @@ struct CursorView: View {
     }
 }
 
-// EffectView shows one action's effect where it happened.
 private struct EffectView: View {
     let effect: CursorEffect
     let size: CGSize
@@ -91,8 +89,7 @@ private struct EffectView: View {
     }
 }
 
-// Dot is xenon's cursor: an accent dot with a white rim and a soft halo, so
-// it can't be taken for the person's own pointer.
+// Dot has a rim and a halo so it can't be taken for the person's own pointer.
 private struct Dot: View {
     var body: some View {
         ZStack {
@@ -109,8 +106,7 @@ private struct Dot: View {
     }
 }
 
-// Fingertip is an accent circle with a white rim: the dot, and a pinch's
-// two fingers.
+// Fingertip is the dot's core, and each of a pinch's two fingers.
 private struct Fingertip: View {
     let radius: Double
 
@@ -135,8 +131,7 @@ private struct ScreenFrame: View {
     }
 }
 
-// Ripple is a ring that spreads from the dot and fades, for a tap. Under
-// Reduce Motion it only fades.
+// Ripple spreads from the dot and fades; under Reduce Motion it only fades.
 private struct Ripple: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var spread = false
@@ -155,8 +150,7 @@ private struct Ripple: View {
     }
 }
 
-// Trail is the line a drag draws behind the dot as it moves, then fades.
-// Under Reduce Motion the whole line shows at once.
+// Trail follows the dot; under Reduce Motion it shows whole at once.
 private struct Trail: View {
     let start: CGPoint
     let end: CGPoint
@@ -185,9 +179,7 @@ private struct Trail: View {
     }
 }
 
-// PinchDots are two fingertips either side of the place, moving apart for a
-// pinch out or together for a pinch in, then fading. Under Reduce Motion
-// they show where they end.
+// PinchDots start where they end under Reduce Motion.
 private struct PinchDots: View {
     let out: Bool
     let seconds: Double
@@ -218,8 +210,7 @@ private struct PinchDots: View {
     }
 }
 
-// ScrollArrows are two chevrons pointing the way a scroll goes, sliding that
-// way as they fade. Under Reduce Motion they only fade.
+// ScrollArrows slide the scroll's way; under Reduce Motion they only fade.
 private struct ScrollArrows: View {
     let direction: String
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -230,8 +221,8 @@ private struct ScrollArrows: View {
             Chevron()
             Chevron()
         }
-        // The chevrons point up; turning them turns the slide with them.
-        .offset(y: gone && !reduceMotion ? -CursorLook.scrollTravel : 0)
+        // Turning the up-pointing chevrons turns their slide with them.
+        .offset(y: -CursorLook.arrowStart - (gone && !reduceMotion ? CursorLook.scrollTravel : 0))
         .rotationEffect(turn)
         .opacity(gone ? 0 : 1)
         .onAppear {
@@ -251,7 +242,6 @@ private struct ScrollArrows: View {
     }
 }
 
-// Chevron is an arrowhead pointing up.
 private struct Chevron: View {
     var body: some View {
         Path { arrow in
@@ -264,8 +254,7 @@ private struct Chevron: View {
     }
 }
 
-// Caret is a text cursor, blinking while xenon types. Under Reduce Motion it
-// stays still.
+// Caret blinks while xenon types, except under Reduce Motion.
 private struct Caret: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var lit = true
@@ -283,13 +272,10 @@ private struct Caret: View {
     }
 }
 
-// chipRoom is about the widest a chip gets, as for a shortcut such as
-// ctrl+shift+s.
+// chipRoom is about the widest chip, as for ctrl+shift+s.
 private let chipRoom = 160.0
 
-// Chip is a small dark label beside the dot, below and to the right of it,
-// or above and to the left near the screen's far edges, so it stays on the
-// screen. It fades in, stays a moment, and fades out.
+// Chip flips near the far edges so it stays on the screen.
 private struct Chip<Content: View>: View {
     let at: CGPoint
     let size: CGSize
@@ -306,8 +292,7 @@ private struct Chip<Content: View>: View {
             .frame(height: CursorLook.chipHeight)
             .background(CursorLook.chip, in: RoundedRectangle(cornerRadius: CursorLook.chipRadius))
             .fixedSize()
-            // A frame of no size, placed at the chip's corner, that the chip
-            // hangs from.
+            // A zero-size frame at the corner the chip hangs from.
             .frame(width: 0, height: 0, alignment: Alignment(horizontal: left ? .trailing : .leading, vertical: up ? .bottom : .top))
             .position(x: at.x + (left ? -CursorLook.chipOffset : CursorLook.chipOffset), y: at.y + (up ? -CursorLook.chipOffset : CursorLook.chipOffset))
             .opacity(opacity)

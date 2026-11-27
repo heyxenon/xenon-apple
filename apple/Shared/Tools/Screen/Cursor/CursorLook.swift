@@ -1,13 +1,10 @@
 #if os(macOS)
 import SwiftUI
 
-// CursorLook holds the numbers of xenon's cursor, the same on every platform:
-// sizes in points and times in seconds. They move to shared/look/tokens.json
-// (cursor.*) once that file exists.
+// CursorLook holds the cursor's sizes in points and times in seconds, the same
+// on every platform until shared/look/tokens.json holds them.
 enum CursorLook {
-    // The colours stay the same in light and dark, as the cursor sits over
-    // other apps: xenon's accent, a white rim that reads on any background,
-    // and the dark chip of xenon's pill.
+    // The colours ignore light and dark, as the cursor sits over other apps.
     static let accent = Color(red: 0x5B / 255, green: 0x8C / 255, blue: 0xFF / 255)
     static let rim = Color.white
     static let chip = Color(red: 0x1E / 255, green: 0x1F / 255, blue: 0x23 / 255).opacity(0.92)
@@ -28,6 +25,7 @@ enum CursorLook {
     static let chevronHeight = 6.0
     static let chevronStroke = 3.0
     static let chevronGap = 8.0
+    static let arrowStart = 20.0
     static let scrollTravel = 16.0
     static let chipHeight = 24.0
     static let chipPadding = 8.0
@@ -41,7 +39,7 @@ enum CursorLook {
     static let frameGlow = 24.0
     static let frameGlowOpacity = 0.3
 
-    // A glide takes 250 ms plus a quarter of a millisecond a point, at most 400 ms.
+    // A glide takes 250 ms plus 0.25 ms a point, at most 400 ms.
     static let shortestGlide = 0.25
     static let longestGlide = 0.4
     static let glidePerPoint = 0.00025
