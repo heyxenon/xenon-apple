@@ -83,7 +83,7 @@ final class Chats {
             listed = true
             failure = nil
         } catch {
-            failure = Words.Chat.listFailed(error.localizedDescription)
+            failure = Words.Chat.listFailed(error.said)
         }
     }
 
@@ -138,7 +138,7 @@ final class Chats {
         do {
             try await xenon?.runInBackground("stop", ["chat": id])
         } catch {
-            failure = Words.Chat.stopFailed(error.localizedDescription)
+            failure = Words.Chat.stopFailed(error.said)
         }
     }
 
@@ -149,7 +149,7 @@ final class Chats {
         do {
             try await xenon?.runInBackground("rename", ["chat": id, "title": title])
         } catch {
-            failure = Words.Chat.renameFailed(error.localizedDescription)
+            failure = Words.Chat.renameFailed(error.said)
         }
     }
 
@@ -160,7 +160,7 @@ final class Chats {
         do {
             try await xenon?.runInBackground("delete", ["chat": id])
         } catch {
-            failure = Words.Chat.deleteFailed(error.localizedDescription)
+            failure = Words.Chat.deleteFailed(error.said)
         }
     }
 
@@ -270,7 +270,7 @@ final class OpenChat {
                 queue = waiting
             }
         } catch {
-            readFailure = error.localizedDescription
+            readFailure = error.said
         }
     }
 
@@ -292,7 +292,7 @@ final class OpenChat {
             }
             return true
         } catch {
-            failure = Words.Chat.sendFailed(error.localizedDescription)
+            failure = Words.Chat.sendFailed(error.said)
             return false
         }
     }
@@ -304,7 +304,7 @@ final class OpenChat {
         do {
             try await xenon?.runInBackground("stop", ["chat": id])
         } catch {
-            failure = Words.Chat.stopFailed(error.localizedDescription)
+            failure = Words.Chat.stopFailed(error.said)
         }
     }
 
@@ -315,7 +315,7 @@ final class OpenChat {
         do {
             try await xenon?.runInBackground("unqueue", ["chat": id, "message": message.id])
         } catch {
-            failure = Words.Chat.unqueueFailed(error.localizedDescription)
+            failure = Words.Chat.unqueueFailed(error.said)
         }
     }
 

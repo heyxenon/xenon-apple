@@ -30,15 +30,15 @@ struct AskPanelView: View {
         .gesture(WindowDragGesture())
     }
 
-    // At most one card: what a tool lacked, or that nothing answers yet.
+    // At most one card: what a tool lacked, or what's wrong with who answers.
     @ViewBuilder private var card: some View {
         if state.offersContinue(device) {
             PanelCard(text: device.gate.missing.first?.needs ?? Words.Access.needs, action: Words.Common.continue) {
                 device.chats.continued()
                 Task { await device.chats.send(Words.Chat.continueMessage) }
             }
-        } else if device.needsModel {
-            PanelCard(text: Words.Panel.chooseWhere, action: Words.Model.chooseWho) {
+        } else if let status = device.status {
+            PanelCard(text: device.needsModel ? Words.Panel.chooseWhere : status.said, action: Words.Model.chooseWho) {
                 device.requestedPage = .model
                 AskPanel.openInChat()
             }
@@ -152,7 +152,7 @@ private struct PanelRow: View {
             Text(chat.currentTool.map(toolName) ?? Words.Chat.working)
         } else if chat.turn?.state == .done {
             Text(Words.Common.done)
-        } else if let problem = chat.failure ?? chat.turn?.error {
+        } else if let problem = chat.failure ?? chat.turn?.error.map(Word.say) {
             Text(problem)
                 .foregroundStyle(Look.fail)
         } else {

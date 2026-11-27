@@ -39,6 +39,7 @@ final class Device: NSObject, BindHostProtocol {
         var buddy = false
         var buddyFor: [String]? // null while it is no one's keyboard
         var sharing = false
+        var model = "" // the model it answers with, or "" when it can't answer
     }
 
     // A subscription account, such as ChatGPT, signed in or not.
@@ -46,7 +47,7 @@ final class Device: NSObject, BindHostProtocol {
         let provider: String
         let name: String
         let email: String?
-        let problem: String?
+        let problem: Word?
     }
 
     // Who controls this device and what it controls, each through a pairing;
@@ -76,7 +77,7 @@ final class Device: NSObject, BindHostProtocol {
     var watched: String? // the device whose screen shows here now
     var picturing = false // the watched screen's first frame has come
     var watchEnded: String? // why watching ended, shown until the person closes the view
-    var needsModel = false // until a model is saved
+    var status: Word? // what Go says about who answers: that nothing does, or that it's offline
     var welcomed: Bool // first run is over
     var accounts: [Account] = [] // subscription accounts, signed in or not
     var requestedPage: Page? // a page another window asks the main window to show
@@ -84,7 +85,7 @@ final class Device: NSObject, BindHostProtocol {
     let gate = Gate()
     @ObservationIgnored weak var player: Player? // the remote's, for frame to feed
     @ObservationIgnored private var xenon: BindXenon?
-    @ObservationIgnored private var knownModels: [Provider] = []
+    private var knownModels: [Provider] = []
     private let pressing = DispatchQueue(label: "xenon-press")
     @ObservationIgnored @MainActor private lazy var signInPage = SignInPage()
     #if os(macOS)
@@ -114,18 +115,11 @@ final class Device: NSObject, BindHostProtocol {
             "zone": TimeZone.current.identifier,
             "tools": Tools.names,
         ]
-        // An account's model, such as ChatGPT's, has no key.
-        if let provider, let model {
-            let key = (try? keys.string(forKey: provider)) ?? ""
-            settings["model"] = ["provider": provider, "name": model, "key": key]
-            needsModel = false
-        } else {
-            needsModel = true
-        }
+        settings["model"] = who(thinkOn: thinkOn)
         var failed: NSError?
         let json = try! JSONSerialization.data(withJSONObject: settings)
         guard let xenon = BindNew(String(decoding: json, as: UTF8.self), self, &failed) else {
-            error = failed?.localizedDescription
+            error = failed?.said
             return
         }
         announce(xenon)
@@ -135,7 +129,7 @@ final class Device: NSObject, BindHostProtocol {
             do {
                 try xenon.start()
             } catch {
-                DispatchQueue.main.async { self.error = error.localizedDescription }
+                DispatchQueue.main.async { self.error = error.said }
             }
         }.start()
     }
@@ -158,9 +152,32 @@ final class Device: NSObject, BindHostProtocol {
         }.start()
     }
 
-    // The saved model, if any.
-    var provider: String? { UserDefaults.standard.string(forKey: "provider") }
-    var model: String? { UserDefaults.standard.string(forKey: "model") }
+    // Who answers, kept for the next launch: this device's own model, if any,
+    // and the device it thinks on, if any.
+    var provider = UserDefaults.standard.string(forKey: "provider") {
+        didSet { UserDefaults.standard.set(provider, forKey: "provider") }
+    }
+    var model = UserDefaults.standard.string(forKey: "model") {
+        didSet { UserDefaults.standard.set(model, forKey: "model") }
+    }
+    var thinkOn = UserDefaults.standard.string(forKey: "thinkOn") {
+        didSet { UserDefaults.standard.set(thinkOn, forKey: "thinkOn") }
+    }
+
+    // The network's devices that answer, which this one can think on.
+    var answerers: [Peer] {
+        peers.filter { !$0.state.model.isEmpty }
+    }
+
+    // What New and the "model" call take; an account's model, such as ChatGPT's, has no key.
+    private func who(thinkOn: String?) -> [String: String] {
+        var who: [String: String] = [:]
+        if let provider, let model {
+            who = ["provider": provider, "name": model, "key": (try? keys.string(forKey: provider)) ?? ""]
+        }
+        who["thinkOn"] = thinkOn
+        return who
+    }
 
     // Read once, and again after an account signs in and adds its models.
     @MainActor
@@ -171,14 +188,51 @@ final class Device: NSObject, BindHostProtocol {
         return knownModels
     }
 
-    // An empty key keeps the saved one, and the restart stops a running turn.
-    func use(provider: String, model: String, key: String) throws {
+    // Who answers, as the person knows it once the models are read, or nil when nothing does.
+    var whoAnswers: String? {
+        if let thinkOn {
+            guard let peer = peers.first(where: { $0.name == thinkOn }), !peer.state.model.isEmpty else { return thinkOn }
+            return Words.Model.saved(peer.shownName, modelName(peer.state.model))
+        }
+        guard let provider, let model else { return nil }
+        let providerName = knownModels.first { $0.id == provider }?.name ?? provider
+        if let email = account(provider)?.email {
+            return Words.Model.savedAccount(providerName, email)
+        }
+        return Words.Model.saved(providerName, modelName(model))
+    }
+
+    // This device answers itself from now on, saved only once Go can use the
+    // model; an empty key keeps the saved one, and a running turn ends with
+    // the model it began with.
+    @MainActor
+    func use(provider: String, model: String, key: String) async throws {
+        let key = key.isEmpty ? (try? keys.string(forKey: provider)) ?? "" : key
+        try await xenon?.runInBackground("model", ["provider": provider, "name": model, "key": key])
         if !key.isEmpty {
             try keys.setString(key, forKey: provider)
         }
-        UserDefaults.standard.set(provider, forKey: "provider")
-        UserDefaults.standard.set(model, forKey: "model")
-        restart()
+        self.provider = provider
+        self.model = model
+        thinkOn = nil
+    }
+
+    // The chats this device would answer go to the device named, which
+    // answers them with its model; this device keeps its own for later.
+    @MainActor
+    func think(on device: String) async throws {
+        try await xenon?.runInBackground("model", who(thinkOn: device))
+        thinkOn = device
+    }
+
+    // Nothing can be sent until something answers.
+    var needsModel: Bool {
+        status?.word == "model.nothing_answers"
+    }
+
+    // A model's name as its provider lists it, or its ID when unknown.
+    func modelName(_ id: String) -> String {
+        knownModels.lazy.flatMap(\.models).first { $0.id == id }?.name ?? id
     }
 
     // Signs in to a subscription account in the browser, then thinks with the first of its models.
@@ -187,13 +241,13 @@ final class Device: NSObject, BindHostProtocol {
         guard let xenon else { return }
         let account: Account = try await xenon.callInBackground("account.signIn", ["provider": provider])
         if let problem = account.problem {
-            throw NSError(domain: "xenon", code: 1, userInfo: [NSLocalizedDescriptionKey: problem])
+            throw NSError(domain: "xenon", code: 1, userInfo: [NSLocalizedDescriptionKey: problem.said])
         }
         knownModels = [] // the account's models join the list once it's signed in
         guard let first = await models().first(where: { $0.id == provider })?.models.first else {
             throw NSError(domain: "xenon", code: 1, userInfo: [NSLocalizedDescriptionKey: Words.Account.signInFailed(account.name)])
         }
-        try use(provider: provider, model: first.id, key: "")
+        try await use(provider: provider, model: first.id, key: "")
     }
 
     func account(_ provider: String) -> Account? {
@@ -205,6 +259,12 @@ final class Device: NSObject, BindHostProtocol {
         if let xenon, let read: [Account] = try? await xenon.callInBackground("accounts", [:]) {
             accounts = read
         }
+    }
+
+    // Signed out here even when the provider can't be reached, as the account event then says.
+    @MainActor
+    func signOut(of provider: String) async {
+        try? await xenon?.runInBackground("account.signOut", ["provider": provider])
     }
 
     // The sign-in under way fails, as when the person closes its page.
@@ -331,7 +391,7 @@ final class Device: NSObject, BindHostProtocol {
             var failed: NSError?
             _ = xenon?.call(name, args: body, error: &failed)
             DispatchQueue.main.async {
-                if let failed { self.said = failed.localizedDescription }
+                if let failed { self.said = failed.said }
                 done(failed == nil)
             }
         }.start()
@@ -398,6 +458,8 @@ final class Device: NSObject, BindHostProtocol {
                 chats.thisDevice = name ?? ""
             case "peers":
                 peers = (try? JSONDecoder().decode([Peer].self, from: body)) ?? []
+            case "status": // {} while all is well
+                status = try? JSONDecoder().decode(Word.self, from: body)
             case "state":
                 state = (try? JSONDecoder().decode(State.self, from: body)) ?? State()
             case "control":

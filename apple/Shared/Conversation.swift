@@ -247,7 +247,7 @@ private struct TurnEnd: View {
                     VStack(alignment: .leading, spacing: Look.Space.xs) {
                         Text(Words.Chat.couldntFinish)
                         if let error = turn.error {
-                            Text(error)
+                            Text(Word.say(error))
                                 .font(.look(.caption))
                                 .foregroundStyle(Look.quiet)
                                 .textSelection(.enabled)

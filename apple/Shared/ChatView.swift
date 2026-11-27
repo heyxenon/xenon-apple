@@ -4,6 +4,7 @@ import SwiftUI
 struct ChatView: View {
     let chats: Chats
     let gate: Gate
+    let status: String? // that nothing answers, or that the device thought on is offline
     let needsModel: Bool
     let chooseModel: () -> Void
 
@@ -45,7 +46,7 @@ struct ChatView: View {
                 Text(failure)
             }
         } else if isEmpty {
-            EmptyChat(needsModel: needsModel, chooseModel: chooseModel)
+            EmptyChat(status: status, chooseModel: chooseModel)
         } else {
             // One view per chat, so scroll position and turn state don't
             // carry over.
@@ -71,14 +72,14 @@ struct ChatView: View {
 }
 
 private struct EmptyChat: View {
-    let needsModel: Bool
+    let status: String?
     let chooseModel: () -> Void
 
     var body: some View {
         VStack(spacing: Look.Space.l) {
             Mark(size: 72, draws: true)
-            if needsModel {
-                Text(Words.Model.nothingAnswers)
+            if let status {
+                Text(status)
                     .font(.look(.title2))
                 Button(Words.Model.chooseWho, action: chooseModel)
                     .buttonStyle(.primary)

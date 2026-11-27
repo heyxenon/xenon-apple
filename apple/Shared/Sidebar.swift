@@ -6,11 +6,13 @@ enum Page: Hashable {
     case chat(String)
 }
 
-// The pages, then the chats, updated last first.
+// xenon's name, then the chats, updated last first, with the settings pages
+// pinned at the bottom.
 struct Sidebar: View {
-    let chats: Chats
+    let device: Device
     @Binding var page: Page?
     let newChat: () -> Void
+    let open: (Page) -> Void
     @State private var deleting: Chat?
     @State private var confirming = false
     @State private var renaming: Chat?
@@ -21,17 +23,14 @@ struct Sidebar: View {
 
     var body: some View {
         List(selection: $page) {
-            NavigationLink(value: Page.devices) {
-                Label(Words.Devices.title, image: "devices")
+            HStack(spacing: Look.Space.s) {
+                Mark(size: 28, draws: true)
+                Text(Words.App.name)
+                    .font(.look(.headline))
             }
-            NavigationLink(value: Page.model) {
-                Label(Words.Model.label, image: "model")
-            }
-            NavigationLink(value: Page.permissions) {
-                Label(Words.Permissions.title, image: "permissions")
-            }
+            .accessibilityElement(children: .combine)
             Section(Words.Chat.list) {
-                ForEach(chats.list) { chat in
+                ForEach(device.chats.list) { chat in
                     NavigationLink(value: Page.chat(chat.id)) {
                         #if os(macOS)
                         if renaming?.id == chat.id {
@@ -52,14 +51,17 @@ struct Sidebar: View {
                         Button(Words.Chat.rename) { startRenaming(chat) }
                     }
                 }
-                if let failure = chats.failure {
+                if let failure = device.chats.failure {
                     Label(failure, image: "warning")
                         .foregroundStyle(Look.fail)
-                } else if chats.listed && chats.list.isEmpty {
+                } else if device.chats.listed && device.chats.list.isEmpty {
                     Text(Words.Chat.none)
                         .foregroundStyle(Look.quiet)
                 }
             }
+        }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            SidebarFoot(page: page, open: open)
         }
         .navigationTitle(Words.App.name)
         .navigationSplitViewColumnWidth(min: 220, ideal: 260)
@@ -97,7 +99,7 @@ struct Sidebar: View {
         let wanted = title.trimmingCharacters(in: .whitespacesAndNewlines)
         renaming = nil
         guard !wanted.isEmpty, wanted != chat.title else { return }
-        Task { await chats.rename(chat.id, to: wanted) }
+        Task { await device.chats.rename(chat.id, to: wanted) }
     }
 
     private func confirmDelete(_ chat: Chat) {
@@ -109,7 +111,7 @@ struct Sidebar: View {
         if page == .chat(chat.id) {
             newChat()
         }
-        Task { await chats.delete(chat.id) }
+        Task { await device.chats.delete(chat.id) }
     }
 }
 

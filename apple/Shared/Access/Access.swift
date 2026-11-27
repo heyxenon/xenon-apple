@@ -23,13 +23,6 @@ enum Access: CaseIterable {
         }
     }
 
-    var lets: String {
-        switch self {
-        case .accessibility: Words.Permissions.accessibilityMac
-        case .screenRecording: Words.Permissions.screenRecordingAbout
-        }
-    }
-
     var icon: String {
         switch self {
         case .accessibility: "control"
@@ -99,15 +92,6 @@ enum Access: CaseIterable {
         case .reminders: Words.Permissions.reminders
         case .contacts: Words.Permissions.contacts
         case .location: Words.Permissions.location
-        }
-    }
-
-    var lets: String {
-        switch self {
-        case .calendar: Words.Permissions.calendarAbout
-        case .reminders: Words.Permissions.remindersAbout
-        case .contacts: Words.Permissions.contactsAbout
-        case .location: Words.Permissions.locationAbout
         }
     }
 

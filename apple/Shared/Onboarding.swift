@@ -7,19 +7,31 @@ struct Onboarding: View {
     @State private var step = Step.start
 
     private enum Step {
-        case start, otherWays, permissions
+        case start, otherWays, anotherDevice, permissions
     }
 
     var body: some View {
         switch step {
         case .start:
-            FirstRun(device: device, otherWays: { step = .otherWays }, answered: { step = .permissions })
+            FirstRun(device: device, otherWays: { step = .otherWays }, anotherDevice: { step = .anotherDevice }, answered: { step = .permissions })
         case .otherWays:
             NavigationStack {
-                ModelPicker(models: device.models, provider: device.provider, model: device.model, keySaved: !device.needsModel) { provider, model, key in
-                    try device.use(provider: provider, model: model, key: key)
-                    step = .permissions
+                ModelPage(device: device) { step = .permissions }
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button(Words.Common.back) { step = .start }
+                    }
                 }
+            }
+        case .anotherDevice:
+            NavigationStack {
+                Form {
+                    Section {
+                        AnotherDevice(device: device) { step = .permissions }
+                    }
+                }
+                .formStyle(.grouped)
+                .navigationTitle(Words.Model.whoAnswers)
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {
                         Button(Words.Common.back) { step = .start }
@@ -44,11 +56,12 @@ extension Onboarding {
     }
 }
 
-// The network's sign-in, and who answers: ChatGPT first, a cloud service, or
-// Later with nothing yet.
+// The network's sign-in, and who answers: ChatGPT first, a cloud service,
+// another device, or Later with nothing yet.
 private struct FirstRun: View {
     let device: Device
     let otherWays: () -> Void
+    let anotherDevice: () -> Void
     let answered: () -> Void
     @State private var signingIn = false
     @State private var cancelled = false
@@ -70,6 +83,8 @@ private struct FirstRun: View {
                     accountSignIn(account)
                 }
                 Button(Words.Start.otherWays, action: otherWays)
+                    .buttonStyle(.bordered)
+                Button(Words.Start.joinOther, action: anotherDevice)
                     .buttonStyle(.bordered)
                 Button(Words.Start.later, action: answered)
                     .buttonStyle(.borderless)
@@ -127,7 +142,7 @@ private struct FirstRun: View {
             } catch {
                 // Cancel goes back to the choices with no error.
                 if !cancelled {
-                    problem = error.localizedDescription
+                    problem = error.said
                 }
             }
             signingIn = false

@@ -1,7 +1,6 @@
 import SwiftUI
 
-// Actions are what this device can do with peer: press on it and watch its
-// screen.
+// What this device can do with peer: see its screen and press on it.
 struct Actions: View {
     let device: Device
     let peer: Device.Peer
@@ -9,11 +8,11 @@ struct Actions: View {
     var body: some View {
         if device.remote == nil {
             HStack(spacing: Look.Space.s) {
+                if device.canSee(peer) {
+                    Button(Words.Devices.seeScreen) { device.watch(peer.name) }
+                }
                 if device.pressable(peer) {
                     Button(Words.Control.take) { device.control(peer) }
-                }
-                if ["android", "macos"].contains(peer.state.platform) { // one not sharing is asked to
-                    Button(Words.Control.watch) { device.watch(peer.name) }
                 }
             }
             .buttonStyle(.bordered)
@@ -93,6 +92,11 @@ extension Device {
     // remote is the device the remote shows: the one this device controls,
     // or else the one it watches. One at a time.
     var remote: String? { controlled ?? watched }
+
+    // A Mac or Android device shares its screen when asked, once it allows it.
+    func canSee(_ peer: Peer) -> Bool {
+        peer.online && ["android", "macos"].contains(peer.state.platform)
+    }
 
     // pressable says whether something can press on peer: peer itself, or a
     // device paired with it as its keyboard, this one too.
