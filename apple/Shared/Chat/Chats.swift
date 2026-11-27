@@ -420,12 +420,3 @@ final class OpenChat {
         let queue: [Queued]
     }
 }
-
-extension BindXenon {
-    // For calls that answer {}.
-    func runInBackground(_ name: String, _ args: [String: String]) async throws {
-        let _: Empty = try await callInBackground(name, args)
-    }
-
-    private struct Empty: Decodable {}
-}

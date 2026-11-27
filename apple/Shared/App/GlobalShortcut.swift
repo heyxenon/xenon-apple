@@ -1,7 +1,6 @@
 #if os(macOS)
 import AppKit
 import KeyboardShortcuts
-import SwiftUI
 
 extension KeyboardShortcuts.Name {
     // xenon is the xenon shortcut, ⌥⇧Space.
@@ -24,27 +23,6 @@ enum GlobalShortcut {
         guard !listening else { return }
         listening = true
         KeyboardShortcuts.onKeyUp(for: .xenon, action: open)
-    }
-}
-
-// MenuBarLabel is xenon's icon in the menu bar. It stays for as long as xenon
-// runs, window or no window, so it's where the panel and the shortcut start:
-// opening the window takes the openWindow action, which only a view can get.
-struct MenuBarLabel: View {
-    let device: Device
-    @Environment(\.openWindow) private var openWindow
-
-    var body: some View {
-        Image("MenuBarIcon")
-            .accessibilityLabel(Words.App.name)
-            .task {
-                AskPanel.setUp(device: device) {
-                    openWindow(id: "xenon")
-                    NSApp.activate()
-                }
-                GlobalShortcut.listen { AskPanel.show(typing: true) }
-                WatchPanel.shared.setUp(device: device)
-            }
     }
 }
 #endif

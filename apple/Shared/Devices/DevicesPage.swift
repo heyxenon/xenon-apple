@@ -97,13 +97,28 @@ private struct PeerRow: View {
             }
             .accessibilityElement(children: .combine)
             Spacer(minLength: Look.Space.s)
-            Actions(device: device, peer: peer)
+            ControlButton(device: device, peer: peer)
         }
     }
 
     // An online device whose xenon isn't open tells nothing about itself.
     private var xenonClosed: Bool {
         peer.online && peer.state.platform.isEmpty && !device.pressable(peer)
+    }
+}
+
+// Control: peer's screen opens here and this device takes control, for an
+// online device that shares its screen or can be pressed on.
+private struct ControlButton: View {
+    let device: Device
+    let peer: Device.Peer
+
+    var body: some View {
+        if device.remote == nil && peer.online && (device.canSee(peer) || device.pressable(peer)) {
+            Button(Words.Control.take) { device.take(peer) }
+                .buttonStyle(.bordered)
+                .controlSize(.small)
+        }
     }
 }
 
@@ -164,42 +179,3 @@ private struct LeaveNetwork: View {
         }
     }
 }
-
-// A device's icon in a ring that is green while it's online.
-private struct DeviceBadge: View {
-    let icon: String
-    let online: Bool
-    @ScaledMetric private var size: CGFloat = 36
-
-    var body: some View {
-        Image(icon)
-            .foregroundStyle(online ? Look.ink : Look.quiet)
-            .frame(width: size, height: size)
-            .background(Look.container, in: Circle())
-            .overlay {
-                Circle().strokeBorder(online ? Look.ok : Look.outline, lineWidth: 2)
-            }
-            .accessibilityHidden(true)
-    }
-}
-
-// By the kind a device told the network, whose names match the icons', else
-// by its system as Tailscale names it.
-func deviceIcon(os: String, kind: String) -> String {
-    switch kind {
-    case "phone", "tablet", "watch", "tv", "laptop", "desktop", "server": return kind
-    default: break
-    }
-    switch os {
-    case "macOS": return "laptop"
-    case "iOS", "android": return "phone"
-    case "windows", "linux": return "desktop"
-    default: return "devices"
-    }
-}
-
-#if os(macOS)
-private let thisDeviceIcon = "laptop"
-#else
-private let thisDeviceIcon = "phone"
-#endif

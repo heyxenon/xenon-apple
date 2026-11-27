@@ -193,7 +193,7 @@ private struct PanelRow: View {
 
 // xenon's mark as a status light: breathing amber while it works, a violet
 // ring while it needs the person, and dimmed while idle.
-struct Orb: View {
+private struct Orb: View {
     enum Mood {
         case idle, working, asking
     }
