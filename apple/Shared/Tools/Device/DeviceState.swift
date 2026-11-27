@@ -46,7 +46,7 @@ struct DeviceState: Tool {
             return ["can_operate": false, "why_not": "The Mac is locked."]
         }
         guard AXIsProcessTrusted() else {
-            return ["can_operate": false, "why_not": "Xenon needs Accessibility."]
+            return ["can_operate": false, "why_not": "xenon needs Accessibility."]
         }
         do {
             return ["window": try FrontWindow().title, "can_operate": true]

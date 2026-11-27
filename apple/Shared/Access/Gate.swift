@@ -24,10 +24,10 @@ final class Gate: NSObject, UNUserNotificationCenterDelegate {
             if inFront {
                 await lacking[0].ask()
             } else {
-                await notify("Xenon needs \(what)")
+                await notify("xenon needs \(what)")
             }
         }
-        throw ToolError("Xenon needs \(what). Ask the person to allow it, then tap Continue.")
+        throw ToolError("xenon needs \(what). Ask the person to allow it, then tap Continue.")
     }
 
     func continued() {

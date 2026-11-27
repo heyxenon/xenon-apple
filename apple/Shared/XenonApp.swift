@@ -11,7 +11,7 @@ struct XenonApp: App {
     #if os(macOS)
     // On the Mac, xenon keeps running in the menu bar after its window closes.
     var body: some Scene {
-        Window("Xenon", id: "xenon") {
+        Window("xenon", id: "xenon") {
             MainView(device: device)
                 .task { await askToOpenAtLogin() }
         }
@@ -38,7 +38,7 @@ struct XenonApp: App {
 @MainActor
 private func askToOpenAtLogin() async {
     guard !UserDefaults.standard.bool(forKey: "askedToOpenAtLogin") else { return }
-    if await allowed("Open Xenon when you log in, so your other devices can reach this Mac?") {
+    if await allowed("Open xenon when you log in, so your other devices can reach this Mac?") {
         do {
             try SMAppService.mainApp.register()
         } catch {
@@ -52,11 +52,11 @@ struct MenuBarItems: View {
     @Environment(\.openWindow) private var openWindow
 
     var body: some View {
-        Button("Open Xenon") {
+        Button("Open xenon") {
             openWindow(id: "xenon")
             NSApp.activate()
         }
-        Button("Quit Xenon") {
+        Button("Quit xenon") {
             NSApp.terminate(nil)
         }
     }
@@ -197,7 +197,7 @@ final class Device: NSObject, BindHostProtocol {
         #if os(macOS)
         return [:]
         #else
-        throw ToolError("This iPhone only lets Xenon use its own folder.")
+        throw ToolError("This iPhone only lets xenon use its own folder.")
         #endif
     }
 

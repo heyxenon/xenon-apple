@@ -6,7 +6,7 @@ import AppKit
 enum Access {
     case accessibility, screenRecording
 
-    // what names it for the person, as in "Xenon needs Accessibility".
+    // what names it for the person, as in "xenon needs Accessibility".
     var what: String {
         switch self {
         case .accessibility: "Accessibility"
@@ -48,7 +48,7 @@ import UIKit
 enum Access {
     case calendar, reminders, contacts, location
 
-    // what names it for the person, as in "Xenon needs your calendar".
+    // what names it for the person, as in "xenon needs your calendar".
     var what: String {
         switch self {
         case .calendar: "your calendar"
