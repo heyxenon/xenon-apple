@@ -60,7 +60,7 @@ final class Presser {
     // button, and only the first finger presses.
     func press(_ input: Data) throws {
         guard AXIsProcessTrusted() else {
-            throw NSError(domain: "xenon", code: 1, userInfo: [NSLocalizedDescriptionKey: "Xenon can't press on this Mac: its Accessibility is off."])
+            throw NSError(domain: "xenon", code: 1, userInfo: [NSLocalizedDescriptionKey: "xenon can't press on this Mac: its Accessibility is off."])
         }
         let input = try JSONDecoder().decode(Input.self, from: input)
         if let text = input.text {

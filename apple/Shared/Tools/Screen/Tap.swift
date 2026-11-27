@@ -1,0 +1,37 @@
+#if os(macOS)
+import AppKit
+
+// tap presses an element, named by its ref or its label, with its own action
+// where it has one, else clicks its centre.
+struct Tap: Tool {
+    let name = "tap"
+    let needs = [Access.accessibility]
+    let elements: Elements
+
+    func run(_ args: [String: Any]) async throws -> [String: Any] {
+        guard let target = args["ref"] as? String else {
+            throw ToolError("ref is missing.")
+        }
+        try await press(try elements.find(target))
+        return try await elements.settled().json
+    }
+
+    // press reads where the element is now, since the window may have changed
+    // since the screen was read, then presses it.
+    @MainActor
+    func press(_ element: Elements.Element) async throws {
+        guard let frame = element.ax.frame else {
+            throw ToolError("\(element.ref) is gone. Read the screen again.")
+        }
+        if element.press {
+            try PermissionPrompt.refuseIfShowing(acting: element.ax)
+            guard AXUIElementPerformAction(element.ax, kAXPressAction as CFString) == .success else {
+                throw ToolError("\(element.ref) didn't take the press. Read the screen again.")
+            }
+            return
+        }
+        try await Input.front(element.ax)
+        try await Input.click(at: CGPoint(x: frame.midX, y: frame.midY))
+    }
+}
+#endif

@@ -1,5 +1,8 @@
 import SwiftUI
 import Xenon
+#if os(macOS)
+import ServiceManagement
+#endif
 
 @main
 struct XenonApp: App {
@@ -8,12 +11,14 @@ struct XenonApp: App {
     @NSApplicationDelegateAdaptor private var delegate: Delegate
     #endif
 
+    #if os(macOS)
+    // On the Mac, xenon keeps running in the menu bar after its window closes.
     var body: some Scene {
-        #if os(macOS)
         // A Window, so Open brings back the one window; openWindow makes a
         // new one each time for a WindowGroup.
-        Window("Xenon", id: "main") {
-            Screen(device: device)
+        Window("xenon", id: "xenon") {
+            MainView(device: device)
+                .task { await askToOpenAtLogin() }
         }
         // The remote opens from Control or Watch only: not at launch, and
         // not from the Window menu with nothing to show.
@@ -22,18 +27,39 @@ struct XenonApp: App {
         }
         .restorationBehavior(.disabled)
         .commandsRemoved()
-        MenuBarExtra("Xenon", systemImage: "network") {
-            Status(device: device)
+        MenuBarExtra {
+            MenuBarItems(device: device)
+        } label: {
+            MenuBarLabel()
         }
-        #else
-        WindowGroup {
-            Screen(device: device)
-        }
-        #endif
     }
+    #else
+    var body: some Scene {
+        WindowGroup {
+            MainView(device: device)
+                .onOpenURL(perform: RunShortcut.returned)
+        }
+    }
+    #endif
 }
 
 #if os(macOS)
+// askToOpenAtLogin asks the person once whether xenon opens at login, so the
+// Mac's tools stay reachable from their other devices. When registering
+// fails, it asks again next launch.
+@MainActor
+private func askToOpenAtLogin() async {
+    guard !UserDefaults.standard.bool(forKey: "askedToOpenAtLogin") else { return }
+    if await allowed("Open xenon when you log in, so your other devices can reach this Mac?") {
+        do {
+            try SMAppService.mainApp.register()
+        } catch {
+            return
+        }
+    }
+    UserDefaults.standard.set(true, forKey: "askedToOpenAtLogin")
+}
+
 // Delegate keeps xenon running once its window closes, so the other devices
 // can still reach this Mac; an app whose main scene is a Window quits with it.
 final class Delegate: NSObject, NSApplicationDelegate {
@@ -42,8 +68,9 @@ final class Delegate: NSObject, NSApplicationDelegate {
     }
 }
 
-// Status is xenon in the menu bar, there also while its window is closed.
-struct Status: View {
+// MenuBarItems is xenon's menu in the menu bar, there also while its window
+// is closed.
+struct MenuBarItems: View {
     let device: Device
     @Environment(\.openWindow) private var openWindow
 
@@ -55,18 +82,18 @@ struct Status: View {
         } else {
             Text("Joining…")
         }
-        Button("Open") {
-            openWindow(id: "main")
-            NSApplication.shared.activate()
+        Button("Open xenon") {
+            openWindow(id: "xenon")
+            NSApp.activate()
         }
-        Button("Quit") {
-            NSApplication.shared.terminate(nil)
+        Button("Quit xenon") {
+            NSApp.terminate(nil)
         }
     }
 }
 #endif
 
-struct Screen: View {
+struct MainView: View {
     let device: Device
     #if os(macOS)
     @Environment(\.openWindow) private var openWindow
@@ -108,7 +135,7 @@ struct Screen: View {
             if device.choosing {
                 ModelPicker(providers: device.models(), onPicked: device.use)
             } else {
-                ChatView(chat: device.chat) { device.choosing = true }
+                ChatView(chat: device.chat, gate: device.gate) { device.choosing = true }
             }
         }
         .padding(24)
@@ -176,6 +203,7 @@ final class Device: NSObject, BindHostProtocol {
     var watched: String? // the device whose screen shows here now
     var choosing = false
     let chat = Chat()
+    let gate = Gate()
     @ObservationIgnored weak var player: Player? // the remote's, for frame to feed
     @ObservationIgnored private var xenon: BindXenon?
     private let pressing = DispatchQueue(label: "xenon-press")
@@ -201,6 +229,7 @@ final class Device: NSObject, BindHostProtocol {
             "kind": kind,
             "platform": platform,
             "zone": TimeZone.current.identifier,
+            "tools": Tools.names,
         ]
         let picked = UserDefaults.standard
         if let provider = picked.string(forKey: "provider"), let key = try? keys.string(forKey: provider) {
@@ -227,7 +256,8 @@ final class Device: NSObject, BindHostProtocol {
     }
 
     // restart stops xenon and starts it again, letting go of what the old one
-    // controlled, watched and shared.
+    // controlled, watched and shared. Stopping waits for the Mac's Bluetooth,
+    // which runs on the main thread, so the old one stops off it.
     private func restart() {
         name = nil
         controlled = nil
@@ -236,8 +266,10 @@ final class Device: NSObject, BindHostProtocol {
         sharing?.stop()
         sharing = nil
         #endif
-        xenon?.stop()
-        start()
+        Thread { [xenon] in
+            xenon?.stop()
+            DispatchQueue.main.async { self.start() }
+        }.start()
     }
 
     func models() -> [Provider] {
@@ -279,7 +311,7 @@ final class Device: NSObject, BindHostProtocol {
             sharing = nil
             call("share", ["on": false])
         } else if !CGRequestScreenCaptureAccess() {
-            said = "Allow Xenon in System Settings › Privacy & Security › Screen & System Audio Recording."
+            said = "Allow xenon in System Settings › Privacy & Security › Screen & System Audio Recording."
             call("share", ["on": false]) // so a device waiting to watch hears no
         } else {
             Task { @MainActor [self] in
@@ -354,6 +386,38 @@ final class Device: NSObject, BindHostProtocol {
         }
     }
 
+    // runTool answers a "tool" event with the tool's result or error. Go also
+    // asks "allow" this way; it isn't a tool in the catalogue.
+    private func runTool(_ body: Data) {
+        guard let call = try? JSONSerialization.jsonObject(with: body) as? [String: Any],
+              let id = call["id"] as? String, let name = call["name"] as? String else { return }
+        Task { @MainActor in
+            var answer: [String: Any] = ["id": id]
+            do {
+                if name == "allow" {
+                    answer["result"] = try allowFiles()
+                } else {
+                    answer["result"] = try await Tools.run(name, call["arguments"] as? [String: Any] ?? [:], gate: gate)
+                }
+            } catch {
+                answer["error"] = error.localizedDescription
+            }
+            let json = try! JSONSerialization.data(withJSONObject: answer)
+            _ = try? xenon?.call("result", args: String(decoding: json, as: UTF8.self))
+        }
+    }
+
+    // allowFiles answers Go before it uses a file outside xenon's folder.
+    // macOS asks the person for each protected folder by itself; an iPhone app
+    // only has its own folder.
+    private func allowFiles() throws -> [String: Any] {
+        #if os(macOS)
+        return [:]
+        #else
+        throw ToolError("This iPhone only lets xenon use its own folder.")
+        #endif
+    }
+
     func event(_ topic: String?, body: String?) {
         let body = Data((body ?? "").utf8)
         DispatchQueue.main.async { [self] in
@@ -393,6 +457,8 @@ final class Device: NSObject, BindHostProtocol {
                 restart() // signs in again
             case "step", "done":
                 chat.onEvent(topic ?? "", body)
+            case "tool":
+                runTool(body)
             default:
                 break
             }

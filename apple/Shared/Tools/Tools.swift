@@ -1,0 +1,73 @@
+import Foundation
+
+// Tool is one tool this app runs. Go describes it to the model, in
+// shared/libxenon/tools/catalogue/<size>/<name>.jsonc.
+protocol Tool {
+    var name: String { get }
+
+    // needs is what the tool can't run without; Tools checks it first.
+    var needs: [Access] { get }
+
+    // run returns the tool's result, or throws if it can't run.
+    @MainActor func run(_ args: [String: Any]) async throws -> [String: Any]
+}
+
+extension Tool {
+    var needs: [Access] { [] }
+}
+
+// Tools are the tools this app offers, one per line in alphabetical order.
+enum Tools {
+    #if os(macOS)
+    private static let elements = Elements()
+    private static let all: [any Tool] = [
+        DeviceState(),
+        Do(elements: elements),
+        Drag(elements: elements),
+        FocusWindow(elements: elements),
+        ListApps(),
+        ListWindows(),
+        OpenApp(elements: elements),
+        PressKey(elements: elements),
+        ReadScreen(elements: elements),
+        RunCommand(),
+        RunShortcut(),
+        Scroll(elements: elements),
+        Tap(elements: elements),
+        TapAt(elements: elements),
+        TypeText(elements: elements),
+        WaitFor(elements: elements),
+        Zoom(elements: elements),
+    ]
+    #else
+    private static let all: [any Tool] = [
+        AddEvent(),
+        AddReminder(),
+        DeviceState(),
+        FindContacts(),
+        ListEvents(),
+        ListReminders(),
+        RunShortcut(),
+        WhereAmI(),
+    ]
+    #endif
+
+    static var names: [String] { all.map(\.name) }
+
+    @MainActor
+    static func run(_ name: String, _ args: [String: Any], gate: Gate) async throws -> [String: Any] {
+        guard let tool = all.first(where: { $0.name == name }) else {
+            throw ToolError("There is no tool named \(name).")
+        }
+        try gate.require(tool.needs)
+        return try await tool.run(args)
+    }
+}
+
+struct ToolError: LocalizedError {
+    let errorDescription: String?
+
+    init(_ description: String) {
+        errorDescription = description
+    }
+}

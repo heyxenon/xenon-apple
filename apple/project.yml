@@ -2,10 +2,20 @@ name: Xenon
 options:
   bundleIdPrefix: dev.xenon
   deploymentTarget: { iOS: "17.0", macOS: "15.0" }
+configs:
+  Debug: debug
+  Release: release
+  Test: release
 packages:
   Valet:
     url: https://github.com/square/Valet
     from: 5.1.0
+  Subprocess:
+    url: https://github.com/swiftlang/swift-subprocess
+    exactVersion: 1.0.2
+  KeyboardShortcuts:
+    url: https://github.com/sindresorhus/KeyboardShortcuts
+    from: 3.1.0
 targetTemplates:
   App:
     type: application
@@ -24,30 +34,58 @@ targetTemplates:
     info:
       path: build/Info-${target_name}.plist
       properties:
-        CFBundleDisplayName: Xenon
-        UILaunchScreen: {}
-        NSLocalNetworkUsageDescription: "Xenon connects straight to your other devices on this network, so their screens and control stay quick."
+        CFBundleDisplayName: $(APP_DISPLAY_NAME)
+        # macOS and iOS show this when xenon first reaches a device on the local network.
+        NSLocalNetworkUsageDescription: xenon connects straight to your other devices on this network, so their screens and control stay quick.
 targets:
   XenonMac:
     platform: macOS
     templates: [App]
     sources: [Mac]
+    dependencies:
+      # run_command and run_shortcut stop a program with all it started.
+      - package: Subprocess
+      # The xenon shortcut, ⌥⇧Space, which brings xenon forward from any app.
+      - package: KeyboardShortcuts
     info:
       properties:
-        NSBluetoothAlwaysUsageDescription: "Xenon makes this Mac a keyboard and mouse for another of your devices when you ask it to."
+        NSBluetoothAlwaysUsageDescription: xenon makes this Mac a keyboard and mouse for another of your devices when you ask it to.
     settings:
       base:
         PRODUCT_NAME: Xenon
+        APP_DISPLAY_NAME: xenon
         PRODUCT_MODULE_NAME: XenonApp
         PRODUCT_BUNDLE_IDENTIFIER: dev.xenon.mac
+      configs:
+        # Test is a build to try on a Mac: ad-hoc signed, with its own name and
+        # id, so its Accessibility and Screen Recording grants stay apart from a
+        # dev build's. Ad-hoc signing can't carry the keychain entitlement, so
+        # build it with CODE_SIGN_ENTITLEMENTS= on the xcodebuild line; it then
+        # can't save API keys.
+        Test:
+          PRODUCT_NAME: Xenon Test
+          APP_DISPLAY_NAME: xenon test
+          PRODUCT_BUNDLE_IDENTIFIER: dev.xenon.mac.test
+          CODE_SIGN_IDENTITY: "-"
+          CODE_SIGN_STYLE: Manual
+          DEVELOPMENT_TEAM: ""
   XenonPhone:
     platform: iOS
     templates: [App]
     info:
       properties:
+        UILaunchScreen: {}
         UIBackgroundModes: [audio] # the picture in the corner over other apps plays only with audio on
+        # The Shortcuts app calls back to xenon://shortcut/… with a shortcut's text.
+        CFBundleURLTypes:
+          - CFBundleURLSchemes: [xenon]
+        NSCalendarsFullAccessUsageDescription: xenon reads and adds events when you ask.
+        NSRemindersFullAccessUsageDescription: xenon reads and adds reminders when you ask.
+        NSContactsUsageDescription: xenon finds people when you ask.
+        NSLocationWhenInUseUsageDescription: xenon tells you where you are when you ask.
     settings:
       base:
         PRODUCT_NAME: Xenon
+        APP_DISPLAY_NAME: xenon
         PRODUCT_MODULE_NAME: XenonApp
         PRODUCT_BUNDLE_IDENTIFIER: dev.xenon.phone

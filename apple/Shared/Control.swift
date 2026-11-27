@@ -8,8 +8,8 @@ struct Actions: View {
     let peer: Device.Peer
 
     var body: some View {
-        if peer.online, peer.state.platform.isEmpty, !device.pressable(peer) { // its Xenon is closed, so it tells nothing
-            Text("Open Xenon on it to use it.").foregroundStyle(.secondary)
+        if peer.online, peer.state.platform.isEmpty, !device.pressable(peer) { // its xenon is closed, so it tells nothing
+            Text("Open xenon on it to use it.").foregroundStyle(.secondary)
         }
         if device.remote == nil {
             if device.pressable(peer) {

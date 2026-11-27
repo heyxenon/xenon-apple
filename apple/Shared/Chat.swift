@@ -1,4 +1,7 @@
 import SwiftUI
+#if os(macOS)
+import KeyboardShortcuts
+#endif
 import Valet
 import Xenon
 
@@ -62,8 +65,10 @@ final class Chat {
 
 struct ChatView: View {
     let chat: Chat
+    let gate: Gate
     let changeModel: () -> Void
     @State private var text = ""
+    @FocusState private var typing: Bool
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -81,12 +86,24 @@ struct ChatView: View {
                             }
                         }
                     }
+                    if !gate.missing.isEmpty && !chat.answering {
+                        Button("Continue") {
+                            gate.continued()
+                            chat.ask("Continue.")
+                        }
+                    }
                 }
             }
             HStack {
                 TextField("Message", text: $text)
                     .textFieldStyle(.roundedBorder)
+                    .focused($typing)
                     .onSubmit(send)
+                    #if os(macOS)
+                    .onGlobalKeyboardShortcut(.xenon, type: .keyUp) { typing = true }
+                    #endif
+                    // A window the shortcut opens starts with the box focused.
+                    .defaultFocus($typing, true)
                 if chat.answering {
                     Button("Stop", action: chat.stop)
                 } else {
