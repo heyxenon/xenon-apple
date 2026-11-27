@@ -35,6 +35,8 @@ enum Input {
     // app that isn't in front itself, so it asks through Accessibility too, and
     // fails if the app still isn't in front after a second.
     static func front(_ element: AXUIElement) async throws {
+        // Every tool that clicks, types or presses keys comes here first.
+        try PermissionPrompt.refuseIfShowing(acting: element)
         var pid: pid_t = 0
         AXUIElementGetPid(element, &pid)
         if isFront(pid) {

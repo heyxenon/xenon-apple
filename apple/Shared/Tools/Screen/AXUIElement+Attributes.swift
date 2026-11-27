@@ -35,6 +35,17 @@ extension AXUIElement {
         return names as? [String] ?? []
     }
 
+    // shownText is the first of the element's title, description, value and
+    // placeholder that it has.
+    var shownText: String {
+        for name in [kAXTitleAttribute, kAXDescriptionAttribute, kAXValueAttribute, kAXPlaceholderValueAttribute] {
+            if let text = string(name), !text.isEmpty {
+                return text
+            }
+        }
+        return ""
+    }
+
     func canSet(_ attribute: String) -> Bool {
         var settable = DarwinBoolean(false)
         AXUIElementIsAttributeSettable(self, attribute as CFString, &settable)

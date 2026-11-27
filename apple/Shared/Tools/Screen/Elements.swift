@@ -107,7 +107,7 @@ final class Elements {
 
     private func visit(_ element: AXUIElement, depth: Int, within window: CGRect, into found: inout [Element]) {
         guard depth < Self.deepest, found.count < Self.mostElements else { return }
-        let label = oneLine(text(of: element))
+        let label = oneLine(element.shownText)
         let role = element.string(kAXRoleAttribute)
         let press = element.actions.contains(kAXPressAction)
         let edit = element.canSet(kAXValueAttribute) && role != kAXScrollBarRole
@@ -148,17 +148,6 @@ final class Elements {
     private func oneLine(_ text: String) -> String {
         let line = text.replacingOccurrences(of: "\n", with: " ").trimmingCharacters(in: .whitespaces)
         return String(line.prefix(Self.longestLabel))
-    }
-
-    // text is the first of the element's title, description, value and
-    // placeholder that it has.
-    private func text(of element: AXUIElement) -> String {
-        for name in [kAXTitleAttribute, kAXDescriptionAttribute, kAXValueAttribute, kAXPlaceholderValueAttribute] {
-            if let text = element.string(name), !text.isEmpty {
-                return text
-            }
-        }
-        return ""
     }
 }
 
