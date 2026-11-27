@@ -173,7 +173,7 @@ final class Device: NSObject, BindHostProtocol {
         var presses = false
         var buddy = false
         var buddyFor: [String]? // null while it is no one's keyboard
-        var sharing = false
+        var sharing: Bool { false } // Go doesn't send it: any device can be watched
     }
 
     // ControlView is who controls this device and what it controls, each
