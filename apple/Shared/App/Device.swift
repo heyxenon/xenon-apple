@@ -249,8 +249,12 @@ final class Device: NSObject, BindHostProtocol {
         }
     }
 
+    // An empty secret forgets the one kept, as Go does to forget a key.
     func setSecret(_ name: String?, secret: String?) throws {
-        try keys.setString(secret ?? "", forKey: name ?? "")
+        guard let secret, !secret.isEmpty else {
+            return try keys.removeObject(forKey: name ?? "")
+        }
+        try keys.setString(secret, forKey: name ?? "")
     }
 
     // Runs off the main thread, as radio needs, and puts why it failed in
