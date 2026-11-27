@@ -13,6 +13,9 @@ packages:
   Subprocess:
     url: https://github.com/swiftlang/swift-subprocess
     exactVersion: 1.0.2
+  KeyboardShortcuts:
+    url: https://github.com/sindresorhus/KeyboardShortcuts
+    from: 3.1.0
 targetTemplates:
   App:
     type: application
@@ -39,6 +42,8 @@ targets:
     dependencies:
       # run_command and run_shortcut stop a program with all it started.
       - package: Subprocess
+      # The xenon shortcut, ⌥⇧Space, which brings xenon forward from any app.
+      - package: KeyboardShortcuts
     settings:
       base:
         PRODUCT_NAME: Xenon
