@@ -1,4 +1,5 @@
 import SwiftUI
+import Valet
 import Xenon
 #if os(macOS)
 import ServiceManagement
@@ -207,6 +208,7 @@ final class Device: NSObject, BindHostProtocol {
     @ObservationIgnored weak var player: Player? // the remote's, for frame to feed
     @ObservationIgnored private var xenon: BindXenon?
     private let pressing = DispatchQueue(label: "xenon-press")
+    @ObservationIgnored @MainActor private lazy var signInPage = SignInPage()
     #if os(macOS)
     @ObservationIgnored @MainActor private lazy var bluetooth = Radio()
     private let presser = Presser()
@@ -354,6 +356,30 @@ final class Device: NSObject, BindHostProtocol {
         #endif
     }
 
+    // openURL is Go's Host.OpenURL: closing the sheet early cancels the sign-in, and the
+    // "account" event closes it.
+    func openURL(_ url: String?) throws {
+        guard let url = url.flatMap(URL.init(string:)) else {
+            throw NSError(domain: "xenon", code: 1, userInfo: [NSLocalizedDescriptionKey: Words.Account.notWebAddress])
+        }
+        Task { @MainActor in
+            signInPage.open(url) { self.call("account.cancel", [String: String]()) }
+        }
+    }
+
+    // secret and setSecret are Go's Host.Secret and Host.SetSecret, kept in the keychain.
+    func secret(_ name: String?) throws -> String {
+        do {
+            return try keys.string(forKey: name ?? "")
+        } catch KeychainError.itemNotFound {
+            return ""
+        }
+    }
+
+    func setSecret(_ name: String?, secret: String?) throws {
+        try keys.setString(secret ?? "", forKey: name ?? "")
+    }
+
     // call runs the Go call name off the main thread, as radio needs, then
     // says why it failed, if it did, and tells done whether it worked.
     func call(_ name: String, _ args: some Encodable, done: @escaping (Bool) -> Void = { _ in }) {
@@ -455,6 +481,8 @@ final class Device: NSObject, BindHostProtocol {
             #endif
             case "removed":
                 restart() // signs in again
+            case "account":
+                Task { @MainActor in signInPage.close() }
             case "step", "done":
                 chat.onEvent(topic ?? "", body)
             case "tool":
