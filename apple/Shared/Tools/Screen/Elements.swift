@@ -163,14 +163,14 @@ struct FrontWindow {
     @MainActor
     init() throws {
         guard let pid = frontApp() else {
-            throw ToolError("No app is in front.")
+            throw ToolError("No window is in front that xenon can read.")
         }
         let app = AXUIElementCreateApplication(pid)
         // Chrome and Electron apps only build their accessibility tree when asked.
         AXUIElementSetAttributeValue(app, "AXManualAccessibility" as CFString, kCFBooleanTrue)
         let name = NSRunningApplication(processIdentifier: pid)?.localizedName ?? "An app"
         guard let window = app.element(kAXFocusedWindowAttribute) else {
-            throw ToolError("\(name) has no window in front.")
+            throw ToolError("No window is in front that xenon can read.")
         }
         self.pid = pid
         self.app = name

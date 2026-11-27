@@ -9,14 +9,19 @@ struct PressKey: Tool {
     let elements: Elements
 
     func run(_ args: [String: Any]) async throws -> [String: Any] {
-        var parts = (args["key"] as? String ?? "").lowercased().split(separator: "+").map { $0.trimmingCharacters(in: .whitespaces) }
-        guard let key = parts.popLast(), let code = Input.keys[key] else {
-            throw ToolError("That isn't a key xenon knows: a letter, a digit, F1 to F12, enter, tab, space, delete, esc, an arrow (left, right, up, down), home, end, pageup or pagedown.")
+        guard let given = args["key"] as? String, !given.isEmpty else {
+            throw ToolError("key is missing.")
+        }
+        var parts = given.lowercased().split(separator: "+").map { $0.trimmingCharacters(in: .whitespaces) }
+        // A key of "+" alone splits into nothing, so it's named as given.
+        let key = parts.popLast() ?? given
+        guard let code = Input.keys[key] else {
+            throw ToolError("There is no key called \(key).")
         }
         var flags: CGEventFlags = []
         for part in parts {
             guard let flag = Input.modifiers[part] else {
-                throw ToolError("\(part) isn't a modifier: cmd, ctrl, alt and shift are.")
+                throw ToolError("There is no modifier called \(part).")
             }
             flags.insert(flag)
         }
