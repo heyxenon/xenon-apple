@@ -17,6 +17,7 @@ struct TypeText: Tool {
             throw ToolError("No text field is focused. Tap one first.")
         }
         try await Input.front(field)
+        await Cursor.type(at: field.frame.map { CGPoint(x: $0.midX, y: $0.midY) })
         if args["clear"] as? Bool == true {
             AXUIElementSetAttributeValue(field, kAXValueAttribute as CFString, "" as CFString)
         }

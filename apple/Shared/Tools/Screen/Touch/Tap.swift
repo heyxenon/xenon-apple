@@ -23,15 +23,18 @@ struct Tap: Tool {
         guard let frame = element.ax.frame else {
             throw ToolError("\(element.ref) is gone. Read the screen again.")
         }
+        let centre = CGPoint(x: frame.midX, y: frame.midY)
         if element.press {
             try PermissionPrompt.refuseIfShowing(acting: element.ax)
+            await Cursor.tap(at: centre)
             guard AXUIElementPerformAction(element.ax, kAXPressAction as CFString) == .success else {
                 throw ToolError("\(element.ref) didn't take the press. Read the screen again.")
             }
             return
         }
         try await Input.front(element.ax)
-        try await Input.click(at: CGPoint(x: frame.midX, y: frame.midY))
+        await Cursor.tap(at: centre)
+        try await Input.click(at: centre)
     }
 }
 #endif

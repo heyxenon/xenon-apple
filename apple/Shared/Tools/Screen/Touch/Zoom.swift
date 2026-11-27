@@ -18,6 +18,8 @@ struct Zoom: Tool {
         let window = try FrontWindow()
         let point = try window.point(x: x, y: y)
         try await Input.front(window.element)
+        // Zooming in spreads the fingers, as a pinch out does.
+        await Cursor.pinch(at: point, out: direction == "in", seconds: CursorLook.zoom)
         Input.zoom(closer: direction == "in", at: point)
         return try await elements.settled().json
     }

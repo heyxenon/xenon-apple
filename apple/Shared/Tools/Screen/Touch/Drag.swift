@@ -24,6 +24,7 @@ struct Drag: Tool {
         let start = try window.point(x: fromX, y: fromY)
         let end = try window.point(x: toX, y: toY)
         try await Input.front(window.element)
+        await Cursor.drag(from: start, to: end, seconds: seconds)
         try await Input.drag(from: start, to: end, seconds: seconds)
         return try await elements.settled().json
     }

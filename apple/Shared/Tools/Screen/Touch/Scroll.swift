@@ -8,9 +8,12 @@ struct Scroll: Tool {
     let elements: Elements
 
     func run(_ args: [String: Any]) async throws -> [String: Any] {
+        let direction = args["direction"] as? String ?? ""
         let window = try FrontWindow()
+        let centre = CGPoint(x: window.frame.midX, y: window.frame.midY)
         try await Input.front(window.element)
-        try Input.scroll(args["direction"] as? String ?? "", at: CGPoint(x: window.frame.midX, y: window.frame.midY))
+        await Cursor.scroll(at: centre, direction: direction)
+        try Input.scroll(direction, at: centre)
         return try await elements.settled().json
     }
 }

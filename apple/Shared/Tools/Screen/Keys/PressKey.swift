@@ -27,6 +27,7 @@ struct PressKey: Tool {
         }
         let window = try FrontWindow()
         try await Input.front(window.element)
+        Cursor.key(given)
         Input.press(code, with: flags, to: window.pid)
         return try await elements.settled().json
     }
