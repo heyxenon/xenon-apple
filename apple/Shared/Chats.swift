@@ -83,7 +83,7 @@ final class Chats {
             listed = true
             failure = nil
         } catch {
-            failure = String(localized: "Couldn't load the chats: \(error.localizedDescription)")
+            failure = Words.Chat.listFailed(error.localizedDescription)
         }
     }
 
@@ -138,7 +138,7 @@ final class Chats {
         do {
             try await xenon?.runInBackground("stop", ["chat": id])
         } catch {
-            failure = String(localized: "Couldn't stop: \(error.localizedDescription)")
+            failure = Words.Chat.stopFailed(error.localizedDescription)
         }
     }
 
@@ -149,7 +149,7 @@ final class Chats {
         do {
             try await xenon?.runInBackground("rename", ["chat": id, "title": title])
         } catch {
-            failure = String(localized: "Couldn't rename the chat: \(error.localizedDescription)")
+            failure = Words.Chat.renameFailed(error.localizedDescription)
         }
     }
 
@@ -160,7 +160,7 @@ final class Chats {
         do {
             try await xenon?.runInBackground("delete", ["chat": id])
         } catch {
-            failure = String(localized: "Couldn't delete the chat: \(error.localizedDescription)")
+            failure = Words.Chat.deleteFailed(error.localizedDescription)
         }
     }
 
@@ -291,7 +291,7 @@ final class OpenChat {
             }
             return true
         } catch {
-            failure = String(localized: "Couldn't send: \(error.localizedDescription)")
+            failure = Words.Chat.sendFailed(error.localizedDescription)
             return false
         }
     }
@@ -303,7 +303,7 @@ final class OpenChat {
         do {
             try await xenon?.runInBackground("stop", ["chat": id])
         } catch {
-            failure = String(localized: "Couldn't stop: \(error.localizedDescription)")
+            failure = Words.Chat.stopFailed(error.localizedDescription)
         }
     }
 
@@ -314,7 +314,7 @@ final class OpenChat {
         do {
             try await xenon?.runInBackground("unqueue", ["chat": id, "message": message.id])
         } catch {
-            failure = String(localized: "Couldn't take it back: \(error.localizedDescription)")
+            failure = Words.Chat.unqueueFailed(error.localizedDescription)
         }
     }
 

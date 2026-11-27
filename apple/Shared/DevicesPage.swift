@@ -1,7 +1,4 @@
 import SwiftUI
-#if os(macOS)
-import ServiceManagement
-#endif
 
 // This device, the others to control and watch, the Bluetooth pairings, and
 // leaving the network.
@@ -14,42 +11,35 @@ struct DevicesPage: View {
         Form {
             if let said = device.said {
                 Section {
-                    Label(said, systemImage: "info.circle")
+                    Label(said, image: "info")
                 }
             }
             Section {
-                HStack(spacing: Space.m) {
-                    DeviceBadge(symbol: thisDeviceSymbol, online: true)
-                    Text("This is \(device.name ?? "")")
-                        .font(.headline)
+                HStack(spacing: Look.Space.m) {
+                    DeviceBadge(icon: thisDeviceIcon, online: true)
+                    Text(Words.Devices.this(device.name ?? ""))
+                        .font(.look(.headline))
                 }
-            } footer: {
-                Text("Your other devices see it by this name.")
             }
             #if os(macOS)
             ThisMac(device: device)
-            OpenAtLogin()
             #endif
             Section {
                 ForEach(peers) { peer in
                     PeerRow(device: device, peer: peer)
                 }
                 if peers.isEmpty {
-                    Text("No other devices yet")
-                        .foregroundStyle(.secondary)
+                    Text(Words.Devices.alone)
+                        .foregroundStyle(Look.quiet)
                 }
             } header: {
-                Text("Other devices")
-            } footer: {
-                if peers.isEmpty {
-                    Text("Sign in to xenon on your other devices, and ask xenon from any of them.")
-                }
+                Text(Words.Devices.others)
             }
             Pairings(device: device)
             LeaveNetwork(alone: peers.isEmpty, leave: device.leave)
         }
         .formStyle(.grouped)
-        .navigationTitle("Devices")
+        .navigationTitle(Words.Devices.title)
     }
 }
 
@@ -59,26 +49,26 @@ private struct PeerRow: View {
     let peer: Device.Peer
 
     var body: some View {
-        HStack(spacing: Space.m) {
-            HStack(spacing: Space.m) {
-                DeviceBadge(symbol: peer.symbol, online: peer.online)
+        HStack(spacing: Look.Space.m) {
+            HStack(spacing: Look.Space.m) {
+                DeviceBadge(icon: peer.icon, online: peer.online)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(peer.shownName)
                     Group {
                         if xenonClosed {
-                            Text("Open xenon on it to use it.")
+                            Text(Words.Control.openXenon)
                         } else if peer.online {
-                            Text("Online")
+                            Text(Words.Devices.statusOnline)
                         } else {
-                            Text("Offline")
+                            Text(Words.Devices.statusOffline)
                         }
                     }
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .font(.look(.caption))
+                    .foregroundStyle(Look.quiet)
                 }
             }
             .accessibilityElement(children: .combine)
-            Spacer(minLength: Space.s)
+            Spacer(minLength: Look.Space.s)
             Actions(device: device, peer: peer)
         }
     }
@@ -105,31 +95,29 @@ private struct LeaveNetwork: View {
                 asking = true
             } label: {
                 if leaving {
-                    HStack(spacing: Space.s) {
+                    HStack(spacing: Look.Space.s) {
                         ProgressView()
                             .controlSize(.small)
-                        Text("Leaving…")
+                        Text(Words.Leave.leaving)
                     }
                 } else {
-                    Text("Leave the network")
+                    Text(Words.Leave.network)
                 }
             }
             .disabled(leaving)
-        } footer: {
-            Text("This device signs out and keeps none of the chats.")
         }
-        .confirmationDialog("Leave the network?", isPresented: $asking, titleVisibility: .visible) {
-            Button("Leave", role: .destructive) { go(anyway: alone) }
+        .confirmationDialog(Words.Leave.ask, isPresented: $asking, titleVisibility: .visible) {
+            Button(Words.Common.leave, role: .destructive) { go(anyway: alone) }
         } message: {
             if alone {
-                Text("This is your only device, so its chats are deleted for good.")
+                Text(Words.Leave.alone)
             } else {
-                Text("Your other devices keep the chats.")
+                Text(Words.Leave.kept)
             }
         }
-        .alert("Couldn't leave", isPresented: $refused) {
-            Button("Leave Anyway", role: .destructive) { go(anyway: true) }
-            Button("Cancel", role: .cancel) {}
+        .alert(Words.Leave.couldnt, isPresented: $refused) {
+            Button(Words.Leave.anyway, role: .destructive) { go(anyway: true) }
+            Button(Words.Common.cancel, role: .cancel) {}
         } message: {
             Text("\(why). If you leave anyway, what the other devices haven't copied is lost.")
         }
@@ -151,46 +139,39 @@ private struct LeaveNetwork: View {
 
 // A device's icon in a ring that is green while it's online.
 private struct DeviceBadge: View {
-    let symbol: String
+    let icon: String
     let online: Bool
     @ScaledMetric private var size: CGFloat = 36
 
     var body: some View {
-        Image(systemName: symbol)
-            .foregroundStyle(online ? .primary : .secondary)
+        Image(icon)
+            .foregroundStyle(online ? Look.ink : Look.quiet)
             .frame(width: size, height: size)
-            .background(Color.container, in: Circle())
+            .background(Look.container, in: Circle())
             .overlay {
-                Circle().strokeBorder(online ? Color.ok : Color.secondary, lineWidth: 2)
+                Circle().strokeBorder(online ? Look.ok : Look.outline, lineWidth: 2)
             }
             .accessibilityHidden(true)
     }
 }
 
-// By the kind a device told the network, else by its system as Tailscale
-// names it.
-func deviceSymbol(os: String, kind: String) -> String {
+// By the kind a device told the network, whose names match the icons', else
+// by its system as Tailscale names it.
+func deviceIcon(os: String, kind: String) -> String {
     switch kind {
-    case "phone": return os == "iOS" ? "iphone" : "candybarphone"
-    case "tablet": return "ipad"
-    case "watch": return "applewatch"
-    case "tv": return "tv"
-    case "laptop": return "laptopcomputer"
-    case "desktop": return "desktopcomputer"
-    case "server": return "server.rack"
+    case "phone", "tablet", "watch", "tv", "laptop", "desktop", "server": return kind
     default: break
     }
     switch os {
-    case "macOS": return "laptopcomputer"
-    case "iOS": return "iphone"
-    case "android": return "candybarphone"
-    case "windows", "linux": return "desktopcomputer"
-    default: return "network"
+    case "macOS": return "laptop"
+    case "iOS", "android": return "phone"
+    case "windows", "linux": return "desktop"
+    default: return "devices"
     }
 }
 
 #if os(macOS)
-private let thisDeviceSymbol = "laptopcomputer"
+private let thisDeviceIcon = "laptop"
 
 // Pressing on this Mac needs Accessibility, and watching it needs it to share
 // its screen.
@@ -200,55 +181,18 @@ private struct ThisMac: View {
     var body: some View {
         Section {
             if !device.state.presses {
-                LabeledContent("Let your other devices press on this Mac") {
-                    Button("Turn on") {
+                LabeledContent(Words.Presser.macTurnOnLine) {
+                    Button(Words.Common.turnOn) {
                         AXIsProcessTrustedWithOptions([kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true] as CFDictionary)
                     }
                 }
             }
-            Toggle("Share this screen", isOn: Binding(get: { device.state.sharing }, set: device.share))
+            Toggle(Words.Share.screen, isOn: Binding(get: { device.state.sharing }, set: device.share))
         } footer: {
-            Text("Your other devices can control this Mac, and watch its screen while you share it.")
+            Text(Words.Presser.macAbout)
         }
-    }
-}
-
-// Opening at login keeps this Mac reachable from the other devices.
-private struct OpenAtLogin: View {
-    @State private var status = SMAppService.mainApp.status
-    @State private var failure: String?
-
-    var body: some View {
-        Section {
-            Toggle("Open at login", isOn: Binding(get: { status == .enabled }, set: turn))
-            if status == .requiresApproval {
-                Button("Allow it in Login Items") {
-                    SMAppService.openSystemSettingsLoginItems()
-                }
-            }
-            if let failure {
-                Text(failure)
-                    .foregroundStyle(Color.fail)
-            }
-        } footer: {
-            Text("So your other devices can reach this Mac.")
-        }
-    }
-
-    private func turn(_ on: Bool) {
-        do {
-            if on {
-                try SMAppService.mainApp.register()
-            } else {
-                try SMAppService.mainApp.unregister()
-            }
-            failure = nil
-        } catch {
-            failure = error.localizedDescription
-        }
-        status = SMAppService.mainApp.status
     }
 }
 #else
-private let thisDeviceSymbol = "iphone"
+private let thisDeviceIcon = "phone"
 #endif

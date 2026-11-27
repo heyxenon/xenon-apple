@@ -1,7 +1,6 @@
 import SwiftUI
 #if os(macOS)
 import AppKit
-import ServiceManagement
 #endif
 
 @main
@@ -15,9 +14,8 @@ struct XenonApp: App {
     // On the Mac, xenon keeps running in the menu bar after its window closes.
     var body: some Scene {
         // A Window, not a WindowGroup, so Open brings back the one window.
-        Window("xenon", id: "xenon") {
+        Window(Words.App.name, id: "xenon") {
             MainView(device: device)
-                .task { askToOpenAtLogin() }
         }
         .defaultSize(width: 900, height: 640)
         .commands {
@@ -27,7 +25,7 @@ struct XenonApp: App {
         }
         // It opens only from Control or Watch, not at launch or from the
         // Window menu.
-        Window("Remote", id: "remote") {
+        Window(Words.Control.remote, id: "remote") {
             Remote(device: device)
         }
         .restorationBehavior(.disabled)
@@ -52,6 +50,8 @@ struct XenonApp: App {
 // The other devices reach this Mac only while xenon runs, so it outlives its
 // window, starts hidden at login and asks before quitting.
 final class Delegate: NSObject, NSApplicationDelegate {
+    static var reopening = false // set when xenon quits to start again
+
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
         false
     }
@@ -65,35 +65,16 @@ final class Delegate: NSObject, NSApplicationDelegate {
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         // Logging out or shutting down quits without asking.
-        if NSAppleEventManager.shared().currentAppleEvent?.attributeDescriptor(forKeyword: kAEQuitReason) != nil {
+        if Delegate.reopening || NSAppleEventManager.shared().currentAppleEvent?.attributeDescriptor(forKeyword: kAEQuitReason) != nil {
             return .terminateNow
         }
         NSApp.activate()
         let alert = NSAlert()
-        alert.messageText = String(localized: "Quit xenon?")
-        alert.informativeText = String(localized: "Your other devices can't reach this Mac until you open xenon again.")
-        alert.addButton(withTitle: String(localized: "Quit"))
-        alert.addButton(withTitle: String(localized: "Cancel"))
+        alert.messageText = Words.App.quitAsk
+        alert.informativeText = Words.App.quitMacUnreachable
+        alert.addButton(withTitle: Words.Common.quit)
+        alert.addButton(withTitle: Words.Common.cancel)
         return alert.runModal() == .alertFirstButtonReturn ? .terminateNow : .terminateCancel
-    }
-}
-
-// Asks once, so this Mac stays reachable once it restarts.
-@MainActor
-private func askToOpenAtLogin() {
-    guard !UserDefaults.standard.bool(forKey: "askedToOpenAtLogin") else { return }
-    UserDefaults.standard.set(true, forKey: "askedToOpenAtLogin")
-    NSApp.activate()
-    let alert = NSAlert()
-    alert.messageText = String(localized: "Open xenon when you log in?")
-    alert.informativeText = String(localized: "So your other devices can reach this Mac.")
-    alert.addButton(withTitle: String(localized: "Open at Login"))
-    alert.addButton(withTitle: String(localized: "Not Now"))
-    guard alert.runModal() == .alertFirstButtonReturn else { return }
-    do {
-        try SMAppService.mainApp.register()
-    } catch {
-        NSAlert(error: error).runModal()
     }
 }
 
@@ -104,16 +85,18 @@ struct MenuBarItems: View {
 
     var body: some View {
         if let error = device.error {
-            Text("Couldn't join: \(error)")
+            Text(Words.Join.failed(error))
         } else if let name = device.name {
-            Text("On the network as \(name)")
+            Text(Words.Devices.onNetworkAs(name))
         } else {
-            Text("Joining…")
+            Text(Words.Join.joiningShort)
         }
         Divider()
-        Button("Open xenon", systemImage: "macwindow") {
+        Button {
             openWindow(id: "xenon")
             NSApp.activate()
+        } label: {
+            Label(Words.App.open, image: "window")
         }
         .keyboardShortcut("0")
         ForEach(device.chats.list.filter { $0.turn?.state == .running }) { chat in
@@ -123,19 +106,21 @@ struct MenuBarItems: View {
                 Label {
                     stopTitle(chat)
                 } icon: {
-                    Image(systemName: "stop.fill")
+                    Image("stop")
                 }
             }
         }
         Divider()
-        Button("Quit xenon", systemImage: "power") {
+        Button {
             NSApp.terminate(nil)
+        } label: {
+            Label(Words.App.quit, image: "quit")
         }
         .keyboardShortcut("q")
     }
 
     private func stopTitle(_ chat: Chat) -> Text {
-        chat.title.isEmpty ? Text("Stop") : Text("Stop “\(chat.title)”")
+        Text(chat.title.isEmpty ? Words.Common.stop : Words.Chat.stopTitle(chat.title))
     }
 }
 
@@ -144,7 +129,7 @@ private struct NewChatCommand: View {
     @FocusedValue(\.newChat) private var newChat
 
     var body: some View {
-        Button("New Chat") { newChat?() }
+        Button(Words.Chat.new) { newChat?() }
             .keyboardShortcut("n")
             .disabled(newChat == nil)
     }

@@ -19,12 +19,12 @@ final class Gate: NSObject, UNUserNotificationCenterDelegate {
         let lacking = needs.filter { !$0.granted }
         missing = lacking
         guard !lacking.isEmpty else { return }
-        let what = lacking.map(\.what).formatted(.list(type: .and))
+        let what = lacking.map(\.what).joined(separator: " and ")
         Task {
             if inFront {
                 await lacking[0].ask()
             } else {
-                await notify("xenon needs \(what)")
+                await notify(lacking[0].needs)
             }
         }
         throw ToolError("xenon needs \(what). Ask the person to allow it, then tap Continue.")
@@ -35,11 +35,11 @@ final class Gate: NSObject, UNUserNotificationCenterDelegate {
         UNUserNotificationCenter.current().removeAllDeliveredNotifications()
     }
 
-    private func notify(_ title: LocalizedStringResource) async {
+    private func notify(_ title: String) async {
         let center = UNUserNotificationCenter.current()
         guard (try? await center.requestAuthorization(options: [.alert])) == true else { return }
         let content = UNMutableNotificationContent()
-        content.title = String(localized: title)
+        content.title = title
         try? await center.add(UNNotificationRequest(identifier: "access", content: content, trigger: nil))
     }
 

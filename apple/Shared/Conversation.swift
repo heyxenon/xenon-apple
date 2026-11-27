@@ -8,7 +8,7 @@ struct Conversation: View {
 
     var body: some View {
         ScrollView {
-            LazyVStack(alignment: .leading, spacing: Space.m) {
+            LazyVStack(alignment: .leading, spacing: Look.Space.m) {
                 ForEach(rows(of: chat.entries)) { row in
                     switch row {
                     case .said(_, let text):
@@ -18,9 +18,9 @@ struct Conversation: View {
                     case .work(_, let items):
                         WorkRow(items: items)
                     case .stopped:
-                        Label("Stopped.", systemImage: "stop.circle")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
+                        Label(Words.Chat.stopped, image: "stop")
+                            .font(.look(.caption))
+                            .foregroundStyle(Look.quiet)
                     }
                 }
                 ForEach(chat.beingAnswered) { message in
@@ -37,11 +37,11 @@ struct Conversation: View {
                     }
                 }
                 if let message = chat.sendingShown {
-                    WaitingMessage(text: message.text, status: Text("Sending…"))
+                    WaitingMessage(text: message.text, status: Text(Words.Chat.sending))
                 }
             }
             .frame(maxWidth: 760)
-            .padding(Space.l)
+            .padding(Look.Space.l)
             .frame(maxWidth: .infinity)
         }
         .defaultScrollAnchor(.bottom)
@@ -73,9 +73,9 @@ struct Conversation: View {
     // Names the device a message came from when it isn't this one.
     private func waiting(_ message: Queued) -> Text {
         if message.from.isEmpty || message.from == thisDevice {
-            return Text("Waiting")
+            return Text(Words.Chat.waiting)
         }
-        return Text("Waiting · from \(message.from)")
+        return Text(Words.Chat.waitingFrom(message.from))
     }
 }
 
@@ -145,13 +145,13 @@ private struct Said: View {
     var body: some View {
         Text(text)
             .textSelection(.enabled)
-            .foregroundStyle(Color.onBubble)
-            .padding(.horizontal, Space.l)
-            .padding(.vertical, Space.s)
-            .background(Color.bubble, in: RoundedRectangle(cornerRadius: Radius.bubble, style: .continuous))
-            .padding(.leading, Space.xxxl)
+            .foregroundStyle(Look.onBubble)
+            .padding(.horizontal, Look.Space.l)
+            .padding(.vertical, Look.Space.s)
+            .background(Look.bubble, in: RoundedRectangle(cornerRadius: Look.Radius.bubble, style: .continuous))
+            .padding(.leading, Look.Space.xxxl)
             .frame(maxWidth: .infinity, alignment: .trailing)
-            .accessibilityLabel(Text("You: \(text)"))
+            .accessibilityLabel(Words.Chat.you(text))
     }
 }
 
@@ -163,7 +163,7 @@ private struct Reply: View {
         Text(shown)
             .textSelection(.enabled)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .accessibilityLabel(Text("xenon: \(String(shown.characters))"))
+            .accessibilityLabel(Words.Chat.xenonSaid(String(shown.characters)))
     }
 }
 
@@ -173,28 +173,28 @@ private struct WorkRow: View {
 
     var body: some View {
         DisclosureGroup {
-            VStack(alignment: .leading, spacing: Space.xs) {
+            VStack(alignment: .leading, spacing: Look.Space.xs) {
                 ForEach(items.indices, id: \.self) { index in
                     switch items[index] {
                     case .thought(let text):
                         Text(text).italic()
                     case .tool(let name):
-                        Label(toolName(name), systemImage: "wrench.and.screwdriver")
+                        Label(toolName(name), image: "tool")
                     }
                 }
             }
-            .padding(.top, Space.xs)
+            .padding(.top, Look.Space.xs)
         } label: {
             summary
         }
-        .font(.subheadline)
-        .foregroundStyle(.secondary)
+        .font(.look(.subheadline))
+        .foregroundStyle(Look.quiet)
     }
 
     // The one line the work folds into.
     private var summary: Text {
         let tools = items.filter(\.isTool).count
-        return tools == 0 ? Text("Thought it through") : Text("Used \(tools) tools")
+        return Text(tools == 0 ? Words.Chat.thought : Words.Chat.tools(tools))
     }
 }
 
@@ -209,28 +209,28 @@ private struct Answering: View {
     let chat: OpenChat
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Space.m) {
+        VStack(alignment: .leading, spacing: Look.Space.m) {
             if !chat.thinking.isEmpty {
                 WorkRow(items: [.thought(chat.thinking)])
             }
             if !chat.reply.isEmpty {
                 Reply(text: chat.reply)
             }
-            HStack(spacing: Space.s) {
+            HStack(spacing: Look.Space.s) {
                 ProgressView()
                     .controlSize(.small)
                 if let tool = chat.currentTool {
                     Text(toolName(tool))
                 } else {
-                    Text("Working on it")
+                    Text(Words.Chat.working)
                 }
                 if let since = chat.runningSince {
                     Text(timerInterval: since...Date.distantFuture, countsDown: false)
                         .monospacedDigit()
                 }
             }
-            .font(.subheadline)
-            .foregroundStyle(.secondary)
+            .font(.look(.subheadline))
+            .foregroundStyle(Look.quiet)
         }
     }
 }
@@ -244,36 +244,36 @@ private struct TurnEnd: View {
             switch turn.state {
             case .failed:
                 Label {
-                    VStack(alignment: .leading, spacing: Space.xs) {
-                        Text("xenon couldn't finish that.")
+                    VStack(alignment: .leading, spacing: Look.Space.xs) {
+                        Text(Words.Chat.couldntFinish)
                         if let error = turn.error {
                             Text(error)
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
+                                .font(.look(.caption))
+                                .foregroundStyle(Look.quiet)
                                 .textSelection(.enabled)
                         }
                     }
                 } icon: {
-                    Image(systemName: "exclamationmark.triangle.fill")
-                        .foregroundStyle(Color.fail)
+                    Image("warning")
+                        .foregroundStyle(Look.fail)
                 }
             case .stopped:
-                Label("Stopped.", systemImage: "stop.circle")
-                    .foregroundStyle(.secondary)
+                Label(Words.Chat.stopped, image: "stop")
+                    .foregroundStyle(Look.quiet)
             case .away:
                 Group {
                     if turn.device.isEmpty {
-                        Label("A device went offline while answering.", systemImage: "wifi.slash")
+                        Label(Words.Chat.awayUnknown, image: "offline")
                     } else {
-                        Label("\(turn.device) went offline while answering.", systemImage: "wifi.slash")
+                        Label(Words.Chat.away(turn.device), image: "offline")
                     }
                 }
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Look.quiet)
             case .running, .done:
                 EmptyView()
             }
         }
-        .font(.subheadline)
+        .font(.look(.subheadline))
     }
 }
 
@@ -284,23 +284,25 @@ private struct WaitingMessage: View {
     var remove: (() -> Void)?
 
     var body: some View {
-        VStack(alignment: .trailing, spacing: Space.xs) {
+        VStack(alignment: .trailing, spacing: Look.Space.xs) {
             Text(text)
-                .padding(.horizontal, Space.l)
-                .padding(.vertical, Space.s)
-                .background(Color.container, in: RoundedRectangle(cornerRadius: Radius.bubble, style: .continuous))
-            HStack(spacing: Space.xs) {
+                .padding(.horizontal, Look.Space.l)
+                .padding(.vertical, Look.Space.s)
+                .background(Look.container, in: RoundedRectangle(cornerRadius: Look.Radius.bubble, style: .continuous))
+            HStack(spacing: Look.Space.xs) {
                 status
                 if let remove {
-                    Button("Don't send “\(text)”", systemImage: "xmark.circle.fill", action: remove)
-                        .labelStyle(.iconOnly)
-                        .buttonStyle(.borderless)
+                    Button(action: remove) {
+                        Label(Words.Chat.unqueue(text), image: "close")
+                    }
+                    .labelStyle(.iconOnly)
+                    .buttonStyle(.borderless)
                 }
             }
-            .font(.caption)
-            .foregroundStyle(.secondary)
+            .font(.look(.caption))
+            .foregroundStyle(Look.quiet)
         }
-        .padding(.leading, Space.xxxl)
+        .padding(.leading, Look.Space.xxxl)
         .frame(maxWidth: .infinity, alignment: .trailing)
     }
 }

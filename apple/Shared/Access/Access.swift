@@ -6,23 +6,39 @@ import AppKit
 enum Access: CaseIterable {
     case accessibility, screenRecording
 
-    // what names it for the person, as in "xenon needs Accessibility".
+    // The model reads this in a tool's error, so it stays in English.
     var what: String {
         switch self {
-        case .accessibility: String(localized: "Accessibility")
-        case .screenRecording: String(localized: "Screen Recording")
+        case .accessibility: "Accessibility"
+        case .screenRecording: "Screen Recording"
         }
     }
 
-    // For the permissions page.
-    var title: String { what }
+    var needs: String { Words.Access.needs }
+
+    var title: String {
+        switch self {
+        case .accessibility: Words.Permissions.clickAndType
+        case .screenRecording: Words.Permissions.screenRecording
+        }
+    }
 
     var lets: String {
         switch self {
-        case .accessibility: String(localized: "Lets xenon click and type for you.")
-        case .screenRecording: String(localized: "Lets xenon see what's on the screen.")
+        case .accessibility: Words.Permissions.accessibilityMac
+        case .screenRecording: Words.Permissions.screenRecordingAbout
         }
     }
+
+    var icon: String {
+        switch self {
+        case .accessibility: "control"
+        case .screenRecording: "screen"
+        }
+    }
+
+    // macOS applies Screen Recording only once xenon starts again.
+    var needsRelaunch: Bool { self == .screenRecording }
 
     var granted: Bool {
         switch self {
@@ -58,34 +74,46 @@ import UIKit
 enum Access: CaseIterable {
     case calendar, reminders, contacts, location
 
-    // what names it for the person, as in "xenon needs your calendar".
+    // The model reads this in a tool's error, so it stays in English.
     var what: String {
         switch self {
-        case .calendar: String(localized: "your calendar")
-        case .reminders: String(localized: "your reminders")
-        case .contacts: String(localized: "your contacts")
-        case .location: String(localized: "your location")
+        case .calendar: "your calendar"
+        case .reminders: "your reminders"
+        case .contacts: "your contacts"
+        case .location: "your location"
         }
     }
 
-    // For the permissions page.
+    var needs: String {
+        switch self {
+        case .calendar: Words.Access.needsCalendar
+        case .reminders: Words.Access.needsReminders
+        case .contacts: Words.Access.needsContacts
+        case .location: Words.Access.needsLocation
+        }
+    }
+
     var title: String {
         switch self {
-        case .calendar: String(localized: "Calendar")
-        case .reminders: String(localized: "Reminders")
-        case .contacts: String(localized: "Contacts")
-        case .location: String(localized: "Location")
+        case .calendar: Words.Permissions.calendar
+        case .reminders: Words.Permissions.reminders
+        case .contacts: Words.Permissions.contacts
+        case .location: Words.Permissions.location
         }
     }
 
     var lets: String {
         switch self {
-        case .calendar: String(localized: "Lets xenon read and add calendar events.")
-        case .reminders: String(localized: "Lets xenon read and add reminders.")
-        case .contacts: String(localized: "Lets xenon look up your contacts.")
-        case .location: String(localized: "Lets xenon tell where this iPhone is.")
+        case .calendar: Words.Permissions.calendarAbout
+        case .reminders: Words.Permissions.remindersAbout
+        case .contacts: Words.Permissions.contactsAbout
+        case .location: Words.Permissions.locationAbout
         }
     }
+
+    var icon: String { "permissions" }
+
+    var needsRelaunch: Bool { false }
 
     var granted: Bool {
         switch self {

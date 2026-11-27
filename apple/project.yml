@@ -2,10 +2,6 @@ name: Xenon
 options:
   bundleIdPrefix: dev.xenon
   deploymentTarget: { iOS: "17.0", macOS: "15.0" }
-settings:
-  base:
-    # Xcode keeps Shared/Localizable.xcstrings in step with the words in the code.
-    SWIFT_EMIT_LOC_STRINGS: YES
 configs:
   Debug: debug
   Release: release
@@ -59,6 +55,7 @@ targets:
     info:
       properties:
         NSBluetoothAlwaysUsageDescription: xenon makes this Mac a keyboard and mouse for another of your devices when you ask it to.
+        ATSApplicationFontsPath: .
     settings:
       base:
         PRODUCT_NAME: Xenon
@@ -84,6 +81,7 @@ targets:
     info:
       properties:
         UILaunchScreen: {}
+        UIAppFonts: [Inter.ttf]
         UIBackgroundModes: [audio] # the picture in the corner over other apps plays only with audio on
         # The Shortcuts app calls back to xenon://shortcut/… with a shortcut's text.
         CFBundleURLTypes:

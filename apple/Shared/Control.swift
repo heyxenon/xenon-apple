@@ -9,12 +9,12 @@ struct Actions: View {
 
     var body: some View {
         if device.remote == nil {
-            HStack(spacing: Space.s) {
+            HStack(spacing: Look.Space.s) {
                 if device.pressable(peer) {
-                    Button("Control") { device.control(peer) }
+                    Button(Words.Control.take) { device.control(peer) }
                 }
                 if ["android", "macos"].contains(peer.state.platform) { // one not sharing is asked to
-                    Button("Watch") { device.watch(peer.name) }
+                    Button(Words.Control.watch) { device.watch(peer.name) }
                 }
             }
             .buttonStyle(.bordered)
@@ -29,18 +29,18 @@ struct Pairings: View {
     let device: Device
 
     var body: some View {
-        section("Controls this \(deviceWord)", device.control.controlling, buddy: true)
-        section("This \(deviceWord) controls", device.control.controlled, buddy: false)
+        section(controlsThis, device.control.controlling, buddy: true)
+        section(thisControls, device.control.controlled, buddy: false)
         if !device.control.hint.isEmpty {
             Section {
                 Text(device.control.hint)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Look.quiet)
             }
         }
     }
 
     @ViewBuilder
-    private func section(_ title: LocalizedStringKey, _ rows: [Device.Row]?, buddy: Bool) -> some View {
+    private func section(_ title: String, _ rows: [Device.Row]?, buddy: Bool) -> some View {
         if let rows, !rows.isEmpty {
             Section(title) {
                 ForEach(rows) { Pairing(device: device, row: $0, buddy: buddy) }
@@ -61,31 +61,31 @@ struct Pairing: View {
 
     var body: some View {
         HStack {
-            Text(row.device).foregroundStyle(row.online ? .primary : .secondary)
-            Spacer(minLength: Space.s)
+            Text(row.device).foregroundStyle(row.online ? Look.ink : Look.quiet)
+            Spacer(minLength: Look.Space.s)
             if row.paired {
-                Text("Paired").foregroundStyle(.secondary)
+                Text(Words.Control.paired).foregroundStyle(Look.quiet)
                 if !buddy || row.online { // a buddy forgets this device itself, so it has to be online to
-                    Button("Forget") { buddy ? device.forget(device.name ?? "", buddy: row.device) : device.forget(row.device) }
+                    Button(Words.Control.forget) { buddy ? device.forget(device.name ?? "", buddy: row.device) : device.forget(row.device) }
                 }
             } else if row.online {
-                Button("Pair") {
+                Button(Words.Control.pair) {
                     bluetooth = ""
                     asking = true
                 }
-                .alert(buddy ? "This \(deviceWord)'s Bluetooth name" : "Be \(row.device)'s keyboard", isPresented: $asking) {
-                    TextField(buddy ? "Bluetooth name" : "Its Bluetooth name", text: $bluetooth)
-                    Button("Pair") { buddy ? device.pair(device.name ?? "", bluetooth, buddy: row.device) : device.pair(row.device, bluetooth) }
-                    Button("Cancel", role: .cancel) {}
+                .alert(buddy ? thisBluetoothName : Words.Pair.title(row.device), isPresented: $asking) {
+                    TextField(buddy ? Words.Pair.nameShort : Words.Pair.name, text: $bluetooth)
+                    Button(Words.Control.pair) { buddy ? device.pair(device.name ?? "", bluetooth, buddy: row.device) : device.pair(row.device, bluetooth) }
+                    Button(Words.Common.cancel, role: .cancel) {}
                 } message: {
-                    Text(buddy ? "It is the name in Settings › General › About › Name. Open Settings › Bluetooth here and keep it open." : "It is the name in Settings › General › About on \(row.device). Open Settings › Bluetooth there and keep it open.")
+                    Text(buddy ? Words.Pair.nameHere : Words.Pair.nameOn(row.device))
                 }
             }
         }
         if !row.busy.isEmpty {
-            Text(buddy ? "\(row.busy) is controlling this \(deviceWord) through it" : "\(row.busy) is controlling it")
-                .font(.caption)
-                .foregroundStyle(.secondary)
+            Text(buddy ? busyThroughThis(row.busy) : Words.Control.busy(row.busy))
+                .font(.look(.caption))
+                .foregroundStyle(Look.quiet)
         }
     }
 }
@@ -104,22 +104,22 @@ struct Remote: View {
         VStack(spacing: 0) {
             HStack {
                 if let controlled = device.controlled {
-                    Label("Controlling \(controlled)", systemImage: "cursorarrow.motionlines")
+                    Label(Words.Control.controlling(controlled), image: "control")
                     Spacer()
-                    Button("Release", action: device.close)
-                        .buttonStyle(.borderedProminent)
+                    Button(Words.Control.release, action: device.close)
+                        .buttonStyle(.primary)
                 } else if let watched = device.watched {
-                    Label("Watching \(watched)", systemImage: "eye")
+                    Label(Words.Control.watching(watched), image: "screen")
                     Spacer()
                     #if os(macOS)
-                    Button(full == nil ? "Small" : "Back to full", action: corner)
+                    Button(full == nil ? Words.Control.small : Words.Control.backToFull, action: corner)
                     #endif
-                    Button("Stop watching", action: device.close)
-                        .buttonStyle(.borderedProminent)
+                    Button(Words.Control.stopWatching, action: device.close)
+                        .buttonStyle(.primary)
                 }
             }
-            .font(.headline)
-            .padding(Space.m)
+            .font(.look(.headline))
+            .padding(Look.Space.m)
             #if os(iOS)
             if let controlled = device.controlled {
                 typing(on: controlled)
@@ -130,19 +130,21 @@ struct Remote: View {
                 .id(device.watched)
                 .overlay {
                     if device.watched == nil, let controlled = device.controlled {
-                        Text("\(controlled) doesn't share its screen. This space stands for it, edge to edge.")
+                        Text(Words.Control.noPicture(controlled))
                             .multilineTextAlignment(.center)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Look.quiet)
                             .padding()
                             .allowsHitTesting(false)
                     }
                 }
             if let said = device.said {
                 Text(said)
-                    .foregroundStyle(.secondary)
-                    .padding(Space.m)
+                    .foregroundStyle(Look.quiet)
+                    .padding(Look.Space.m)
             }
         }
+        .font(.look(.body))
+        .tint(Look.strong)
         .interactiveDismissDisabled(device.controlled != nil) // a drag on the picture is for the device controlled
         #if os(macOS)
         .frame(minWidth: full == nil ? 480 : nil, minHeight: full == nil ? 320 : nil)
@@ -198,8 +200,8 @@ extension Device {
             if ok { self.said = nil }
         }
         said = buddy.isEmpty
-            ? String(localized: "Tap Pair on \(peer) when it asks, and Connect here if this Mac asks.")
-            : String(localized: "Tap Pair here when it asks, and on \(buddy) if it asks.")
+            ? Words.Pair.howMac(peer)
+            : Words.Pair.howIphone(buddy)
     }
 
     func forget(_ peer: String, buddy: String = "") {
@@ -240,22 +242,22 @@ extension Remote {
     // keyboard lacks.
     func typing(on controlled: String) -> some View {
         VStack {
-            TextField("Type on \(controlled)", text: $typed)
+            TextField(Words.Control.typeOn(controlled), text: $typed)
                 .onChange(of: typed) { was, now in
                     let same = zip(was, now).prefix { $0 == $1 }.count
                     for _ in 0..<(was.count - same) { press("backspace") }
                     if now.count > same { device.send(["text": String(now.dropFirst(same))]) }
                 }
             HStack {
-                Button("Back") { press("back") }
-                Button("Home") { press("home") }
-                Button("Enter") {
+                Button(Words.Common.back) { press("back") }
+                Button(Words.Control.home) { press("home") }
+                Button(Words.Control.enter) {
                     press("enter")
                     typed = ""
                 }
             }
         }
-        .padding(.horizontal, Space.m)
+        .padding(.horizontal, Look.Space.m)
     }
 
     private func press(_ name: String) {
@@ -263,4 +265,17 @@ extension Remote {
         device.send(["key": ["name": name, "down": false]])
     }
 }
+#endif
+
+// Words that name this device, which differ between a Mac and an iPhone.
+#if os(macOS)
+private let controlsThis = Words.Control.controlsThisMac
+private let thisControls = Words.Control.thisMacControls
+private let thisBluetoothName = Words.Pair.thisMacName
+private func busyThroughThis(_ device: String) -> String { Words.Control.busyThroughMac(device) }
+#else
+private let controlsThis = Words.Control.controlsThisIphone
+private let thisControls = Words.Control.thisIphoneControls
+private let thisBluetoothName = Words.Pair.thisIphoneName
+private func busyThroughThis(_ device: String) -> String { Words.Control.busyThroughIphone(device) }
 #endif

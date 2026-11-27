@@ -23,7 +23,7 @@ func replyText(_ markdown: String) -> AttributedString {
             block = intent
         }
         if intent?.isHeading == true {
-            piece[AttributeScopes.SwiftUIAttributes.FontAttribute.self] = .headline
+            piece[AttributeScopes.SwiftUIAttributes.FontAttribute.self] = .look(.headline)
         } else if intent?.isCodeBlock == true {
             piece[AttributeScopes.SwiftUIAttributes.FontAttribute.self] = .body.monospaced()
         }

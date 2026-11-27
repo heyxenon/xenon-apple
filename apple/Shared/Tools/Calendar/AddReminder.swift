@@ -14,7 +14,7 @@ struct AddReminder: Tool {
         guard let start = localTime.date(from: args["start"] as? String ?? "") else {
             throw ToolError("start must look like 2026-11-02 15:30.")
         }
-        guard await allowed("Add the reminder “\(title)” at \(localTime.string(from: start))?") else {
+        guard await allowed(Words.Tools.addReminderAsk(title, localTime.string(from: start))) else {
             throw ToolError("The person didn't allow the reminder.")
         }
         let store = EKEventStore()

@@ -17,8 +17,8 @@ final class Device: NSObject, BindHostProtocol {
             state.label.isEmpty ? name : state.label
         }
 
-        var symbol: String {
-            deviceSymbol(os: os, kind: state.kind)
+        var icon: String {
+            deviceIcon(os: os, kind: state.kind)
         }
 
         enum CodingKeys: String, CodingKey {
@@ -39,6 +39,14 @@ final class Device: NSObject, BindHostProtocol {
         var buddy = false
         var buddyFor: [String]? // null while it is no one's keyboard
         var sharing = false
+    }
+
+    // A subscription account, such as ChatGPT, signed in or not.
+    struct Account: Decodable {
+        let provider: String
+        let name: String
+        let email: String?
+        let problem: String?
     }
 
     // Who controls this device and what it controls, each through a pairing;
@@ -66,7 +74,9 @@ final class Device: NSObject, BindHostProtocol {
     var said: String? // what the last step of controlling or sharing said
     var controlled: String? // the device this one presses on now
     var watched: String? // the device whose screen shows here now
-    var needsModel = false // until a model and its key are saved
+    var needsModel = false // until a model is saved
+    var welcomed: Bool // first run is over
+    var accounts: [Account] = [] // subscription accounts, signed in or not
     let chats = Chats()
     let gate = Gate()
     @ObservationIgnored weak var player: Player? // the remote's, for frame to feed
@@ -80,7 +90,9 @@ final class Device: NSObject, BindHostProtocol {
     @ObservationIgnored private var sharing: Sharing?
     #endif
 
+    // A device that already thinks finished first run before it existed.
     override init() {
+        welcomed = UserDefaults.standard.bool(forKey: "welcomed") || UserDefaults.standard.string(forKey: "provider") != nil
         super.init()
         chats.gate = gate
         #if os(macOS)
@@ -99,8 +111,10 @@ final class Device: NSObject, BindHostProtocol {
             "zone": TimeZone.current.identifier,
             "tools": Tools.names,
         ]
-        if let provider, let key = try? keys.string(forKey: provider) {
-            settings["model"] = ["provider": provider, "name": model ?? "", "key": key]
+        // An account's model, such as ChatGPT's, has no key.
+        if let provider, let model {
+            let key = (try? keys.string(forKey: provider)) ?? ""
+            settings["model"] = ["provider": provider, "name": model, "key": key]
             needsModel = false
         } else {
             needsModel = true
@@ -145,7 +159,7 @@ final class Device: NSObject, BindHostProtocol {
     var provider: String? { UserDefaults.standard.string(forKey: "provider") }
     var model: String? { UserDefaults.standard.string(forKey: "model") }
 
-    // The list never changes, so it's read once.
+    // Read once, and again after an account signs in and adds its models.
     @MainActor
     func models() async -> [Provider] {
         if knownModels.isEmpty, let xenon, let read: [Provider] = try? await xenon.callInBackground("models", [:]) {
@@ -162,6 +176,43 @@ final class Device: NSObject, BindHostProtocol {
         UserDefaults.standard.set(provider, forKey: "provider")
         UserDefaults.standard.set(model, forKey: "model")
         restart()
+    }
+
+    // Signs in to a subscription account in the browser, then thinks with the first of its models.
+    @MainActor
+    func useAccount(_ provider: String) async throws {
+        guard let xenon else { return }
+        let account: Account = try await xenon.callInBackground("account.signIn", ["provider": provider])
+        if let problem = account.problem {
+            throw NSError(domain: "xenon", code: 1, userInfo: [NSLocalizedDescriptionKey: problem])
+        }
+        knownModels = [] // the account's models join the list once it's signed in
+        guard let first = await models().first(where: { $0.id == provider })?.models.first else {
+            throw NSError(domain: "xenon", code: 1, userInfo: [NSLocalizedDescriptionKey: Words.Account.signInFailed(account.name)])
+        }
+        try use(provider: provider, model: first.id, key: "")
+    }
+
+    func account(_ provider: String) -> Account? {
+        accounts.first { $0.provider == provider }
+    }
+
+    @MainActor
+    func loadAccounts() async {
+        if let xenon, let read: [Account] = try? await xenon.callInBackground("accounts", [:]) {
+            accounts = read
+        }
+    }
+
+    // The sign-in under way fails, as when the person closes its page.
+    @MainActor
+    func cancelSignIn() async {
+        try? await xenon?.runInBackground("account.cancel", [:])
+    }
+
+    func welcome() {
+        welcomed = true
+        UserDefaults.standard.set(true, forKey: "welcomed")
     }
 
     // Leaves for good, as the chats README describes, then starts afresh to
@@ -197,7 +248,7 @@ final class Device: NSObject, BindHostProtocol {
             sharing = nil
             call("share", ["on": false])
         } else if !CGRequestScreenCaptureAccess() {
-            said = String(localized: "Allow xenon in System Settings › Privacy & Security › Screen & System Audio Recording.")
+            said = Words.Permissions.screenRecordingHow
             call("share", ["on": false]) // so a device waiting to watch hears no
         } else {
             Task { @MainActor [self] in
@@ -347,12 +398,12 @@ final class Device: NSObject, BindHostProtocol {
             case "released":
                 if controlled == (try? JSONDecoder().decode([String: String].self, from: body))?["target"] {
                     controlled = nil
-                    said = String(localized: "Control ended.")
+                    said = Words.Control.ended
                 }
             case "unwatched":
                 if let device = watched, device == (try? JSONDecoder().decode([String: String].self, from: body))?["device"] {
                     // A watch that failed has said why already.
-                    said = said ?? String(localized: "\(device) stopped sharing its screen.")
+                    said = said ?? Words.Control.watchEnded(device)
                     watched = nil
                 }
             #if os(macOS)
@@ -369,6 +420,10 @@ final class Device: NSObject, BindHostProtocol {
                 restart() // signs in again
             case "account":
                 Task { @MainActor in signInPage.close() }
+                if let account = try? JSONDecoder().decode(Account.self, from: body) {
+                    accounts.removeAll { $0.provider == account.provider }
+                    accounts.append(account)
+                }
             case "chats", "history", "step", "turn", "queue":
                 chats.onEvent(topic ?? "", body)
             case "tool":
@@ -385,13 +440,11 @@ private let hostname = (Host.current().localizedName ?? "mac").lowercased().filt
 private let label = Host.current().localizedName ?? "Mac"
 private let kind = "laptop"
 private let platform = "macos"
-let deviceWord = "Mac" // what this device is in a sentence, as in "this Mac"
 #else
 private let hostname = "iphone"
 private let label = UIDevice.current.name
 private let kind = "phone"
 private let platform = "ios"
-let deviceWord = "iPhone" // what this device is in a sentence, as in "this iPhone"
 #endif
 
 // gomobile's error pointer doesn't import as throwing.

@@ -31,7 +31,7 @@ struct MenuBarLabel: View {
 
     var body: some View {
         Image("MenuBarIcon")
-            .accessibilityLabel("xenon")
+            .accessibilityLabel(Words.App.name)
             .task {
                 GlobalShortcut.listen {
                     openWindow(id: "xenon")

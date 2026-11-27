@@ -10,6 +10,14 @@ struct Provider: Decodable, Identifiable {
     let id: String
     let name: String
     let models: [Model]
+    let apiKey: String? // the key's environment name; an account's provider has none
+
+    var needsKey: Bool { !(apiKey ?? "").isEmpty }
+
+    enum CodingKeys: String, CodingKey {
+        case id, name, models
+        case apiKey = "api_key"
+    }
 }
 
 // Picks the cloud model xenon thinks with, and takes its provider's API key.
@@ -36,49 +44,59 @@ struct ModelPicker: View {
     var body: some View {
         Form {
             Section {
-                Picker("Provider", selection: $provider) {
-                    Text("Choose…").tag(String?.none)
+                Picker(Words.Model.provider, selection: $provider) {
+                    Text(Words.Common.choose).tag(String?.none)
                     ForEach(providers) { Text($0.name).tag(Optional($0.id)) }
                 }
                 .onChange(of: provider) { model = nil }
                 if let models = providers.first(where: { $0.id == provider })?.models {
-                    Picker("Model", selection: $model) {
-                        Text("Choose…").tag(String?.none)
+                    Picker(Words.Model.label, selection: $model) {
+                        Text(Words.Common.choose).tag(String?.none)
                         ForEach(models) { Text($0.name).tag(Optional($0.id)) }
                     }
                 }
             } footer: {
-                Text("A cloud service gets what you ask, and what xenon reads to answer.")
+                Text(Words.Model.cloudNote)
             }
-            Section {
-                SecureField("API key", text: $key)
-            } footer: {
-                if provider != nil && provider == savedProvider {
-                    Text("Leave it empty to keep the saved key.")
-                } else {
-                    Text("xenon keeps it in this device's keychain.")
+            if picked?.needsKey == true {
+                Section {
+                    SecureField(Words.Model.key, text: $key)
+                } footer: {
+                    if provider == savedProvider {
+                        Text(Words.Model.keyEmptyKeeps)
+                    } else {
+                        Text(Words.Model.keyKeptKeychain)
+                    }
                 }
             }
             if let failure {
                 Section {
                     Label {
-                        Text("Couldn't save the API key: \(failure)")
+                        Text(Words.Model.keySaveFailed(failure))
                     } icon: {
-                        Image(systemName: "exclamationmark.triangle.fill")
-                            .foregroundStyle(Color.fail)
+                        Image("warning")
+                            .foregroundStyle(Look.fail)
                     }
                 }
             }
         }
         .formStyle(.grouped)
-        .navigationTitle("Model")
+        .navigationTitle(Words.Model.label)
         .task { providers = await models() }
         .toolbar {
             ToolbarItem(placement: .confirmationAction) {
-                Button("Save", action: save)
-                    .disabled(model == nil || (key.isEmpty && provider != savedProvider))
+                Button(Words.Common.save, action: save)
+                    .disabled(model == nil || keyMissing)
             }
         }
+    }
+
+    private var picked: Provider? {
+        providers.first { $0.id == provider }
+    }
+
+    private var keyMissing: Bool {
+        picked?.needsKey == true && key.isEmpty && provider != savedProvider
     }
 
     private func save() {

@@ -1,31 +1,66 @@
 import SwiftUI
 
-// xenon's mark from shared/assets/logo/mark.svg, which can draw itself in
-// unless Reduce Motion is on.
+// xenon's mark from shared/assets/logo/mark.svg; the first one that draws
+// itself in a launch plays the intro, unless Reduce Motion is on.
 struct Mark: View {
     let size: CGFloat
+    private let draws: Bool // the first screen's mark, which the splash lands on
     @State private var drawn: CGFloat // how much of each wave shows, 0 to 1
+    @State private var glow = 0.0
+    @State private var spread: CGFloat = 0.3
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.splashing) private var splashing
+
+    // Only the first screen of a launch draws its mark, as a splash would.
+    @MainActor private static var played = false
 
     init(size: CGFloat, draws: Bool = false) {
         self.size = size
-        _drawn = State(initialValue: draws ? 0 : 1)
+        self.draws = draws
+        _drawn = State(initialValue: draws && !Mark.played ? 0 : 1)
     }
 
     var body: some View {
         // mark.svg draws in a 240-point box with 18-point strokes.
-        let stroke = StrokeStyle(lineWidth: 18 * size / 240, lineCap: .round)
+        let scale = size / 240
+        let stroke = StrokeStyle(lineWidth: 18 * scale, lineCap: .round)
         ZStack {
-            Wave(rising: true).trim(from: 0, to: drawn).stroke(Color.markBlue, style: stroke)
-            Wave(rising: false).trim(from: 1 - drawn, to: 1).stroke(Color.markInk, style: stroke)
+            Circle()
+                .fill(Look.markGlow)
+                .frame(width: 36 * scale, height: 36 * scale)
+                .blur(radius: 6 * scale)
+                .scaleEffect(spread)
+                .opacity(glow)
+            Wave(rising: true).trim(from: 0, to: drawn).stroke(Look.markBlue, style: stroke)
+            Wave(rising: false).trim(from: 1 - drawn, to: 1).stroke(Look.markInk, style: stroke)
         }
         .frame(width: size, height: size)
+        .opacity(draws && splashing ? 0 : 1)
+        .anchorPreference(key: MarkSpot.self, value: .bounds) { draws ? $0 : nil }
         .accessibilityHidden(true)
-        .onAppear {
-            guard drawn < 1 else { return }
-            withAnimation(reduceMotion ? nil : .easeOut(duration: 0.6)) {
-                drawn = 1
-            }
+        .task { await playIntro() }
+    }
+
+    // The waves draw in from opposite ends while a glow flashes where they cross.
+    private func playIntro() async {
+        guard drawn < 1 else { return }
+        Mark.played = true
+        if reduceMotion {
+            drawn = 1
+            return
+        }
+        withAnimation(.timingCurve(Look.Curve.markDraw, duration: Look.Motion.markDraw)) {
+            drawn = 1
+        }
+        try? await Task.sleep(for: .seconds(Look.Motion.markFlash))
+        withAnimation(.timingCurve(Look.Curve.markRise, duration: Look.Motion.markRise)) {
+            glow = 1
+            spread = 1.1
+        }
+        try? await Task.sleep(for: .seconds(Look.Motion.markRise))
+        withAnimation(.timingCurve(Look.Curve.markFade, duration: Look.Motion.markFade)) {
+            glow = 0
+            spread = 1.6
         }
     }
 }

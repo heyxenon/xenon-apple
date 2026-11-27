@@ -22,15 +22,15 @@ struct Sidebar: View {
     var body: some View {
         List(selection: $page) {
             NavigationLink(value: Page.devices) {
-                Label("Devices", systemImage: "laptopcomputer.and.iphone")
+                Label(Words.Devices.title, image: "devices")
             }
             NavigationLink(value: Page.model) {
-                Label("Model", systemImage: "cpu")
+                Label(Words.Model.label, image: "model")
             }
             NavigationLink(value: Page.permissions) {
-                Label("Permissions", systemImage: "hand.raised")
+                Label(Words.Permissions.title, image: "permissions")
             }
-            Section("Chats") {
+            Section(Words.Chat.list) {
                 ForEach(chats.list) { chat in
                     NavigationLink(value: Page.chat(chat.id)) {
                         #if os(macOS)
@@ -44,40 +44,42 @@ struct Sidebar: View {
                         #endif
                     }
                     .contextMenu {
-                        Button("Rename") { startRenaming(chat) }
-                        Button("Delete", role: .destructive) { confirmDelete(chat) }
+                        Button(Words.Chat.rename) { startRenaming(chat) }
+                        Button(Words.Common.delete, role: .destructive) { confirmDelete(chat) }
                     }
                     .swipeActions {
-                        Button("Delete", role: .destructive) { confirmDelete(chat) }
-                        Button("Rename") { startRenaming(chat) }
+                        Button(Words.Common.delete, role: .destructive) { confirmDelete(chat) }
+                        Button(Words.Chat.rename) { startRenaming(chat) }
                     }
                 }
                 if let failure = chats.failure {
-                    Label(failure, systemImage: "exclamationmark.triangle")
-                        .foregroundStyle(Color.fail)
+                    Label(failure, image: "warning")
+                        .foregroundStyle(Look.fail)
                 } else if chats.listed && chats.list.isEmpty {
-                    Text("No chats yet")
-                        .foregroundStyle(.secondary)
+                    Text(Words.Chat.none)
+                        .foregroundStyle(Look.quiet)
                 }
             }
         }
-        .navigationTitle("xenon")
+        .navigationTitle(Words.App.name)
         .navigationSplitViewColumnWidth(min: 220, ideal: 260)
         .toolbar {
             ToolbarItem {
-                Button("New chat", systemImage: "square.and.pencil", action: newChat)
+                Button(action: newChat) {
+                    Label(Words.Chat.new, image: "add")
+                }
             }
         }
-        .confirmationDialog("Delete this chat?", isPresented: $confirming, presenting: deleting) { chat in
-            Button("Delete", role: .destructive) { delete(chat) }
+        .confirmationDialog(Words.Chat.deleteAsk, isPresented: $confirming, presenting: deleting) { chat in
+            Button(Words.Common.delete, role: .destructive) { delete(chat) }
         } message: { _ in
-            Text("It goes from all your devices.")
+            Text(Words.Chat.deleteEverywhere)
         }
         #if os(iOS)
-        .alert("Rename chat", isPresented: $askingTitle, presenting: renaming) { chat in
-            TextField("Title", text: $title)
-            Button("Rename") { rename(chat) }
-            Button("Cancel", role: .cancel) { renaming = nil }
+        .alert(Words.Chat.renameAsk, isPresented: $askingTitle, presenting: renaming) { chat in
+            TextField(Words.Chat.renameField, text: $title)
+            Button(Words.Chat.rename) { rename(chat) }
+            Button(Words.Common.cancel, role: .cancel) { renaming = nil }
         }
         #endif
     }
@@ -120,7 +122,7 @@ private struct TitleField: View {
     @FocusState private var focused: Bool
 
     var body: some View {
-        TextField("Title", text: $title)
+        TextField(Words.Chat.renameField, text: $title)
             .focused($focused)
             .onSubmit(save)
             .onExitCommand(perform: cancel)
@@ -140,16 +142,12 @@ private struct ChatRow: View {
 
     var body: some View {
         HStack {
-            if chat.title.isEmpty {
-                Text("New chat")
-            } else {
-                Text(chat.title)
-            }
-            Spacer(minLength: Space.s)
+            Text(chat.title.isEmpty ? Words.Chat.new : chat.title)
+            Spacer(minLength: Look.Space.s)
             if chat.turn?.state == .running {
                 ProgressView()
                     .controlSize(.small)
-                    .accessibilityLabel("Answering")
+                    .accessibilityLabel(Words.Chat.answering)
             }
         }
         .lineLimit(1)
