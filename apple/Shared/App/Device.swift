@@ -286,6 +286,13 @@ final class Device: NSObject, BindHostProtocol {
         try? await xenon?.runInBackground("account.signOut", ["provider": provider])
     }
 
+    // The network's sign-in, in xenon's own sheet rather than the browser, so
+    // xenon is in front once it's done; joining closes it.
+    @MainActor
+    func join(_ link: URL, closed: @escaping () -> Void) {
+        signInPage.open(link, cancelled: closed)
+    }
+
     // The sign-in under way fails, as when the person closes its page.
     @MainActor
     func cancelSignIn() async {
@@ -476,6 +483,7 @@ final class Device: NSObject, BindHostProtocol {
             case "link":
                 link = (try? JSONDecoder().decode([String: String].self, from: body))?["link"].flatMap(URL.init(string:))
             case "up":
+                Task { @MainActor in signInPage.close() } // the network's sign-in is done
                 link = nil
                 name = (try? JSONSerialization.jsonObject(with: body) as? [String: Any])?["Name"] as? String
                 chats.thisDevice = name ?? ""

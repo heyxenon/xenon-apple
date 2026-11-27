@@ -14,14 +14,10 @@ struct MainView: View {
                 JoinFailed(error: error, tryAgain: device.restart)
             } else if !device.welcomed {
                 Onboarding(device: device)
-            } else if let link = device.link {
-                SignIn(link: link)
-            } else if device.name != nil {
+            } else if device.name != nil && device.link == nil {
                 Joined(device: device)
             } else {
-                ProgressView(Words.Join.joining)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .background(Look.canvas)
+                JoinScreen(device: device)
             }
         }
         .tint(Look.strong)
@@ -42,14 +38,24 @@ struct MainView: View {
     }
 }
 
-// Signing in happens in the browser, so once it's open the screen says it
+// Joining the network: Sign in while Go has a link for it, else joining.
+// The sign-in page shows in a sheet, so once it's open the screen says it
 // waits for it.
-private struct SignIn: View {
-    let link: URL
+struct JoinScreen: View {
+    let device: Device
     @State private var opened = false
-    @Environment(\.openURL) private var openURL
 
     var body: some View {
+        if let link = device.link {
+            signIn(link)
+        } else {
+            ProgressView(Words.Join.joining)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background(Look.canvas)
+        }
+    }
+
+    private func signIn(_ link: URL) -> some View {
         VStack(spacing: Look.Space.l) {
             Mark(size: 72, draws: true)
                 .padding(.bottom, Look.Space.s)
@@ -58,8 +64,8 @@ private struct SignIn: View {
             Text(Words.Join.how)
                 .foregroundStyle(Look.quiet)
             Button(Words.Join.signIn) {
-                openURL(link)
                 opened = true
+                device.join(link) { opened = false }
             }
             .buttonStyle(.primary)
             .padding(.top, Look.Space.s)

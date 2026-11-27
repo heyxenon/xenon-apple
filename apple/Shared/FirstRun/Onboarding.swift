@@ -1,25 +1,32 @@
 import SwiftUI
 
-// First run: joining the network and choosing who answers on one screen,
-// then the permissions; it never shows again once done.
+// First run: joining the network, then who answers, then the permissions;
+// it never shows again once done.
 struct Onboarding: View {
     let device: Device
-    @State private var step = Step.start
+    @State private var step = Step.join
 
     private enum Step {
-        case start, otherWays, anotherDevice, permissions
+        case join, whoAnswers, otherWays, anotherDevice, permissions
     }
 
     var body: some View {
         switch step {
-        case .start:
-            FirstRun(device: device, otherWays: { step = .otherWays }, anotherDevice: { step = .anotherDevice }, answered: { step = .permissions })
+        case .join:
+            JoinScreen(device: device)
+                .onChange(of: device.name, initial: true) {
+                    if device.name != nil {
+                        step = .whoAnswers
+                    }
+                }
+        case .whoAnswers:
+            WhoAnswers(device: device, otherWays: { step = .otherWays }, anotherDevice: { step = .anotherDevice }, answered: { step = .permissions })
         case .otherWays:
             NavigationStack {
                 ModelPage(device: device) { step = .permissions }
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {
-                        Button(Words.Common.back) { step = .start }
+                        Button(Words.Common.back) { step = .whoAnswers }
                     }
                 }
             }
@@ -34,7 +41,7 @@ struct Onboarding: View {
                 .navigationTitle(Words.Model.whoAnswers)
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {
-                        Button(Words.Common.back) { step = .start }
+                        Button(Words.Common.back) { step = .whoAnswers }
                     }
                 }
             }
@@ -56,9 +63,9 @@ extension Onboarding {
     }
 }
 
-// The network's sign-in, and who answers: ChatGPT first, a cloud service,
-// another device, or Later with nothing yet.
-private struct FirstRun: View {
+// Who answers: ChatGPT first, a cloud service, another device, or Later with
+// nothing yet.
+private struct WhoAnswers: View {
     let device: Device
     let otherWays: () -> Void
     let anotherDevice: () -> Void
@@ -72,13 +79,8 @@ private struct FirstRun: View {
             VStack(spacing: Look.Space.l) {
                 Mark(size: 72, draws: true)
                     .padding(.bottom, Look.Space.s)
-                Text(about)
+                Text(Words.Model.whoAnswers)
                     .font(.look(.title2))
-                NetworkSignIn(device: device)
-                Divider()
-                    .padding(.vertical, Look.Space.s)
-                Text(Words.Start.cloudLine)
-                    .foregroundStyle(Look.quiet)
                 if let account = device.account("chatgpt") {
                     accountSignIn(account)
                 }
@@ -123,14 +125,6 @@ private struct FirstRun: View {
         }
     }
 
-    private var about: String {
-        #if os(macOS)
-        return Words.Join.aboutMac
-        #else
-        return Words.Join.aboutIphone
-        #endif
-    }
-
     private func signIn(_ provider: String) {
         problem = nil
         cancelled = false
@@ -152,42 +146,5 @@ private struct FirstRun: View {
     private func cancel() {
         cancelled = true
         Task { await device.cancelSignIn() }
-    }
-}
-
-// Joining the network happens in the browser, so the screen says when it
-// waits for it and when this device is on.
-private struct NetworkSignIn: View {
-    let device: Device
-    @State private var opened = false
-    @Environment(\.openURL) private var openURL
-
-    var body: some View {
-        if let link = device.link {
-            Text(Words.Join.how)
-                .foregroundStyle(Look.quiet)
-            Button(Words.Join.signIn) {
-                openURL(link)
-                opened = true
-            }
-            .buttonStyle(.bordered)
-            if opened {
-                waiting(Words.Join.waiting)
-            }
-        } else if let name = device.name {
-            Label(Words.Devices.onNetworkAs(name), image: "check")
-                .foregroundStyle(Look.quiet)
-        } else {
-            waiting(Words.Join.joining)
-        }
-    }
-
-    private func waiting(_ text: String) -> some View {
-        HStack(spacing: Look.Space.s) {
-            ProgressView()
-                .controlSize(.small)
-            Text(text)
-        }
-        .foregroundStyle(Look.quiet)
     }
 }
