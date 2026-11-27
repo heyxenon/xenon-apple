@@ -38,7 +38,7 @@ final class Device: NSObject, BindHostProtocol {
         var presses = false
         var buddy = false
         var buddyFor: [String]? // null while it is no one's keyboard
-        var sharing = false
+        var controlledBy = "" // the device pressing on it now, or ""
         var model = "" // the model it answers with, or "" when it can't answer
     }
 
@@ -73,6 +73,7 @@ final class Device: NSObject, BindHostProtocol {
     var peers: [Peer] = []
     var control = ControlView()
     var said: String? // what the last step of controlling or sharing said
+    var watchers: [String] = [] // the devices watching this screen now
     var controlled: String? // the device this one presses on now
     var watched: String? // the device whose screen shows here now
     var picturing = false // the watched screen's first frame has come
@@ -92,6 +93,7 @@ final class Device: NSObject, BindHostProtocol {
     @ObservationIgnored @MainActor private lazy var bluetooth = Radio()
     private let presser = Presser()
     @ObservationIgnored private var sharing: Sharing?
+    @ObservationIgnored private var encoding = false // while Go asks for frames
     #endif
 
     // A device that already thinks finished first run before it existed.
@@ -304,29 +306,33 @@ final class Device: NSObject, BindHostProtocol {
         xenon?.setPresses(AXIsProcessTrusted())
     }
 
-    // Capture starts before Go lets anyone watch, and the share ends with it.
-    func share(_ on: Bool) {
-        if !on {
+    // Go's "encode": capture and encode while anyone watches, at the bitrate
+    // and size that suit them all.
+    private func encode(_ asked: Encode) {
+        encoding = asked.on
+        guard asked.on, let bitrate = asked.bitrate else {
             sharing?.stop()
             sharing = nil
-            call("share", ["on": false])
-        } else if !CGRequestScreenCaptureAccess() {
-            said = Words.Permissions.screenRecordingHow
-            call("share", ["on": false]) // so a device waiting to watch hears no
-        } else {
-            Task { @MainActor [self] in
-                do {
-                    let started = try await Sharing(sent: { [xenon] in xenon?.shareFrame($0, micros: $1) }, stopped: { self.share(false) })
-                    sharing?.stop()
-                    sharing = started
-                    call("share", ["on": true])
-                } catch {
-                    said = error.localizedDescription
-                    call("share", ["on": false])
-                }
+            return
+        }
+        let longest = Sharing.longest(fitting: asked.size)
+        if let sharing, sharing.longest == longest {
+            sharing.retune(bitrate)
+            return
+        }
+        Task { @MainActor [self] in
+            do {
+                let started = try await Sharing(longest: longest, bitrate: bitrate, sent: { [xenon] in xenon?.shareFrame($0, micros: $1) },
+                                                stopped: { self.stopShowing() })
+                guard encoding else { return started.stop() } // the watchers left while it started
+                sharing?.stop()
+                sharing = started
+            } catch {
+                said = error.localizedDescription
             }
         }
     }
+
     #endif
 
     // IOBluetooth wants the main thread, and Go's thread waits for the
@@ -436,8 +442,8 @@ final class Device: NSObject, BindHostProtocol {
         }
     }
 
-    // macOS asks for each protected folder itself, and an iPhone app has only
-    // its own folder.
+    // Go's "allow" for "files", answered {} once allowed: macOS asks for each
+    // protected folder itself, and an iPhone app has only its own folder.
     private func allowFiles() throws -> [String: Any] {
         #if os(macOS)
         return [:]
@@ -464,10 +470,15 @@ final class Device: NSObject, BindHostProtocol {
                 state = (try? JSONDecoder().decode(State.self, from: body)) ?? State()
             case "control":
                 control = (try? JSONDecoder().decode(ControlView.self, from: body)) ?? ControlView()
-            case "released":
-                if controlled == (try? JSONDecoder().decode([String: String].self, from: body))?["target"] {
-                    controlled = nil
-                    said = Words.Control.ended
+            case "watchOpened": // Go watches it already
+                if let opened = try? JSONDecoder().decode(WatchOpened.self, from: body) { open(opened.device, control: opened.control) }
+            case "watchers":
+                watchers = (try? JSONDecoder().decode([String: [String]].self, from: body))?["devices"] ?? []
+            case "released": // with why when control never started, e.g. the person there said no
+                let released = try? JSONDecoder().decode([String: String].self, from: body)
+                if let target = released?["target"], controlled == target {
+                    controlled = nil // a watched screen stays, watch-only
+                    said = released?["why"].map(Word.say) ?? Words.Control.ended
                 }
             case "unwatched":
                 if let device = watched, device == (try? JSONDecoder().decode([String: String].self, from: body))?["device"] {
@@ -476,12 +487,8 @@ final class Device: NSObject, BindHostProtocol {
                     watched = nil
                 }
             #if os(macOS)
-            case "asked": // shares once Screen Recording is allowed, else asks for it
-                share(true)
-            case "unshare":
-                share(false)
             case "encode":
-                sharing?.encode((try? JSONDecoder().decode([String: Bool].self, from: body))?["on"] == true)
+                if let asked = try? JSONDecoder().decode(Encode.self, from: body) { encode(asked) }
             case "keyframe":
                 sharing?.keyFrame()
             #endif
@@ -503,6 +510,20 @@ final class Device: NSObject, BindHostProtocol {
         }
     }
 }
+
+private struct WatchOpened: Decodable {
+    let device: String
+    let control: Bool
+}
+
+#if os(macOS)
+private struct Encode: Decodable {
+    let on: Bool
+    let bitrate: Int? // bits a second, while on
+    let size: Int? // the long side of the largest picture a watcher shows, when one said
+}
+
+#endif
 
 #if os(macOS)
 private let hostname = (Host.current().localizedName ?? "mac").lowercased().filter { $0.isLetter || $0.isNumber || $0 == " " }.replacingOccurrences(of: " ", with: "-")

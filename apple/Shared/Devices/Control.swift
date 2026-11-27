@@ -1,22 +1,16 @@
 import SwiftUI
 
-// What this device can do with peer: see its screen and press on it.
+// Control: peer's screen opens here and this device takes control, for an
+// online device that shares its screen or can be pressed on.
 struct Actions: View {
     let device: Device
     let peer: Device.Peer
 
     var body: some View {
-        if device.remote == nil {
-            HStack(spacing: Look.Space.s) {
-                if device.canSee(peer) {
-                    Button(Words.Devices.seeScreen) { device.watch(peer.name) }
-                }
-                if device.pressable(peer) {
-                    Button(Words.Control.take) { device.control(peer) }
-                }
-            }
-            .buttonStyle(.bordered)
-            .controlSize(.small)
+        if device.remote == nil && peer.online && (device.canSee(peer) || device.pressable(peer)) {
+            Button(Words.Control.take) { device.take(peer) }
+                .buttonStyle(.bordered)
+                .controlSize(.small)
         }
     }
 }
@@ -93,9 +87,9 @@ extension Device {
     // or else the one it watches. One at a time.
     var remote: String? { controlled ?? watched }
 
-    // A Mac or Android device shares its screen when asked, once it allows it.
+    // Macs, Android devices and computers show their screens; an iPhone can't yet.
     func canSee(_ peer: Peer) -> Bool {
-        peer.online && ["android", "macos"].contains(peer.state.platform)
+        peer.online && ["macos", "android", "windows", "linux"].contains(peer.state.platform)
     }
 
     // pressable says whether something can press on peer: peer itself, or a
@@ -104,21 +98,49 @@ extension Device {
         peer.state.presses || ([state] + peers.map(\.state)).contains { $0.buddyFor?.contains(peer.name) == true }
     }
 
-    // control starts pressing on peer, and watching it when it shares its
-    // screen. The remote opens once control has started.
+    // Opens peer's screen and takes control of it. Taking control asks the
+    // person there; when they say no, the screen stays, watch-only, with why.
+    func take(_ peer: Peer) {
+        if canSee(peer) {
+            watch(peer.name)
+        }
+        if pressable(peer) {
+            control(peer)
+        }
+    }
+
+    // control starts pressing on peer; the watch view shows it once it has.
     func control(_ peer: Peer) {
         call("control", ["target": peer.name]) { ok in
-            guard ok else { return }
-            self.controlled = peer.name
-            if peer.state.sharing { self.watch(peer.name) }
+            if ok {
+                self.controlled = peer.name
+            }
         }
     }
 
     func watch(_ device: String) {
+        open(device, control: false)
+        call("watch", WatchCall(device: device, size: largestPicture))
+    }
+
+    // Shows the watch view of device; with control, presses go to it too.
+    func open(_ device: String, control: Bool) {
         watched = device
         picturing = false
         watchEnded = nil
-        call("watch", ["device": device])
+        if control {
+            controlled = device
+        }
+    }
+
+    // Ends every watch of this screen.
+    func stopShowing() {
+        call("stopShowing", [String: String]())
+    }
+
+    // Ends the control of this device by the one pressing on it now.
+    func stopControl() {
+        call("stopControl", [String: String]())
     }
 
     // Takes control of the device being watched, found by name among the peers.
@@ -165,6 +187,22 @@ extension Device {
     func forget(_ peer: String, buddy: String = "") {
         call("forget", ["device": peer, "buddy": buddy])
     }
+}
+
+private struct WatchCall: Encodable {
+    let device: String
+    let size: Int
+}
+
+// The long side of this device's screen in pixels, the largest picture the watch view shows.
+private var largestPicture: Int {
+    #if os(macOS)
+    guard let screen = NSScreen.main else { return 0 }
+    return Int(max(screen.frame.width, screen.frame.height) * screen.backingScaleFactor)
+    #else
+    let size = UIScreen.main.nativeBounds.size
+    return Int(max(size.width, size.height))
+    #endif
 }
 
 // Words that name this device, which differ between a Mac and an iPhone.

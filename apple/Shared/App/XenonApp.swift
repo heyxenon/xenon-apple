@@ -84,6 +84,14 @@ struct MenuBarItems: View {
         } else {
             Text(Words.Join.joiningShort)
         }
+        if !device.state.controlledBy.isEmpty {
+            Text(Words.Control.controlledBy(device.state.controlledBy))
+            Button(Words.Common.stop, action: device.stopControl)
+        }
+        if !device.watchers.isEmpty {
+            Text(Words.Share.showingMac(device.watchers.formatted()))
+            Button(Words.Share.stopShowing, action: device.stopShowing)
+        }
         Divider()
         Button {
             AskPanel.show(typing: true)

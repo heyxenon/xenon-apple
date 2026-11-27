@@ -21,6 +21,9 @@ struct DevicesPage: View {
                         .font(.look(.headline))
                 }
             }
+            #if os(macOS)
+            ThisScreen(device: device)
+            #endif
             Section {
                 ForEach(peers) { peer in
                     PeerRow(device: device, peer: peer)
@@ -39,6 +42,34 @@ struct DevicesPage: View {
         .navigationTitle(Words.Devices.title)
     }
 }
+
+#if os(macOS)
+// Who watches this Mac's screen now, and who controls it, each with Stop.
+private struct ThisScreen: View {
+    let device: Device
+
+    var body: some View {
+        if !device.watchers.isEmpty || !device.state.controlledBy.isEmpty {
+            section
+        }
+    }
+
+    private var section: some View {
+        Section {
+            if !device.watchers.isEmpty {
+                LabeledContent(Words.Share.showingMac(device.watchers.formatted())) {
+                    Button(Words.Share.stopShowing, action: device.stopShowing)
+                }
+            }
+            if !device.state.controlledBy.isEmpty {
+                LabeledContent(Words.Control.controlledBy(device.state.controlledBy)) {
+                    Button(Words.Common.stop, action: device.stopControl)
+                }
+            }
+        }
+    }
+}
+#endif
 
 // Another device, with what this one can do with it.
 private struct PeerRow: View {
@@ -65,12 +96,6 @@ private struct PeerRow: View {
                 }
             }
             .accessibilityElement(children: .combine)
-            .contentShape(Rectangle())
-            .onTapGesture {
-                if device.canSee(peer) && device.remote == nil {
-                    device.watch(peer.name)
-                }
-            }
             Spacer(minLength: Look.Space.s)
             Actions(device: device, peer: peer)
         }
