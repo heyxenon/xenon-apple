@@ -1,4 +1,3 @@
-import AVFoundation
 import SwiftUI
 
 // Actions are what this device can do with peer: press on it and watch its
@@ -90,75 +89,6 @@ struct Pairing: View {
     }
 }
 
-// Remote is the device this one controls or watches, until the person lets go.
-struct Remote: View {
-    let device: Device
-    #if os(macOS)
-    @Environment(\.dismissWindow) private var dismissWindow
-    @State private var full: NSRect? // the window's frame while it is small
-    #else
-    @State private var typed = ""
-    #endif
-
-    var body: some View {
-        VStack(spacing: 0) {
-            HStack {
-                if let controlled = device.controlled {
-                    Label(Words.Control.controlling(controlled), image: "control")
-                    Spacer()
-                    Button(Words.Control.release, action: device.close)
-                        .buttonStyle(.primary)
-                } else if let watched = device.watched {
-                    Label(Words.Control.watching(watched), image: "screen")
-                    Spacer()
-                    #if os(macOS)
-                    Button(full == nil ? Words.Control.small : Words.Control.backToFull, action: corner)
-                    #endif
-                    Button(Words.Control.stopWatching, action: device.close)
-                        .buttonStyle(.primary)
-                }
-            }
-            .font(.look(.headline))
-            .padding(Look.Space.m)
-            #if os(iOS)
-            if let controlled = device.controlled {
-                typing(on: controlled)
-            }
-            #endif
-            // A new picture for each watch, so nothing of the last one shows.
-            Picture(device: device)
-                .id(device.watched)
-                .overlay {
-                    if device.watched == nil, let controlled = device.controlled {
-                        Text(Words.Control.noPicture(controlled))
-                            .multilineTextAlignment(.center)
-                            .foregroundStyle(Look.quiet)
-                            .padding()
-                            .allowsHitTesting(false)
-                    }
-                }
-            if let said = device.said {
-                Text(said)
-                    .foregroundStyle(Look.quiet)
-                    .padding(Look.Space.m)
-            }
-        }
-        .font(.look(.body))
-        .tint(Look.strong)
-        .interactiveDismissDisabled(device.controlled != nil) // a drag on the picture is for the device controlled
-        #if os(macOS)
-        .frame(minWidth: full == nil ? 480 : nil, minHeight: full == nil ? 320 : nil)
-        .onChange(of: device.remote) {
-            if $1 == nil {
-                if full != nil { corner() } // macOS opens the next remote in this window: full size again
-                dismissWindow(id: "remote")
-            }
-        }
-        .onDisappear(perform: device.close)
-        #endif
-    }
-}
-
 extension Device {
     // remote is the device the remote shows: the one this device controls,
     // or else the one it watches. One at a time.
@@ -182,15 +112,39 @@ extension Device {
 
     func watch(_ device: String) {
         watched = device
+        picturing = false
+        watchEnded = nil
         call("watch", ["device": device])
     }
 
-    // close lets go of the device in the remote and stops watching it.
+    // Takes control of the device being watched, found by name among the peers.
+    func takeControl(of name: String) {
+        if let peer = peers.first(where: { $0.name == name }) {
+            control(peer)
+        }
+    }
+
+    // Stops pressing on the device controlled, and keeps watching it.
+    func release() {
+        if let controlled { call("release", ["target": controlled]) }
+        controlled = nil
+    }
+
+    // Stops watching, saying why, and keeps the view up until the person closes it.
+    func endWatch(_ why: String) {
+        if let watched { call("unwatch", ["device": watched]) }
+        watched = nil
+        watchEnded = why
+    }
+
+    // close lets go of the device in the remote, stops watching it, and puts
+    // the watch view away.
     func close() {
         if let controlled { call("release", ["target": controlled]) }
         if let watched { call("unwatch", ["device": watched]) }
         controlled = nil
         watched = nil
+        watchEnded = nil
     }
 
     // pair makes this Mac peer's Bluetooth keyboard once the person accepts
@@ -208,64 +162,6 @@ extension Device {
         call("forget", ["device": peer, "buddy": buddy])
     }
 }
-
-#if os(macOS)
-extension Remote {
-    // corner floats the remote over every window, on every space, small in
-    // the top right of its screen, or puts it back as it was. It stays 360
-    // wide for the bar above the picture, so a tall picture has room beside it.
-    func corner() {
-        guard let window = NSApp.keyWindow, let screen = window.screen else { return }
-        if let full {
-            window.level = .normal
-            window.collectionBehavior.subtract([.canJoinAllSpaces, .fullScreenAuxiliary])
-            window.setFrame(full, display: true, animate: true)
-            self.full = nil
-            return
-        }
-        full = window.frame
-        window.level = .floating
-        window.collectionBehavior.formUnion([.canJoinAllSpaces, .fullScreenAuxiliary])
-        let picture = AVMakeRect(aspectRatio: device.player?.size ?? CGSize(width: 16, height: 9), insideRect: CGRect(x: 0, y: 0, width: 360, height: 360))
-        let header = window.contentLayoutRect.height - (device.player?.layer.bounds.height ?? 0)
-        var frame = window.frameRect(forContentRect: CGRect(x: 0, y: 0, width: 360, height: picture.height + header))
-        frame.origin = CGPoint(x: screen.visibleFrame.maxX - frame.width, y: screen.visibleFrame.maxY - frame.height)
-        window.setFrame(frame, display: true, animate: true)
-    }
-}
-#endif
-
-#if os(iOS)
-extension Remote {
-    // typing types on the device controlled, as Android's remote does: the
-    // field sends what changes in it, and the buttons press the keys a phone's
-    // keyboard lacks.
-    func typing(on controlled: String) -> some View {
-        VStack {
-            TextField(Words.Control.typeOn(controlled), text: $typed)
-                .onChange(of: typed) { was, now in
-                    let same = zip(was, now).prefix { $0 == $1 }.count
-                    for _ in 0..<(was.count - same) { press("backspace") }
-                    if now.count > same { device.send(["text": String(now.dropFirst(same))]) }
-                }
-            HStack {
-                Button(Words.Common.back) { press("back") }
-                Button(Words.Control.home) { press("home") }
-                Button(Words.Control.enter) {
-                    press("enter")
-                    typed = ""
-                }
-            }
-        }
-        .padding(.horizontal, Look.Space.m)
-    }
-
-    private func press(_ name: String) {
-        device.send(["key": ["name": name, "down": true]])
-        device.send(["key": ["name": name, "down": false]])
-    }
-}
-#endif
 
 // Words that name this device, which differ between a Mac and an iPhone.
 #if os(macOS)

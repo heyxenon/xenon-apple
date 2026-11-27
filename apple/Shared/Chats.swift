@@ -198,6 +198,7 @@ final class OpenChat {
     private(set) var entries: [Entry] = []
     private(set) var turn: Turn?
     private(set) var runningSince: Date? // when this screen saw the running turn start
+    private(set) var lastTook: Duration? // how long the last turn this screen saw took
     private(set) var queue: [Queued] = []
     // Messages the running turn took off the queue, shown until their entry
     // is stored so they don't vanish.
@@ -358,6 +359,9 @@ final class OpenChat {
             runningSince = .now
         }
         if new.state != .running {
+            if let runningSince {
+                lastTook = .seconds(Date.now.timeIntervalSince(runningSince))
+            }
             runningSince = nil
             beingAnswered = []
             thinking = ""

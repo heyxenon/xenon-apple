@@ -28,9 +28,19 @@ struct Onboarding: View {
             }
         case .permissions:
             NavigationStack {
-                PermissionsPage(onboarding: device.welcome)
+                PermissionsPage(onboarding: finish)
             }
         }
+    }
+}
+
+extension Onboarding {
+    // The panel opens once with how to call it from any app.
+    private func finish() {
+        device.welcome()
+        #if os(macOS)
+        AskPanel.show(hint: Words.Start.shortcutHint(GlobalShortcut.shown))
+        #endif
     }
 }
 

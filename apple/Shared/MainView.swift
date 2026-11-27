@@ -1,12 +1,10 @@
 import SwiftUI
 
-// xenon's window: signing in, then the chats and devices; the remote opens in
-// its own window on the Mac and as a sheet on iPhone.
+// xenon's window: signing in, then the chats and devices; another device's
+// screen opens in a floating panel on the Mac and full screen on iPhone.
 struct MainView: View {
     let device: Device
-    #if os(macOS)
-    @Environment(\.openWindow) private var openWindow
-    #else
+    #if os(iOS)
     @State private var splashing = true // only at launch, since the view lives as long as the app
     #endif
 
@@ -28,9 +26,7 @@ struct MainView: View {
         }
         .tint(Look.strong)
         .font(.look(.body))
-        #if os(macOS)
-        .onChange(of: device.remote) { if $1 != nil { openWindow(id: "remote") } }
-        #else
+        #if os(iOS)
         .environment(\.splashing, splashing)
         .overlayPreferenceValue(MarkSpot.self) { spot in
             if splashing {
@@ -39,8 +35,8 @@ struct MainView: View {
                 }
             }
         }
-        .sheet(isPresented: Binding(get: { device.remote != nil }, set: { _ in device.close() })) {
-            Remote(device: device)
+        .fullScreenCover(isPresented: Binding(get: { device.remote != nil || device.watchEnded != nil }, set: { _ in device.close() })) {
+            WatchView(device: device)
         }
         #endif
     }
@@ -145,6 +141,11 @@ private struct Joined: View {
         }
         .task { await device.chats.loadList() }
         .focusedSceneValue(\.newChat, newChat)
+        .onChange(of: device.requestedPage) { _, wanted in
+            guard let wanted else { return }
+            open(wanted)
+            device.requestedPage = nil
+        }
         .onChange(of: page, initial: true) {
             // No page keeps the chat on screen, since going back on iPhone
             // picks none; New chat clears it.

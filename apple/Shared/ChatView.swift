@@ -1,7 +1,4 @@
 import SwiftUI
-#if os(macOS)
-import KeyboardShortcuts
-#endif
 
 // The chat on screen, or why it's empty, above the message box.
 struct ChatView: View {
@@ -141,9 +138,7 @@ private struct Composer: View {
                     }
                 }
                 #if os(macOS)
-                // ⌥⇧Space focuses the box, and a window it opens starts
-                // focused.
-                .onGlobalKeyboardShortcut(.xenon, type: .keyUp) { focused = true }
+                // A window opened from the panel's Open in chat starts in the box.
                 .defaultFocus($focused, true)
                 #endif
                 .padding(.vertical, Look.Space.xs)

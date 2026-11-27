@@ -8,6 +8,7 @@ import SwiftUI
 // waits for the next one; a sharer sends one at least every 2 s.
 final class Player {
     let layer: AVSampleBufferDisplayLayer
+    var startCorner: (() -> Void)? // the iPhone's picture in a small window over other apps
     private var format: CMVideoFormatDescription?
     private var waiting = true
 
@@ -116,6 +117,9 @@ final class PictureView: NSView {
     required init?(coder: NSCoder) { nil }
 
     override var acceptsFirstResponder: Bool { true }
+
+    // Dragging the picture moves the watch panel, unless the drag is for the device controlled.
+    override var mouseDownCanMoveWindow: Bool { device.controlled == nil }
     override func viewDidMoveToWindow() {
         guard let window else { return }
         window.makeFirstResponder(self)
@@ -129,7 +133,12 @@ final class PictureView: NSView {
     override func mouseDragged(with event: NSEvent) { mouse(event, held) }
     override func rightMouseDragged(with event: NSEvent) { mouse(event, held) }
     override func otherMouseDragged(with event: NSEvent) { mouse(event, held) }
-    override func mouseDown(with event: NSEvent) { mouse(event, held | 1) }
+    override func mouseDown(with event: NSEvent) {
+        if device.controlled == nil, event.clickCount == 2 {
+            WatchPanel.shared.toggleFullScreen()
+        }
+        mouse(event, held | 1)
+    }
     override func mouseUp(with event: NSEvent) { mouse(event, held & ~1) }
     override func rightMouseDown(with event: NSEvent) { mouse(event, held | 2) }
     override func rightMouseUp(with event: NSEvent) { mouse(event, held & ~2) }
@@ -142,6 +151,10 @@ final class PictureView: NSView {
     }
 
     override func keyDown(with event: NSEvent) {
+        if event.keyCode == 53 { // Esc stays here: it leaves full screen, then closes
+            window?.cancelOperation(nil)
+            return
+        }
         if event.modifierFlags.isDisjoint(with: [.command, .control]), let text = Self.printable(event.characters) {
             device.send(["text": text])
         } else if let name = Self.names[event.keyCode] {
@@ -215,6 +228,7 @@ final class PictureView: UIView {
         self.device = device
         super.init(frame: .zero)
         device.player = player
+        player.startCorner = { [weak self] in self?.corner.startPictureInPicture() }
         if device.watched != nil { keepInCorner() }
     }
 
