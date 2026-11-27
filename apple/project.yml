@@ -35,6 +35,8 @@ targetTemplates:
       path: build/Info-${target_name}.plist
       properties:
         CFBundleDisplayName: $(PRODUCT_NAME)
+        # macOS and iOS show this when xenon first reaches a device on the local network.
+        NSLocalNetworkUsageDescription: xenon reaches your other devices on this network.
 targets:
   XenonMac:
     platform: macOS
