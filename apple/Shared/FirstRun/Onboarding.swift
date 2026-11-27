@@ -23,7 +23,7 @@ struct Onboarding: View {
             WhoAnswers(device: device, otherWays: { step = .otherWays }, anotherDevice: { step = .anotherDevice }, answered: { step = .permissions })
         case .otherWays:
             NavigationStack {
-                ModelPage(device: device) { step = .permissions }
+                AddModelPage(device: device) { step = .permissions }
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {
                         Button(Words.Common.back) { step = .whoAnswers }

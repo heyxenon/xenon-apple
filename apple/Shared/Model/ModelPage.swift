@@ -1,177 +1,186 @@
 import SwiftUI
-import Valet
 
-// Who answers now, and the ways to choose: a ChatGPT plan, another device
-// that answers, a model on this Mac, or a cloud service with an API key.
+// Who answers: another device, or one of this device's sources, each a tap
+// to switch to. Add opens the ways to get another.
 struct ModelPage: View {
     let device: Device
-    var picked: (() -> Void)? // first run moves on once a model is saved
-
-    var body: some View {
-        Form {
-            Section(Words.Model.whoAnswers) {
-                if let who = device.whoAnswers {
-                    Text(who)
-                } else {
-                    Text(Words.Model.nothingAnswers)
-                        .foregroundStyle(Look.quiet)
-                }
-            }
-            if let chatGPT = device.account("chatgpt") {
-                AccountSection(device: device, account: chatGPT, picked: picked)
-            }
-            Section {
-                AnotherDevice(device: device) { picked?() }
-            }
-            #if os(macOS)
-            LocalSection(device: device, picked: picked)
-            #endif
-            CloudSection(device: device, picked: picked)
-        }
-        .formStyle(.grouped)
-        .navigationTitle(Words.Model.label)
-        .task { _ = await device.models() } // for the models' names
-    }
-}
-
-// Signing in with a subscription plan such as ChatGPT's, which needs no key.
-private struct AccountSection: View {
-    let device: Device
-    let account: Device.Account
-    let picked: (() -> Void)?
-    @State private var signingIn = false
-    @State private var cancelled = false
-    @State private var problem: String?
-
-    var body: some View {
-        Section(account.name) {
-            if let email = account.email {
-                Text(Words.Account.signedIn(account.name, email))
-                if device.provider != account.provider || device.thinkOn != nil {
-                    Button(Words.Account.use(account.name), action: signIn)
-                }
-                Button(Words.Account.signOut(account.name), role: .destructive) {
-                    Task { await device.signOut(of: account.provider) }
-                }
-            } else if signingIn {
-                HStack(spacing: Look.Space.s) {
-                    ProgressView()
-                        .controlSize(.small)
-                    Text(Words.Account.waitingFor(account.name))
-                }
-                Button(Words.Common.cancel) {
-                    cancelled = true
-                    Task { await device.cancelSignIn() }
-                }
-            } else {
-                Text(Words.Account.usePlan(account.name))
-                    .foregroundStyle(Look.quiet)
-                Button(Words.Account.continueWith(account.name), action: signIn)
-                    .buttonStyle(.primary)
-            }
-            if let problem {
-                VStack(alignment: .leading, spacing: Look.Space.xs) {
-                    Text(Words.Account.signInFailed(account.name))
-                        .foregroundStyle(Look.fail)
-                    Text(problem)
-                        .font(.look(.caption))
-                        .foregroundStyle(Look.quiet)
-                }
-            }
-        }
-    }
-
-    // Signing in again while signed in just picks its model, as Go keeps the sign-in.
-    private func signIn() {
-        problem = nil
-        cancelled = false
-        signingIn = true
-        Task {
-            do {
-                try await device.useAccount(account.provider)
-                picked?()
-            } catch {
-                if !cancelled {
-                    problem = error.said
-                }
-            }
-            signingIn = false
-        }
-    }
-}
-
-// A cloud service's model, with its API key kept in the keychain.
-private struct CloudSection: View {
-    let device: Device
-    let picked: (() -> Void)?
-    @State private var providers: [Provider] = []
-    @State private var provider: String?
-    @State private var model: String?
-    @State private var key = ""
+    @State private var adding = false
     @State private var failure: String?
 
     var body: some View {
+        Form {
+            if !device.answerers.isEmpty || device.thinkOn != nil {
+                RunsOn(device: device)
+            }
+            if let thinkOn = device.thinkOn {
+                Section {
+                    Text(Words.Model.answers(device.peers.first { $0.name == thinkOn }?.shownName ?? thinkOn))
+                }
+            } else {
+                sources
+            }
+        }
+        .formStyle(.grouped)
+        .navigationTitle(Words.Model.label)
+        .task {
+            _ = await device.models() // for the models' names
+            await device.loadSources()
+        }
+        .sheet(isPresented: $adding) {
+            NavigationStack {
+                AddModelPage(device: device) { adding = false }
+                    .toolbar {
+                        ToolbarItem(placement: .cancellationAction) {
+                            Button(Words.Common.cancel) { adding = false }
+                        }
+                    }
+            }
+            #if os(macOS)
+            .frame(minWidth: 480, minHeight: 560)
+            #endif
+        }
+    }
+
+    @ViewBuilder private var sources: some View {
         Section {
-            Picker(Words.Model.provider, selection: $provider) {
-                Text(Words.Common.choose).tag(String?.none)
-                ForEach(providers) { Text($0.name).tag(Optional($0.id)) }
+            ForEach(device.sources) { source in
+                SourceRow(source: source, modelName: device.modelName) { use(source) }
+                    .contextMenu {
+                        if !source.inUse {
+                            Button(Words.Common.remove, role: .destructive) { remove(source) }
+                        }
+                    }
             }
-            .onChange(of: provider) { before, _ in
-                // The saved provider arriving isn't a change of mind.
-                if before != nil {
-                    model = nil
-                }
+            if device.sources.isEmpty {
+                Text(Words.Model.nothingAnswers)
+                    .foregroundStyle(Look.quiet)
             }
-            if let models = chosen?.models {
-                Picker(Words.Model.label, selection: $model) {
-                    Text(Words.Common.choose).tag(String?.none)
-                    ForEach(models) { Text($0.name).tag(Optional($0.id)) }
-                }
-            }
-            SecureField(Words.Model.key, text: $key, prompt: keySaved ? Text(Words.Model.keyEmptyKeeps) : nil)
-            Button(Words.Common.save) { Task { await save() } }
-                .buttonStyle(.primary)
-                .disabled(model == nil || keyMissing)
             if let failure {
                 Label(failure, image: "warning")
                     .foregroundStyle(Look.fail)
             }
-        } header: {
-            Text(Words.Model.provider)
         }
-        .task {
-            // Accounts' providers have their own section.
-            providers = await device.models().filter(\.needsKey)
-            if let saved = device.provider, providers.contains(where: { $0.id == saved }) {
-                provider = saved
-                model = device.model
+        Section {
+            Button(Words.Model.add) { adding = true }
+        }
+    }
+
+    private func use(_ source: Source) {
+        guard !source.inUse else { return }
+        Task {
+            do {
+                try await device.use(source)
+                failure = nil
+            } catch {
+                failure = error.said
             }
         }
     }
 
-    private var chosen: Provider? {
-        providers.first { $0.id == provider }
-    }
-
-    // The saved provider's key is in the keychain, so an empty field keeps it.
-    private var keySaved: Bool {
-        provider != nil && provider == device.provider && !device.needsModel
-    }
-
-    private var keyMissing: Bool {
-        key.isEmpty && !keySaved
-    }
-
-    private func save() async {
-        guard let provider, let model else { return }
-        do {
-            try await device.use(provider: provider, model: model, key: key)
-            failure = nil
-            picked?()
-        } catch let error as KeychainError {
-            failure = Words.Model.keySaveFailed(error.localizedDescription)
-        } catch {
-            failure = error.said // Go's reason the model can't be used
+    private func remove(_ source: Source) {
+        Task {
+            do {
+                try await device.remove(source)
+                failure = nil
+            } catch {
+                failure = error.said
+            }
         }
     }
 }
+
+// Which device answers this one's chats: this one, or another that answers.
+private struct RunsOn: View {
+    let device: Device
+    @State private var failure: String?
+
+    var body: some View {
+        Section {
+            Picker(Words.Model.runsOn, selection: Binding(get: { device.thinkOn ?? "" }, set: choose)) {
+                Text(thisDeviceName).tag("")
+                ForEach(choices, id: \.self) { name in
+                    Text(device.peers.first { $0.name == name }?.shownName ?? name).tag(name)
+                }
+            }
+            if let failure {
+                Label(failure, image: "warning")
+                    .foregroundStyle(Look.fail)
+            }
+        }
+    }
+
+    // The devices that answer, and the one thought on even while it's offline.
+    private var choices: [String] {
+        let answering = device.answerers.map(\.name)
+        guard let thinkOn = device.thinkOn, !answering.contains(thinkOn) else { return answering }
+        return answering + [thinkOn]
+    }
+
+    private func choose(_ name: String) {
+        Task {
+            do {
+                if name.isEmpty {
+                    try await device.answerHere()
+                } else {
+                    try await device.think(on: name)
+                }
+                failure = nil
+            } catch {
+                failure = error.said
+            }
+        }
+    }
+}
+
+// A source: its name and account or model, a check on the one in use, and
+// how it stands while it loads or after it failed.
+private struct SourceRow: View {
+    let source: Source
+    let modelName: (String) -> String
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: Look.Space.m) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(source.name)
+                    if let detail {
+                        Text(detail)
+                            .font(.look(.caption))
+                            .foregroundStyle(source.state == "failed" ? Look.fail : Look.quiet)
+                    }
+                }
+                Spacer(minLength: Look.Space.s)
+                if source.state == "loading" {
+                    ProgressView()
+                        .controlSize(.small)
+                } else if source.inUse && source.state == "ready" {
+                    Image("check")
+                        .foregroundStyle(Look.link)
+                }
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+
+    // Why it failed, that it's loading, the account's email, or the model a
+    // provider answers with.
+    private var detail: String? {
+        switch source.state {
+        case "failed": return source.why.map(Word.say)
+        case "loading": return Words.Model.loading
+        default: break
+        }
+        if let email = source.email {
+            return email
+        }
+        return source.kind == "cloud" && !source.model.isEmpty ? modelName(source.model) : nil
+    }
+}
+
+#if os(macOS)
+private let thisDeviceName = Words.Devices.thisMac
+#else
+private let thisDeviceName = Words.Devices.thisIphone
+#endif

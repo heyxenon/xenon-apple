@@ -74,6 +74,7 @@ final class Device: NSObject, BindHostProtocol {
     var modelFailed: String? // why the last model loaded in the background isn't in place
     var welcomed: Bool // first run is over
     var accounts: [Account] = [] // subscription accounts, signed in or not
+    var sources: [Source] = [] // the ways this device can answer, as Go lists them
     var requestedPage: Page? // a page another window asks the main window to show
 
     // Who answers, kept for the next launch: this device's own model, if any,
@@ -331,6 +332,8 @@ final class Device: NSObject, BindHostProtocol {
                 peers = (try? JSONDecoder().decode([Peer].self, from: body)) ?? []
             case "model": // a model loaded in the background is in place, or why it isn't
                 modelFailed = (try? JSONDecoder().decode([String: String].self, from: body))?["error"].map(Word.say)
+            case "sources":
+                sources = (try? JSONDecoder().decode([Source].self, from: body)) ?? sources
             case "status": // {} while all is well
                 status = try? JSONDecoder().decode(Word.self, from: body)
             case "state":

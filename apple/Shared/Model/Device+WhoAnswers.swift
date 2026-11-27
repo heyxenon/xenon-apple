@@ -27,20 +27,6 @@ extension Device {
         return knownModels
     }
 
-    // Who answers, as the person knows it once the models are read, or nil when nothing does.
-    var whoAnswers: String? {
-        if let thinkOn {
-            guard let peer = peers.first(where: { $0.name == thinkOn }), !peer.state.model.isEmpty else { return thinkOn }
-            return Words.Model.saved(peer.shownName, modelName(peer.state.model))
-        }
-        guard let provider, let model else { return nil }
-        let providerName = knownModels.first { $0.id == provider }?.name ?? provider
-        if let email = account(provider)?.email {
-            return Words.Model.savedAccount(providerName, email)
-        }
-        return Words.Model.saved(providerName, modelName(model))
-    }
-
     // This device answers itself from now on, saved only once Go can use the
     // model; an empty key keeps the saved one, and a running turn ends with
     // the model it began with.
@@ -50,6 +36,7 @@ extension Device {
         try await xenon?.runInBackground("model", ["provider": provider, "name": model, "key": key])
         if !key.isEmpty {
             try keys.setString(key, forKey: provider)
+            await loadSources() // Go lists a provider once its key is kept
         }
         self.provider = provider
         self.model = model
@@ -62,6 +49,13 @@ extension Device {
     func think(on device: String) async throws {
         try await xenon?.runInBackground("model", who(thinkOn: device))
         thinkOn = device
+    }
+
+    // Back to this device's own model, from thinking on another device.
+    @MainActor
+    func answerHere() async throws {
+        try await xenon?.runInBackground("model", who(thinkOn: nil))
+        thinkOn = nil
     }
 
     // Nothing can be sent until something answers.
