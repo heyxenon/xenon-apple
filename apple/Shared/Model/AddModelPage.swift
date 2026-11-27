@@ -1,5 +1,4 @@
 import SwiftUI
-import Valet
 
 // The ways to get another source: a ChatGPT plan, a model on this Mac, or a
 // cloud service with an API key.
@@ -142,9 +141,9 @@ private struct CloudSection: View {
         providers.first { $0.id == provider }
     }
 
-    // The saved provider's key is in the keychain, so an empty field keeps it.
+    // Go keeps a key for each provider listed as a cloud source, so an empty field keeps it.
     private var keySaved: Bool {
-        provider != nil && provider == device.provider && !device.needsModel
+        device.sources.contains { $0.kind == "cloud" && $0.provider == provider }
     }
 
     private var keyMissing: Bool {
@@ -157,10 +156,8 @@ private struct CloudSection: View {
             try await device.use(provider: provider, model: model, key: key)
             failure = nil
             picked?()
-        } catch let error as KeychainError {
-            failure = Words.Model.keySaveFailed(error.localizedDescription)
         } catch {
-            failure = error.said // Go's reason the model can't be used
+            failure = error.said // Go's reason, such as a key it couldn't keep
         }
     }
 }

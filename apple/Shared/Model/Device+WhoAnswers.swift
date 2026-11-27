@@ -8,11 +8,11 @@ extension Device {
         peers.filter { !$0.state.model.isEmpty }
     }
 
-    // What New and the "model" call take; an account's model, such as ChatGPT's, has no key.
+    // What New and the "model" call take; Go fills in the key it keeps.
     func who(thinkOn: String?) -> [String: String] {
         var who: [String: String] = [:]
         if let provider, let model {
-            who = ["provider": provider, "name": model, "key": (try? keys.string(forKey: provider)) ?? ""]
+            who = ["provider": provider, "name": model]
         }
         who["thinkOn"] = thinkOn
         return who
@@ -28,16 +28,15 @@ extension Device {
     }
 
     // This device answers itself from now on, saved only once Go can use the
-    // model; an empty key keeps the saved one, and a running turn ends with
-    // the model it began with.
+    // model. Go keeps a key the person typed, and uses the one it keeps when
+    // none is sent; a running turn ends with the model it began with.
     @MainActor
     func use(provider: String, model: String, key: String) async throws {
-        let key = key.isEmpty ? (try? keys.string(forKey: provider)) ?? "" : key
-        try await xenon?.runInBackground("model", ["provider": provider, "name": model, "key": key])
+        var who = ["provider": provider, "name": model]
         if !key.isEmpty {
-            try keys.setString(key, forKey: provider)
-            await loadSources() // Go lists a provider once its key is kept
+            who["key"] = key
         }
+        try await xenon?.runInBackground("model", who)
         self.provider = provider
         self.model = model
         thinkOn = nil
