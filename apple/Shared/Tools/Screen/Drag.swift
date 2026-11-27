@@ -13,6 +13,9 @@ struct Drag: Tool {
               let toX = args["to_x"] as? Int, let toY = args["to_y"] as? Int else {
             throw ToolError("from_x, from_y, to_x and to_y are needed.")
         }
+        guard fromX != toX || fromY != toY else {
+            throw ToolError("A drag needs two different points.")
+        }
         let seconds = args["seconds"] as? Double ?? 0.3
         guard (0.05...5).contains(seconds) else {
             throw ToolError("seconds is 0.05 to 5.")
