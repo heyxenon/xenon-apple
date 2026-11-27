@@ -36,16 +36,20 @@ targetTemplates:
       properties:
         CFBundleDisplayName: $(APP_DISPLAY_NAME)
         # macOS and iOS show this when xenon first reaches a device on the local network.
-        NSLocalNetworkUsageDescription: xenon reaches your other devices on this network.
+        NSLocalNetworkUsageDescription: xenon connects straight to your other devices on this network, so their screens and control stay quick.
 targets:
   XenonMac:
     platform: macOS
     templates: [App]
+    sources: [Mac]
     dependencies:
       # run_command and run_shortcut stop a program with all it started.
       - package: Subprocess
       # The xenon shortcut, ⌥⇧Space, which brings xenon forward from any app.
       - package: KeyboardShortcuts
+    info:
+      properties:
+        NSBluetoothAlwaysUsageDescription: xenon makes this Mac a keyboard and mouse for another of your devices when you ask it to.
     settings:
       base:
         PRODUCT_NAME: Xenon
@@ -71,6 +75,7 @@ targets:
     info:
       properties:
         UILaunchScreen: {}
+        UIBackgroundModes: [audio] # the picture in the corner over other apps plays only with audio on
         # The Shortcuts app calls back to xenon://shortcut/… with a shortcut's text.
         CFBundleURLTypes:
           - CFBundleURLSchemes: [xenon]
