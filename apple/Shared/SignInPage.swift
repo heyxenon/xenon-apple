@@ -16,10 +16,10 @@ final class SignInPage: NSObject, ASWebAuthenticationPresentationContextProvidin
         close()
         // The browser comes back to Go on 127.0.0.1, never to this scheme, so only the
         // person or close ends the sheet.
-        let opened = ASWebAuthenticationSession(url: url, callbackURLScheme: "xenon") { _, _ in
-            Task { @MainActor [weak self] in
-                guard let self, session != nil else { return } // close ended it
-                session = nil
+        let opened = ASWebAuthenticationSession(url: url, callbackURLScheme: "xenon") { [weak self] _, _ in
+            Task { @MainActor in
+                guard let self, self.session != nil else { return } // close ended it
+                self.session = nil
                 cancelled()
             }
         }

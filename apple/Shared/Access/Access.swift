@@ -3,14 +3,24 @@ import AppKit
 
 // Access is something a tool can't run without. On the Mac it's a switch in
 // System Settings.
-enum Access {
+enum Access: CaseIterable {
     case accessibility, screenRecording
 
     // what names it for the person, as in "xenon needs Accessibility".
     var what: String {
         switch self {
-        case .accessibility: "Accessibility"
-        case .screenRecording: "Screen Recording"
+        case .accessibility: String(localized: "Accessibility")
+        case .screenRecording: String(localized: "Screen Recording")
+        }
+    }
+
+    // For the permissions page.
+    var title: String { what }
+
+    var lets: String {
+        switch self {
+        case .accessibility: String(localized: "Lets xenon click and type for you.")
+        case .screenRecording: String(localized: "Lets xenon see what's on the screen.")
         }
     }
 
@@ -45,16 +55,35 @@ import UIKit
 
 // Access is something a tool can't run without. On iPhone it's a permission,
 // asked for in the system dialog.
-enum Access {
+enum Access: CaseIterable {
     case calendar, reminders, contacts, location
 
     // what names it for the person, as in "xenon needs your calendar".
     var what: String {
         switch self {
-        case .calendar: "your calendar"
-        case .reminders: "your reminders"
-        case .contacts: "your contacts"
-        case .location: "your location"
+        case .calendar: String(localized: "your calendar")
+        case .reminders: String(localized: "your reminders")
+        case .contacts: String(localized: "your contacts")
+        case .location: String(localized: "your location")
+        }
+    }
+
+    // For the permissions page.
+    var title: String {
+        switch self {
+        case .calendar: String(localized: "Calendar")
+        case .reminders: String(localized: "Reminders")
+        case .contacts: String(localized: "Contacts")
+        case .location: String(localized: "Location")
+        }
+    }
+
+    var lets: String {
+        switch self {
+        case .calendar: String(localized: "Lets xenon read and add calendar events.")
+        case .reminders: String(localized: "Lets xenon read and add reminders.")
+        case .contacts: String(localized: "Lets xenon look up your contacts.")
+        case .location: String(localized: "Lets xenon tell where this iPhone is.")
         }
     }
 

@@ -8,38 +8,43 @@ struct Actions: View {
     let peer: Device.Peer
 
     var body: some View {
-        if peer.online, peer.state.platform.isEmpty, !device.pressable(peer) { // its xenon is closed, so it tells nothing
-            Text("Open xenon on it to use it.").foregroundStyle(.secondary)
-        }
         if device.remote == nil {
-            if device.pressable(peer) {
-                Button("Control") { device.control(peer) }
+            HStack(spacing: Space.s) {
+                if device.pressable(peer) {
+                    Button("Control") { device.control(peer) }
+                }
+                if ["android", "macos"].contains(peer.state.platform) { // one not sharing is asked to
+                    Button("Watch") { device.watch(peer.name) }
+                }
             }
-            if ["android", "macos"].contains(peer.state.platform) { // one not sharing is asked to
-                Button("Watch") { device.watch(peer.name) }
-            }
+            .buttonStyle(.bordered)
+            .controlSize(.small)
         }
     }
 }
 
-// Pairings show who controls this device and what it controls, each through
-// a Bluetooth pairing.
+// Who controls this device and what it controls, each through a Bluetooth
+// pairing, as sections of the devices page.
 struct Pairings: View {
     let device: Device
 
     var body: some View {
-        section("Controls this \(model)", device.control.controlling, buddy: true)
-        section("This \(model) controls", device.control.controlled, buddy: false)
+        section("Controls this \(deviceWord)", device.control.controlling, buddy: true)
+        section("This \(deviceWord) controls", device.control.controlled, buddy: false)
         if !device.control.hint.isEmpty {
-            Text(device.control.hint)
+            Section {
+                Text(device.control.hint)
+                    .foregroundStyle(.secondary)
+            }
         }
     }
 
     @ViewBuilder
-    private func section(_ title: String, _ rows: [Device.Row]?, buddy: Bool) -> some View {
+    private func section(_ title: LocalizedStringKey, _ rows: [Device.Row]?, buddy: Bool) -> some View {
         if let rows, !rows.isEmpty {
-            Text(title).font(.headline)
-            ForEach(rows) { Pairing(device: device, row: $0, buddy: buddy) }
+            Section(title) {
+                ForEach(rows) { Pairing(device: device, row: $0, buddy: buddy) }
+            }
         }
     }
 }
@@ -57,6 +62,7 @@ struct Pairing: View {
     var body: some View {
         HStack {
             Text(row.device).foregroundStyle(row.online ? .primary : .secondary)
+            Spacer(minLength: Space.s)
             if row.paired {
                 Text("Paired").foregroundStyle(.secondary)
                 if !buddy || row.online { // a buddy forgets this device itself, so it has to be online to
@@ -67,7 +73,7 @@ struct Pairing: View {
                     bluetooth = ""
                     asking = true
                 }
-                .alert(buddy ? "This \(model)'s Bluetooth name" : "Be \(row.device)'s keyboard", isPresented: $asking) {
+                .alert(buddy ? "This \(deviceWord)'s Bluetooth name" : "Be \(row.device)'s keyboard", isPresented: $asking) {
                     TextField(buddy ? "Bluetooth name" : "Its Bluetooth name", text: $bluetooth)
                     Button("Pair") { buddy ? device.pair(device.name ?? "", bluetooth, buddy: row.device) : device.pair(row.device, bluetooth) }
                     Button("Cancel", role: .cancel) {}
@@ -77,7 +83,9 @@ struct Pairing: View {
             }
         }
         if !row.busy.isEmpty {
-            Text(buddy ? "\(row.busy) is controlling this \(model) through it" : "\(row.busy) is controlling it").foregroundStyle(.secondary)
+            Text(buddy ? "\(row.busy) is controlling this \(deviceWord) through it" : "\(row.busy) is controlling it")
+                .font(.caption)
+                .foregroundStyle(.secondary)
         }
     }
 }
@@ -96,19 +104,22 @@ struct Remote: View {
         VStack(spacing: 0) {
             HStack {
                 if let controlled = device.controlled {
-                    Text("Controlling \(controlled)")
+                    Label("Controlling \(controlled)", systemImage: "cursorarrow.motionlines")
                     Spacer()
                     Button("Release", action: device.close)
+                        .buttonStyle(.borderedProminent)
                 } else if let watched = device.watched {
-                    Text("Watching \(watched)")
+                    Label("Watching \(watched)", systemImage: "eye")
                     Spacer()
                     #if os(macOS)
                     Button(full == nil ? "Small" : "Back to full", action: corner)
                     #endif
                     Button("Stop watching", action: device.close)
+                        .buttonStyle(.borderedProminent)
                 }
             }
-            .padding(12)
+            .font(.headline)
+            .padding(Space.m)
             #if os(iOS)
             if let controlled = device.controlled {
                 typing(on: controlled)
@@ -127,7 +138,9 @@ struct Remote: View {
                     }
                 }
             if let said = device.said {
-                Text(said).padding(12)
+                Text(said)
+                    .foregroundStyle(.secondary)
+                    .padding(Space.m)
             }
         }
         .interactiveDismissDisabled(device.controlled != nil) // a drag on the picture is for the device controlled
@@ -184,7 +197,9 @@ extension Device {
         call("pair", ["device": peer, "bluetooth": bluetooth, "buddy": buddy]) { ok in
             if ok { self.said = nil }
         }
-        said = buddy.isEmpty ? "Tap Pair on \(peer) when it asks, and Connect here if this Mac asks." : "Tap Pair here when it asks, and on \(buddy) if it asks."
+        said = buddy.isEmpty
+            ? String(localized: "Tap Pair on \(peer) when it asks, and Connect here if this Mac asks.")
+            : String(localized: "Tap Pair here when it asks, and on \(buddy) if it asks.")
     }
 
     func forget(_ peer: String, buddy: String = "") {
@@ -240,7 +255,7 @@ extension Remote {
                 }
             }
         }
-        .padding(.horizontal, 12)
+        .padding(.horizontal, Space.m)
     }
 
     private func press(_ name: String) {
