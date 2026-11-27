@@ -256,7 +256,8 @@ final class Device: NSObject, BindHostProtocol {
     }
 
     // restart stops xenon and starts it again, letting go of what the old one
-    // controlled, watched and shared.
+    // controlled, watched and shared. Stopping waits for the Mac's Bluetooth,
+    // which runs on the main thread, so the old one stops off it.
     private func restart() {
         name = nil
         controlled = nil
@@ -265,8 +266,10 @@ final class Device: NSObject, BindHostProtocol {
         sharing?.stop()
         sharing = nil
         #endif
-        xenon?.stop()
-        start()
+        Thread { [xenon] in
+            xenon?.stop()
+            DispatchQueue.main.async { self.start() }
+        }.start()
     }
 
     func models() -> [Provider] {
