@@ -22,7 +22,7 @@ targetTemplates:
     sources: [Shared]
     # common/generate rewrites only what changed, so Xcode recompiles only after a change in common/.
     preBuildScripts:
-      - name: Write the look, icons, logo and font
+      - name: Write the look, icons, words, logo and font
         script: cd "$SRCROOT/../common/generate" && PATH="$PATH:/usr/local/go/bin:/opt/homebrew/bin" go run .
         basedOnDependencyAnalysis: false
     dependencies:
