@@ -13,7 +13,7 @@ struct ModelPage: View {
         Form {
             Section {
                 Picker(Words.Model.runsOn, selection: $tab) {
-                    Text(thisDeviceName).tag(Tab.here)
+                    Text(Words.Devices.thisDevice).tag(Tab.here)
                     Text(Words.Model.anotherDevice).tag(Tab.another)
                 }
                 .pickerStyle(.segmented)
@@ -131,9 +131,3 @@ private struct ThisDevice: View {
         }
     }
 }
-
-#if os(macOS)
-private let thisDeviceName = Words.Devices.thisMac
-#else
-private let thisDeviceName = Words.Devices.thisIphone
-#endif
