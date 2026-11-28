@@ -11,11 +11,7 @@ extension Device {
     // and size that suit them all.
     func encode(_ asked: Encode) {
         encoding = asked.on
-        guard asked.on, let bitrate = asked.bitrate else {
-            sharing?.stop()
-            sharing = nil
-            return
-        }
+        guard asked.on, let bitrate = asked.bitrate else { return stopSharing() }
         let longest = Encoder.longest(fitting: asked.size)
         if let sharing, sharing.longest == longest {
             sharing.retune(bitrate)
