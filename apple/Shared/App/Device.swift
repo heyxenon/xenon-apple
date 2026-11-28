@@ -70,7 +70,6 @@ final class Device: NSObject, BindHostProtocol {
     var picturing = false // the watched screen's first frame has come
     var watchEnded: String? // why watching ended, shown until the person closes the view
     var status: Word? // what Go says about who answers: that nothing does, or that it's offline
-    var modelFailed: String? // why the last model loaded in the background isn't in place
     var welcomed: Bool // first run is over
     var accounts: [Account] = [] // subscription accounts, signed in or not
     var sources: [Source] = [] // the ways this device can answer, as Go lists them
@@ -338,8 +337,6 @@ final class Device: NSObject, BindHostProtocol {
                 chats.thisDevice = name ?? ""
             case "peers":
                 peers = (try? JSONDecoder().decode([Peer].self, from: body)) ?? []
-            case "model": // a model loaded in the background is in place, or why it isn't
-                modelFailed = (try? JSONDecoder().decode([String: String].self, from: body))?["error"].map(Word.say)
             case "sources":
                 sources = (try? JSONDecoder().decode([Source].self, from: body)) ?? sources
             case "status": // {} while all is well
