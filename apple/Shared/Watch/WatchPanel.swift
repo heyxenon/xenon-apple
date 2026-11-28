@@ -15,7 +15,7 @@ final class WatchPanel {
     @ObservationIgnored private var panel: NSPanel?
     @ObservationIgnored private var shownFor = "" // the device whose place the panel keeps
     @ObservationIgnored private var small: NSRect? // the panel's frame before full screen
-    @ObservationIgnored private var shaped = false // sized to the picture's own shape
+    @ObservationIgnored private var shapedTo: CGSize? // the picture size the panel has the shape of
 
     // Called once at launch; the panel then opens and closes with watching.
     func setUp(device: Device) {
@@ -50,7 +50,7 @@ final class WatchPanel {
         withObservationTracking {
             _ = device?.remote
             _ = device?.watchEnded
-            _ = device?.picturing
+            _ = device?.pictureSize
         } onChange: {
             Task { @MainActor in
                 WatchPanel.shared.update()
@@ -63,9 +63,10 @@ final class WatchPanel {
         guard let device else { return }
         if let shown = device.remote {
             open(for: shown)
-            // The first frame tells the picture's shape, which the panel then takes.
-            if let panel, device.picturing, !shaped, !isFull {
-                shaped = true
+            // The panel takes the picture's shape from its first frame, and
+            // again when it turns.
+            if let panel, let size = device.pictureSize, size != shapedTo, !isFull {
+                shapedTo = size
                 place(panel)
             }
         } else if device.watchEnded == nil {
@@ -79,7 +80,7 @@ final class WatchPanel {
     private func open(for name: String) {
         guard panel == nil || shownFor != name, let device else { return }
         shownFor = name
-        shaped = false
+        shapedTo = nil
         let panel = self.panel ?? make(device)
         self.panel = panel
         place(panel)

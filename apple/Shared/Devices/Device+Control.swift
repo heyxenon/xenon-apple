@@ -46,6 +46,7 @@ extension Device {
     func open(_ device: String, control: Bool) {
         watched = device
         picturing = false
+        pictureSize = nil
         watchEnded = nil
         if control {
             controlled = device

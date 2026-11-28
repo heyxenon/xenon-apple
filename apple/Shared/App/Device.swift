@@ -68,6 +68,7 @@ final class Device: NSObject, BindHostProtocol {
     var controlled: String? // the device this one presses on now
     var watched: String? // the device whose screen shows here now
     var picturing = false // the watched screen's first frame has come
+    var pictureSize: CGSize? // the watched screen's size in pixels, which changes as it turns
     var watchEnded: String? // why watching ended, shown until the person closes the view
     var status: Word? // what Go says about who answers: that nothing does, or that it's offline
     var welcomed: Bool // first run is over
@@ -289,6 +290,9 @@ final class Device: NSObject, BindHostProtocol {
             player?.play(frame)
             if !picturing {
                 picturing = true
+            }
+            if let size = player?.size, size != pictureSize {
+                pictureSize = size
             }
         }
     }
