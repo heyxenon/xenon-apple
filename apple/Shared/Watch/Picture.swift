@@ -118,8 +118,9 @@ final class PictureView: NSView {
 
     override var acceptsFirstResponder: Bool { true }
 
-    // Dragging the picture moves the watch panel, unless the drag is for the device controlled.
-    override var mouseDownCanMoveWindow: Bool { device.controlled == nil }
+    // The panel floats over other apps, so a drag there moves it, or a click
+    // presses, without a first click to bring xenon forward.
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
     override func viewDidMoveToWindow() {
         guard let window else { return }
         window.makeFirstResponder(self)
@@ -133,9 +134,13 @@ final class PictureView: NSView {
     override func mouseDragged(with event: NSEvent) { mouse(event, held) }
     override func rightMouseDragged(with event: NSEvent) { mouse(event, held) }
     override func otherMouseDragged(with event: NSEvent) { mouse(event, held) }
+    // While only watching, a drag moves the panel and a double click makes it
+    // full screen; the window's own background drag doesn't start while
+    // xenon isn't the active app.
     override func mouseDown(with event: NSEvent) {
-        if device.controlled == nil, event.clickCount == 2 {
-            WatchPanel.shared.toggleFullScreen()
+        guard device.controlled != nil else {
+            if event.clickCount == 2 { WatchPanel.shared.toggleFullScreen() } else { window?.performDrag(with: event) }
+            return
         }
         mouse(event, held | 1)
     }
