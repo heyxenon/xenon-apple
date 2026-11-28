@@ -103,6 +103,10 @@ final class Device: NSObject, BindHostProtocol {
     @ObservationIgnored var encoding = false // while Go asks for frames
     #endif
 
+    // Go's folder, named after the app, so a test build keeps its own network
+    // and chats apart from the real one's on the same Mac.
+    static let folder = URL.applicationSupportDirectory.appending(path: Bundle.main.object(forInfoDictionaryKey: "CFBundleExecutable") as! String)
+
     // A device that already thinks finished first run before it existed.
     override init() {
         welcomed = UserDefaults.standard.bool(forKey: "welcomed") || UserDefaults.standard.string(forKey: "provider") != nil
@@ -116,7 +120,7 @@ final class Device: NSObject, BindHostProtocol {
 
     private func start() {
         var settings: [String: Any] = [
-            "dir": URL.applicationSupportDirectory.appending(path: "Xenon/network").path,
+            "dir": Device.folder.appending(path: "network").path,
             "hostname": hostname,
             "label": label,
             "kind": kind,
