@@ -84,9 +84,11 @@ targets:
     sources: [Phone, Screen/BroadcastLink.swift]
     dependencies:
       - target: XenonBroadcast
+      - framework: Vendor/llama.xcframework # llama.cpp's server, built by shared/llama/build.sh ios, runs inside the app
     entitlements:
       properties:
         com.apple.security.application-groups: [group.dev.xenon.ios] # the broadcast extension's frames come through it
+        com.apple.developer.kernel.increased-memory-limit: true # room for a bigger local model
     info:
       properties:
         UILaunchScreen: {}

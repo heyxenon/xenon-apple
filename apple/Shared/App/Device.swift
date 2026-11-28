@@ -132,6 +132,9 @@ final class Device: NSObject, BindHostProtocol {
             "tools": Tools.names,
         ]
         settings["model"] = who(thinkOn: thinkOn)
+        #if targetEnvironment(simulator)
+        setenv("GGML_METAL_DEVICES", "0", 1) // llama.cpp traps in the Simulator's Metal, so it runs on the CPU there
+        #endif
         var failed: NSError?
         let json = try! JSONSerialization.data(withJSONObject: settings)
         guard let xenon = BindNew(String(decoding: json, as: UTF8.self), self, &failed) else {
@@ -368,6 +371,12 @@ final class Device: NSObject, BindHostProtocol {
                 if let asked = try? JSONDecoder().decode(Encode.self, from: body) { encode(asked) }
             case "keyframe":
                 keyFrame()
+            #if os(iOS)
+            case "serve_model":
+                serveModel(body)
+            case "stop_model_server":
+                stopModelServer(body)
+            #endif
             case "removed":
                 restart() // signs in again
             case "account":
