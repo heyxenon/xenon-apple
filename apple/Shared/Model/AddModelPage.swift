@@ -16,7 +16,7 @@ struct AddModelPage: View {
 }
 
 // The ways to add a model, each its own section: a ChatGPT plan until it's
-// signed in, or a cloud service's API key, or a model downloaded to this Mac.
+// signed in, or a cloud service's API key, or a model downloaded to this device.
 struct AddSections: View {
     let device: Device
     var cancel: (() -> Void)? // closes them, when there's a model already
@@ -37,15 +37,11 @@ struct AddSections: View {
         } header: {
             Text(Words.Model.key)
         } footer: {
-            #if os(macOS)
             Or()
-            #endif
         }
-        #if os(macOS)
         Section(Words.Model.download) {
             LocalForm(device: device, picked: picked)
         }
-        #endif
     }
 
     private var chatGPT: Device.Account? {

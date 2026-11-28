@@ -125,6 +125,12 @@ final class Device: NSObject, BindHostProtocol {
             "tools": Tools.names,
         ]
         settings["model"] = who(thinkOn: thinkOn)
+        #if os(iOS)
+        settings["libs"] = Bundle.main.privateFrameworksURL?.appending(path: "llama.framework/llama").path // llama.cpp for local models
+        #endif
+        #if targetEnvironment(simulator)
+        setenv("GGML_METAL_DEVICES", "0", 1) // llama.cpp traps in the Simulator's Metal, so it runs on the CPU there
+        #endif
         var failed: NSError?
         let json = try! JSONSerialization.data(withJSONObject: settings)
         guard let xenon = BindNew(String(decoding: json, as: UTF8.self), self, &failed) else {

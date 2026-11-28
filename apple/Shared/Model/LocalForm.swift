@@ -1,7 +1,6 @@
-#if os(macOS)
 import SwiftUI
 
-// A model to download and run on this Mac: one field that searches Hugging
+// A model to download and run on this device: one field that searches Hugging
 // Face, or takes a model written out as a link or org/repo:QUANT; then a
 // file of the chosen repo.
 struct LocalForm: View {
@@ -108,4 +107,3 @@ struct LocalForm: View {
         using = false
     }
 }
-#endif

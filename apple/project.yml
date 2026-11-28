@@ -79,6 +79,15 @@ targets:
   XenonPhone:
     platform: iOS
     templates: [App]
+    # Local models: stage-llama.sh puts llama.cpp and libffi in Vendor, which Go opens at run time.
+    dependencies:
+      - framework: Vendor/llama.xcframework
+        link: false
+      - framework: Vendor/libffi.xcframework
+        link: false
+    entitlements:
+      properties:
+        com.apple.developer.kernel.increased-memory-limit: true # room for a bigger local model
     info:
       properties:
         UILaunchScreen: {}
