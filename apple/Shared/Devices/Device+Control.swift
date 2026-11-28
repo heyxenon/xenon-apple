@@ -1,6 +1,7 @@
 import SwiftUI
 
-// Watching and controlling another device, one at a time, in the watch view.
+// Watching and controlling another device, one at a time, in the watch view,
+// and ending another's control of this one.
 extension Device {
     // remote is the device the remote shows: the one this device controls,
     // or else the one it watches. One at a time.
@@ -72,6 +73,17 @@ extension Device {
         endWatch(nil)
     }
 
+    // Ends the control of this device by the one pressing on it now.
+    func stopControl() {
+        call("stopControl", [String: String]())
+    }
+}
+
+// Go's "encode", which asks this device for its screen.
+struct Encode: Decodable {
+    let on: Bool
+    let bitrate: Int? // bits a second, while on
+    let size: Int? // the long side of the largest picture a watcher shows, when one said
 }
 
 private struct WatchCall: Encodable {

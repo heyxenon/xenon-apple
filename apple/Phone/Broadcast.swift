@@ -38,7 +38,8 @@ final class Broadcast {
         }.start()
     }
 
-    // pick opens iOS's sheet that starts the broadcast.
+    // pick opens iOS's sheet that starts the broadcast through the picker's
+    // own button, so Show keeps xenon's look rather than the picker's.
     @MainActor
     func pick() {
         (picker.subviews.first { $0 is UIButton } as? UIButton)?.sendActions(for: .touchUpInside)

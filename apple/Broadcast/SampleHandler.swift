@@ -56,7 +56,7 @@ final class SampleHandler: RPBroadcastSampleHandler {
         }
     }
 
-    // ponytail: the picture stays upright as the phone is; a landscape app shows on its side.
+    // Frames go as captured, upright to the phone, so a landscape app shows on its side.
     private func encode(_ image: CVImageBuffer) {
         guard let bitrate = asked?.bitrate else { return }
         if encoder == nil {
