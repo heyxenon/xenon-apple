@@ -32,6 +32,7 @@ struct PermissionsPage: View {
             }
         }
         .formStyle(.grouped)
+        .readableWidth()
         .navigationTitle(Words.Permissions.title)
         .onAppear(perform: refresh)
         .onReceive(NotificationCenter.default.publisher(for: appBecameActive)) { _ in refresh() }

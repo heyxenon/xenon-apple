@@ -64,3 +64,16 @@ private let roundSize = Look.Target.desktop
 private let target = Look.Target.iphone
 private let roundSize = Look.Target.iphone
 #endif
+
+extension View {
+    // A page of rows keeps to a column that reads well, centred in a window
+    // as wide as an iPad's, with the page's background on both sides.
+    func readableWidth() -> some View {
+        GeometryReader { page in
+            let side = (page.size.width - readableColumn) / 2
+            self.contentMargins(.horizontal, side > 0 ? side : nil, for: .scrollContent)
+        }
+    }
+}
+
+private let readableColumn: CGFloat = 640

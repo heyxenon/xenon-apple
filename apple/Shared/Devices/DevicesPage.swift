@@ -54,6 +54,7 @@ struct DevicesPage: View {
             LeaveNetwork(alone: peers.isEmpty, leave: device.leave)
         }
         .formStyle(.grouped)
+        .readableWidth()
     }
 }
 
