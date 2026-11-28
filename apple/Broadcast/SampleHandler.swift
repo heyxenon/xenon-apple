@@ -41,8 +41,8 @@ final class SampleHandler: RPBroadcastSampleHandler {
     }
 
     private func hear(_ ask: BroadcastLink.Ask) {
-        if ask.stop {
-            return finish(Words.Share.nobodyWatching)
+        if let why = ask.stop {
+            return finish(why)
         }
         if ask.keyFrame {
             encoder?.keyFrame()

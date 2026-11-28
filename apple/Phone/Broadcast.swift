@@ -52,7 +52,7 @@ final class Broadcast {
     // ask tells the extension what Go asks for, now or once it starts.
     func ask(_ ask: BroadcastLink.Ask) {
         if !ask.keyFrame {
-            asked = ask.stop ? nil : ask
+            asked = ask.stop == nil ? ask : nil
         }
         if let link {
             link.send(try! JSONEncoder().encode(ask))

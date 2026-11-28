@@ -6,12 +6,12 @@ extension Device {
     // Ends every watch of this screen, and the broadcast with it.
     func stopShowing() {
         call("stopShowing", [String: String]())
-        broadcast.ask(.init(stop: true))
+        broadcast.ask(.init(stop: Words.Share.youStopped))
     }
 
     // Go's "encode".
     func encode(_ asked: Encode) {
-        broadcast.ask(asked.on && asked.bitrate != nil ? .init(bitrate: asked.bitrate, size: asked.size) : .init(stop: true))
+        broadcast.ask(asked.on && asked.bitrate != nil ? .init(bitrate: asked.bitrate, size: asked.size) : .init(stop: Words.Share.nobodyWatching))
     }
 
     // Go's "keyframe".
@@ -20,6 +20,6 @@ extension Device {
     }
 
     func stopSharing() {
-        broadcast.ask(.init(stop: true))
+        broadcast.ask(.init(stop: Words.Share.nobodyWatching))
     }
 }

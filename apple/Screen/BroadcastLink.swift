@@ -12,7 +12,7 @@ final class BroadcastLink {
         var bitrate: Int? // encode at this, while Go asks for frames
         var size: Int? // the long side of the largest picture a watcher shows
         var keyFrame = false
-        var stop = false // nobody watches now: end the broadcast
+        var stop: String? // end the broadcast, with why for iOS to show
     }
 
     private let socket: Int32
