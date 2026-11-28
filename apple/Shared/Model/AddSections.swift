@@ -20,7 +20,12 @@ struct AddSections: View {
         Section {
             KeyForm(device: device, picked: picked)
         } header: {
-            Text(Words.Model.key)
+            VStack(alignment: .leading, spacing: Look.Space.s) {
+                if chatGPT == nil {
+                    top
+                }
+                Text(Words.Model.key)
+            }
         } footer: {
             #if os(macOS)
             Or()
@@ -37,7 +42,7 @@ struct AddSections: View {
         device.account("chatgpt").flatMap { $0.email == nil ? $0 : nil }
     }
 
-    // Add a model, with Cancel, when they close.
+    // Add a model, with Cancel, above the first section when they close.
     @ViewBuilder private var top: some View {
         if let cancel {
             HStack {
