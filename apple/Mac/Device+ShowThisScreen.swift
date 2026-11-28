@@ -35,6 +35,7 @@ extension Device {
                 sharing?.stop()
                 sharing = started
             } catch {
+                stopShowing() // the watchers would wait for a picture that isn't coming
                 said = error.localizedDescription
             }
         }
