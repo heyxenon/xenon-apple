@@ -72,8 +72,7 @@ final class Broadcast {
     }
 
     private func stayAwake() {
-        try? AVAudioSession.sharedInstance().setCategory(.playback, options: .mixWithOthers) // the person's music plays on
-        try? AVAudioSession.sharedInstance().setActive(true)
+        AVAudioSession.playAlongside()
         let format = audio.mainMixerNode.outputFormat(forBus: 0)
         guard let second = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(format.sampleRate)), (try? audio.start()) != nil else { return }
         second.frameLength = second.frameCapacity
