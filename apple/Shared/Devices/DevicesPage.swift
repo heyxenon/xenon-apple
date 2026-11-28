@@ -32,10 +32,10 @@ struct DevicesPage: View {
                     Text(Words.Devices.alone)
                         .foregroundStyle(Look.quiet)
                 }
+                AddDevice(device: device)
             } header: {
                 Text(Words.Devices.others)
             }
-            AddDevice(device: device)
             Pairings(device: device)
             LeaveNetwork(alone: peers.isEmpty, leave: device.leave)
         }
