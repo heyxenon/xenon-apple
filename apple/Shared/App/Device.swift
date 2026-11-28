@@ -356,8 +356,10 @@ final class Device: NSObject, BindHostProtocol {
                 }
             case "unwatched":
                 if let device = watched, device == (try? JSONDecoder().decode([String: String].self, from: body))?["device"] {
-                    // A watch that failed has said why already.
-                    watchEnded = said ?? Words.Watching.ended(device)
+                    // A watch that ends before its first frame failed, and said why;
+                    // a later note, such as about control, isn't why it ended.
+                    let failed = picturing ? nil : said
+                    watchEnded = failed ?? Words.Watching.ended(device)
                     watched = nil
                 }
             #if os(macOS)
