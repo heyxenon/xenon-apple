@@ -134,34 +134,19 @@ final class Chats {
     // For the menu bar, which stops chats that aren't on screen.
     @MainActor
     func stop(_ id: String) async {
-        failure = nil
-        do {
-            try await xenon?.runInBackground("stop", ["chat": id])
-        } catch {
-            failure = Words.Chat.stopFailed(error.said)
-        }
+        failure = await run(xenon, "stop", ["chat": id], failed: Words.Chat.stopFailed)
     }
 
     // The new title reaches the list with the next chats event.
     @MainActor
     func rename(_ id: String, to title: String) async {
-        failure = nil
-        do {
-            try await xenon?.runInBackground("rename", ["chat": id, "title": title])
-        } catch {
-            failure = Words.Chat.renameFailed(error.said)
-        }
+        failure = await run(xenon, "rename", ["chat": id, "title": title], failed: Words.Chat.renameFailed)
     }
 
     // Deletes it on every device.
     @MainActor
     func delete(_ id: String) async {
-        failure = nil
-        do {
-            try await xenon?.runInBackground("delete", ["chat": id])
-        } catch {
-            failure = Words.Chat.deleteFailed(error.said)
-        }
+        failure = await run(xenon, "delete", ["chat": id], failed: Words.Chat.deleteFailed)
     }
 
     // Called on the main thread.
@@ -300,23 +285,13 @@ final class OpenChat {
     // The queue stays.
     @MainActor
     func stop() async {
-        failure = nil
-        do {
-            try await xenon?.runInBackground("stop", ["chat": id])
-        } catch {
-            failure = Words.Chat.stopFailed(error.said)
-        }
+        failure = await run(xenon, "stop", ["chat": id], failed: Words.Chat.stopFailed)
     }
 
     // Fails once the message's turn has started.
     @MainActor
     func unqueue(_ message: Queued) async {
-        failure = nil
-        do {
-            try await xenon?.runInBackground("unqueue", ["chat": id, "message": message.id])
-        } catch {
-            failure = Words.Chat.unqueueFailed(error.said)
-        }
+        failure = await run(xenon, "unqueue", ["chat": id, "message": message.id], failed: Words.Chat.unqueueFailed)
     }
 
     // Events about other chats are ignored.
@@ -418,5 +393,16 @@ final class OpenChat {
 
     private struct QueueNews: Decodable {
         let queue: [Queued]
+    }
+}
+
+// Runs a call that answers {}, and says why it failed, or nil when it didn't.
+@MainActor
+private func run(_ xenon: BindXenon?, _ name: String, _ args: [String: String], failed: (String) -> String) async -> String? {
+    do {
+        try await xenon?.runInBackground(name, args)
+        return nil
+    } catch {
+        return failed(error.said)
     }
 }
