@@ -65,13 +65,17 @@ final class Radio: NSObject, IOBluetoothL2CAPChannelDelegate, IOBluetoothDeviceI
         guard !name.isEmpty else { throw Failure("Which device? Its Bluetooth name is missing.") }
         guard powered else { throw Failure(Self.off) }
         guard published else { throw Failure(Self.unable) }
-        if Self.paired(name) != nil { return }
-        guard let device = await discover(name) else { throw Failure("\(name) isn't nearby.") }
+        // A pairing this Mac keeps may be one the other device forgot; connecting
+        // with it renews it now, while the person is at both devices.
+        var device = Self.paired(name)
+        if device == nil { device = await discover(name) }
+        guard let device else { throw Failure("\(name) isn't nearby.") }
+        if device.isConnected() { device.closeConnection() }
         connected = nil
         if device.openConnection(self, withPageTimeout: 0, authenticationRequired: true) == kIOReturnSuccess {
-            _ = await until(Self.pairing) { device.isPaired() || self.connected.map { $0 != kIOReturnSuccess } == true }
+            _ = await until(Self.pairing) { self.connected != nil }
         }
-        guard device.isPaired() else { throw Failure("\(name) didn't pair.") }
+        guard device.isPaired(), connected == kIOReturnSuccess else { throw Failure("\(name) didn't pair.") }
     }
 
     private func link(_ device: IOBluetoothDevice?, _ published: Bool) async throws {
@@ -83,9 +87,12 @@ final class Radio: NSObject, IOBluetoothL2CAPChannelDelegate, IOBluetoothDeviceI
         while Date() < end {
             if let failed = await connect(device, address) { throw Failure(failed) }
             if await until(Self.answering, { self.linked?.addressString == address }) { return }
-            if link == nil { device.closeConnection() } else { drop() }
+            // A connection still up may be waiting on the person to confirm a
+            // pairing on both devices; paging again would ask them afresh.
+            if device.isConnected() { continue }
             _ = await until(Self.settling) { false }
         }
+        if link == nil { device.closeConnection() } else { drop() }
         throw Failure(Self.away)
     }
 
