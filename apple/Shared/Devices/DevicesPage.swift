@@ -1,7 +1,6 @@
 import SwiftUI
 
-// This device, the others to control and watch, adding one, the Bluetooth
-// pairings, and leaving the network.
+// Where the person manages the devices of their network from this one.
 struct DevicesPage: View {
     let device: Device
 
