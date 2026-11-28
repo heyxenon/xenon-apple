@@ -1,20 +1,5 @@
 import SwiftUI
 
-// First run's other ways to answer, the same as the Model page's.
-struct AddModelPage: View {
-    let device: Device
-    let picked: () -> Void // first run moves on once one is in use
-
-    var body: some View {
-        Form {
-            AddSections(device: device, picked: picked)
-        }
-        .formStyle(.grouped)
-        .navigationTitle(Words.Model.add)
-        .task { _ = await device.models() } // for the models' names
-    }
-}
-
 // The ways to add a model, each its own section: a ChatGPT plan until it's
 // signed in, or a cloud service's API key, or a model downloaded to this Mac.
 struct AddSections: View {

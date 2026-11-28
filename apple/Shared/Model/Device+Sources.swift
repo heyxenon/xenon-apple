@@ -17,6 +17,12 @@ extension Device {
         return source.kind == "cloud" && !source.model.isEmpty ? Words.Model.saved(source.name, modelName(source.model)) : source.name
     }
 
+    // Something answers this device's chats: one of its models, or another
+    // device it thinks on.
+    var answers: Bool {
+        answersHere != nil || thinkOn != nil
+    }
+
     // A local model by its name; an account or a provider with the model it
     // answered with here last, else its first.
     @MainActor

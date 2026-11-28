@@ -16,7 +16,7 @@ struct ModelPage: View {
                 ThisDevice(device: device)
             case .another:
                 Section {
-                    AnotherDevice(device: device) {}
+                    AnotherDevice(device: device)
                 }
             }
         }
@@ -37,6 +37,7 @@ struct ModelPage: View {
         .task {
             _ = await device.models() // for the models' names
             await device.loadSources()
+            await device.loadAccounts() // first run shows this page before the main window loads them
         }
     }
 }

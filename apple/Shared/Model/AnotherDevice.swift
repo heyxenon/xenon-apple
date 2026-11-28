@@ -3,7 +3,6 @@ import SwiftUI
 // The network's devices, to think on one that answers.
 struct AnotherDevice: View {
     let device: Device
-    let picked: () -> Void
     @State private var failure: String?
 
     var body: some View {
@@ -38,7 +37,6 @@ struct AnotherDevice: View {
             do {
                 try await device.think(on: name)
                 failure = nil
-                picked()
             } catch {
                 failure = error.said
             }
