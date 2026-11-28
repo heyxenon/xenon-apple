@@ -125,9 +125,6 @@ final class Device: NSObject, BindHostProtocol {
             "tools": Tools.names,
         ]
         settings["model"] = who(thinkOn: thinkOn)
-        #if os(iOS)
-        settings["libs"] = Bundle.main.privateFrameworksURL?.appending(path: "llama.framework/llama").path // llama.cpp for local models
-        #endif
         #if targetEnvironment(simulator)
         setenv("GGML_METAL_DEVICES", "0", 1) // llama.cpp traps in the Simulator's Metal, so it runs on the CPU there
         #endif
@@ -371,6 +368,12 @@ final class Device: NSObject, BindHostProtocol {
                 if let asked = try? JSONDecoder().decode(Encode.self, from: body) { encode(asked) }
             case "keyframe":
                 sharing?.keyFrame()
+            #endif
+            #if os(iOS)
+            case "serve_model":
+                serveModel(body)
+            case "stop_model_server":
+                stopModelServer(body)
             #endif
             case "removed":
                 restart() // signs in again
