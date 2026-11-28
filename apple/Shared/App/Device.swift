@@ -122,7 +122,7 @@ final class Device: NSObject, BindHostProtocol {
             "dir": Device.folder.appending(path: "network").path,
             "hostname": hostname,
             "label": label,
-            "kind": kind,
+            "kind": thisDeviceKind,
             "platform": platform,
             "zone": TimeZone.current.identifier,
             "tools": Tools.names,
@@ -399,12 +399,13 @@ private struct WatchOpened: Decodable {
 #if os(macOS)
 private let hostname = (Host.current().localizedName ?? "mac").lowercased().filter { $0.isLetter || $0.isNumber || $0 == " " }.replacingOccurrences(of: " ", with: "-")
 private let label = Host.current().localizedName ?? "Mac"
-private let kind = "laptop"
+let thisDeviceKind = "laptop"
 private let platform = "macos"
 #else
-private let hostname = "iphone"
+private let onIpad = UIDevice.current.userInterfaceIdiom == .pad
+private let hostname = onIpad ? "ipad" : "iphone"
 private let label = UIDevice.current.name
-private let kind = "phone"
+let thisDeviceKind = onIpad ? "tablet" : "phone"
 private let platform = "ios"
 #endif
 
