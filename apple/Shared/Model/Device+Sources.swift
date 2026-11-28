@@ -10,6 +10,13 @@ extension Device {
         }
     }
 
+    // What this device answers with, e.g. "OpenAI · GPT-5.5", or nil when
+    // nothing does.
+    var answersHere: String? {
+        guard let source = sources.first(where: { $0.inUse && $0.state == "ready" }) else { return nil }
+        return source.kind == "cloud" && !source.model.isEmpty ? Words.Model.saved(source.name, modelName(source.model)) : source.name
+    }
+
     // A local model by its name; an account or a provider with the model it
     // answered with here last, else its first.
     @MainActor

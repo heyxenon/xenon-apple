@@ -1,20 +1,13 @@
 import SwiftUI
 
-// The ways to get another source: a ChatGPT plan, a model on this Mac, or a
-// cloud service with an API key.
+// First run's other ways to answer, the same as the Model page's.
 struct AddModelPage: View {
     let device: Device
-    var picked: (() -> Void)? // the page closes, or first run moves on, once one is in use
+    let picked: () -> Void // first run moves on once one is in use
 
     var body: some View {
         Form {
-            if let chatGPT = device.account("chatgpt") {
-                AccountSection(device: device, account: chatGPT, picked: picked)
-            }
-            #if os(macOS)
-            LocalSection(device: device, picked: picked)
-            #endif
-            CloudSection(device: device, picked: picked)
+            AddSections(device: device, picked: picked)
         }
         .formStyle(.grouped)
         .navigationTitle(Words.Model.add)
@@ -22,54 +15,112 @@ struct AddModelPage: View {
     }
 }
 
-// Signing in with a subscription plan such as ChatGPT's, which needs no key.
-private struct AccountSection: View {
+// The ways to add a model, each its own section: a ChatGPT plan until it's
+// signed in, or a cloud service's API key, or a model downloaded to this Mac.
+struct AddSections: View {
+    let device: Device
+    var cancel: (() -> Void)? // closes them, when there's a model already
+    let picked: () -> Void
+
+    var body: some View {
+        if let chatGPT {
+            Section {
+                AccountButton(device: device, account: chatGPT, picked: picked)
+            } header: {
+                top
+            } footer: {
+                Or()
+            }
+        }
+        Section {
+            KeyForm(device: device, picked: picked)
+        } header: {
+            Text(Words.Model.key)
+        } footer: {
+            #if os(macOS)
+            Or()
+            #endif
+        }
+        #if os(macOS)
+        Section(Words.Model.download) {
+            LocalForm(device: device, picked: picked)
+        }
+        #endif
+    }
+
+    private var chatGPT: Device.Account? {
+        device.account("chatgpt").flatMap { $0.email == nil ? $0 : nil }
+    }
+
+    // Add a model, with Cancel, when they close.
+    @ViewBuilder private var top: some View {
+        if let cancel {
+            HStack {
+                Text(Words.Model.addModel)
+                Spacer()
+                Button(Words.Common.cancel, action: cancel)
+                    .buttonStyle(.borderless)
+            }
+        }
+    }
+}
+
+// A line with "or" in its middle, between two ways.
+private struct Or: View {
+    var body: some View {
+        HStack(spacing: Look.Space.s) {
+            line
+            Text(Words.Common.or)
+                .font(.look(.caption))
+                .foregroundStyle(Look.quiet)
+            line
+        }
+        .padding(.vertical, Look.Space.s)
+    }
+
+    private var line: some View {
+        Rectangle()
+            .fill(Look.outline)
+            .frame(height: 1)
+    }
+}
+
+// Continue with ChatGPT: signs in with its plan, which needs no key, then
+// answers with its first model.
+private struct AccountButton: View {
     let device: Device
     let account: Device.Account
-    let picked: (() -> Void)?
+    let picked: () -> Void
     @State private var signingIn = false
     @State private var cancelled = false
     @State private var problem: String?
 
     var body: some View {
-        Section(account.name) {
-            if let email = account.email {
-                Text(Words.Account.signedIn(account.name, email))
-                if device.provider != account.provider || device.thinkOn != nil {
-                    Button(Words.Account.use(account.name), action: signIn)
-                }
-                Button(Words.Account.signOut(account.name), role: .destructive) {
-                    Task { await device.signOut(of: account.provider) }
-                }
-            } else if signingIn {
-                HStack(spacing: Look.Space.s) {
-                    ProgressView()
-                        .controlSize(.small)
-                    Text(Words.Account.waitingFor(account.name))
-                }
+        if signingIn {
+            HStack(spacing: Look.Space.s) {
+                ProgressView()
+                    .controlSize(.small)
+                Text(Words.Account.waitingFor(account.name))
+                    .foregroundStyle(Look.quiet)
+                Spacer()
                 Button(Words.Common.cancel) {
                     cancelled = true
                     Task { await device.cancelSignIn() }
                 }
-            } else {
-                Text(Words.Account.usePlan(account.name))
-                    .foregroundStyle(Look.quiet)
-                Button(Words.Account.continueWith(account.name), action: signIn)
-                    .buttonStyle(.primary)
             }
-            if let problem {
-                VStack(alignment: .leading, spacing: Look.Space.xs) {
-                    Text(Words.Account.signInFailed(account.name))
-                        .foregroundStyle(Look.fail)
-                    Text(problem)
-                        .font(.look(.caption))
-                        .foregroundStyle(Look.quiet)
-                }
+        } else {
+            Button(action: signIn) {
+                Text(Words.Account.continueWith(account.name))
+                    .frame(maxWidth: .infinity)
             }
+            .buttonStyle(.primary)
+        }
+        if let problem {
+            Label(problem, image: "warning")
+                .foregroundStyle(Look.fail)
         }
     }
 
-    // Signing in again while signed in just picks its model, as Go keeps the sign-in.
     private func signIn() {
         problem = nil
         cancelled = false
@@ -77,7 +128,7 @@ private struct AccountSection: View {
         Task {
             do {
                 try await device.useAccount(account.provider)
-                picked?()
+                picked()
             } catch {
                 if !cancelled {
                     problem = error.said
@@ -88,10 +139,10 @@ private struct AccountSection: View {
     }
 }
 
-// A cloud service's model, with its API key kept in the keychain.
-private struct CloudSection: View {
+// A cloud service's model and its API key, which Go keeps.
+private struct KeyForm: View {
     let device: Device
-    let picked: (() -> Void)?
+    let picked: () -> Void
     @State private var providers: [Provider] = []
     @State private var provider: String?
     @State private var model: String?
@@ -99,41 +150,27 @@ private struct CloudSection: View {
     @State private var failure: String?
 
     var body: some View {
-        Section {
-            Picker(Words.Model.provider, selection: $provider) {
-                Text(Words.Common.choose).tag(String?.none)
-                ForEach(providers) { Text($0.name).tag(Optional($0.id)) }
-            }
-            .onChange(of: provider) { before, _ in
-                // The saved provider arriving isn't a change of mind.
-                if before != nil {
-                    model = nil
-                }
-            }
-            if let models = chosen?.models {
-                Picker(Words.Model.label, selection: $model) {
-                    Text(Words.Common.choose).tag(String?.none)
-                    ForEach(models) { Text($0.name).tag(Optional($0.id)) }
-                }
-            }
-            SecureField(Words.Model.key, text: $key, prompt: keySaved ? Text(Words.Model.keyEmptyKeeps) : nil)
-            Button(Words.Common.save) { Task { await save() } }
-                .buttonStyle(.primary)
-                .disabled(model == nil || keyMissing)
-            if let failure {
-                Label(failure, image: "warning")
-                    .foregroundStyle(Look.fail)
-            }
-        } header: {
-            Text(Words.Model.provider)
+        Picker(Words.Model.provider, selection: $provider) {
+            Text(Words.Common.choose).tag(String?.none)
+            ForEach(providers) { Text($0.name).tag(Optional($0.id)) }
         }
-        .task {
-            // Accounts' providers have their own section.
-            providers = await device.models().filter(\.needsKey)
-            if let saved = device.provider, providers.contains(where: { $0.id == saved }) {
-                provider = saved
-                model = device.model
+        .onChange(of: provider) { model = chosen?.models.first?.id }
+        .task { providers = await device.models().filter(\.needsKey) } // accounts have their own row
+        if let models = chosen?.models {
+            Picker(Words.Model.label, selection: $model) {
+                ForEach(models) { Text($0.name).tag(Optional($0.id)) }
             }
+            SecureField(Words.Model.key, text: $key, prompt: Text(keySaved ? Words.Model.keyEmptyKeeps : Words.Model.keyPaste))
+            HStack {
+                Spacer()
+                Button(Words.Common.save) { Task { await save() } }
+                    .buttonStyle(.primary)
+                    .disabled(model == nil || (key.isEmpty && !keySaved))
+            }
+        }
+        if let failure {
+            Label(failure, image: "warning")
+                .foregroundStyle(Look.fail)
         }
     }
 
@@ -141,13 +178,10 @@ private struct CloudSection: View {
         providers.first { $0.id == provider }
     }
 
-    // Go keeps a key for each provider listed as a cloud source, so an empty field keeps it.
+    // Go keeps a key for each provider listed as a cloud source, so an empty
+    // field keeps it.
     private var keySaved: Bool {
         device.sources.contains { $0.kind == "cloud" && $0.provider == provider }
-    }
-
-    private var keyMissing: Bool {
-        key.isEmpty && !keySaved
     }
 
     private func save() async {
@@ -155,9 +189,10 @@ private struct CloudSection: View {
         do {
             try await device.use(provider: provider, model: model, key: key)
             failure = nil
-            picked?()
+            key = ""
+            picked()
         } catch {
-            failure = error.said // Go's reason, such as a key it couldn't keep
+            failure = error.said // Go's reason, such as a key that doesn't work
         }
     }
 }

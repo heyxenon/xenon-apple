@@ -1,44 +1,36 @@
 import SwiftUI
 
-// The network's devices that answer, to think on one of them.
+// The network's devices, to think on one that answers.
 struct AnotherDevice: View {
     let device: Device
     let picked: () -> Void
     @State private var failure: String?
 
     var body: some View {
-        Group {
-            rows
+        ForEach(devices) { peer in
+            let answers = !peer.state.model.isEmpty
+            ChoiceRow(icon: peer.icon, online: peer.online, title: peer.shownName,
+                      detail: !peer.online ? Words.Devices.statusOffline : answers ? device.modelName(peer.state.model) : Words.Model.none,
+                      mark: device.thinkOn == peer.name ? .chosen : .none) { use(peer.name) }
+                .disabled(!peer.online || !answers)
         }
         .task { _ = await device.models() } // for the models' names
-    }
-
-    @ViewBuilder private var rows: some View {
-        ForEach(device.answerers) { peer in
-            Button { use(peer.name) } label: {
-                LabeledContent {
-                    if device.thinkOn == peer.name {
-                        Image("check")
-                    }
-                } label: {
-                    Label {
-                        Text(Words.Start.useAiOn(peer.shownName))
-                        Text(device.modelName(peer.state.model))
-                    } icon: {
-                        Image(peer.icon)
-                    }
-                }
-            }
-            .buttonStyle(.plain)
-        }
-        if device.answerers.isEmpty {
-            Text(Words.Start.noneAnswers)
+        if devices.isEmpty {
+            Text(Words.Devices.alone)
                 .foregroundStyle(Look.quiet)
         }
         if let failure {
             Label(failure, image: "warning")
                 .foregroundStyle(Look.fail)
         }
+    }
+
+    // Every device running xenon online, those that answer first, and the
+    // one thought on even while it's offline.
+    private var devices: [Device.Peer] {
+        device.peers
+            .filter { $0.online && !$0.state.platform.isEmpty || $0.name == device.thinkOn }
+            .sorted { !$0.state.model.isEmpty && $1.state.model.isEmpty }
     }
 
     private func use(_ name: String) {
