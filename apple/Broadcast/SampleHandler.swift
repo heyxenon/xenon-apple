@@ -10,6 +10,8 @@ final class SampleHandler: RPBroadcastSampleHandler {
     private var asked: BroadcastLink.Ask? // what the app asks now; nil until it asks to encode
     private var encoder: Encoder?
     private var longest = 0 // the long side encoder encodes at
+    private var source = (width: 0, height: 0) // the size of the pictures encoder takes, which turns with the screen
+    private let upright = Upright()
     private var finished = false
 
     override func broadcastStarted(withSetupInfo setupInfo: [String: NSObject]?) {
@@ -36,8 +38,10 @@ final class SampleHandler: RPBroadcastSampleHandler {
     }
 
     override func processSampleBuffer(_ sample: CMSampleBuffer, with type: RPSampleBufferType) {
-        guard type == .video, let image = sample.imageBuffer else { return }
-        queue.sync { encode(image) }
+        guard type == .video else { return }
+        queue.sync {
+            if let image = upright.turned(sample) { encode(image) }
+        }
     }
 
     private func hear(_ ask: BroadcastLink.Ask) {
@@ -57,12 +61,14 @@ final class SampleHandler: RPBroadcastSampleHandler {
         }
     }
 
-    // Frames go as captured, upright to the phone, so a landscape app shows on its side.
     private func encode(_ image: CVImageBuffer) {
         guard let bitrate = asked?.bitrate else { return }
-        if encoder == nil {
+        let width = CVPixelBufferGetWidth(image), height = CVPixelBufferGetHeight(image)
+        if encoder == nil || source != (width, height) {
+            encoder?.stop()
+            source = (width, height)
             longest = Encoder.longest(fitting: asked?.size)
-            let size = Encoder.fit(width: Double(CVPixelBufferGetWidth(image)), height: Double(CVPixelBufferGetHeight(image)), longest: longest)
+            let size = Encoder.fit(width: Double(width), height: Double(height), longest: longest)
             encoder = Encoder(width: size.width, height: size.height, bitrate: bitrate) { [link] frame, micros in
                 link?.send(withUnsafeBytes(of: micros.bigEndian) { Data($0) } + frame)
             }
