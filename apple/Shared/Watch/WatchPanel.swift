@@ -2,9 +2,9 @@
 import AppKit
 import SwiftUI
 
-// The Mac's watch view: a floating panel on every Space that opens in a
-// corner at 30% of the screen's width, keeps the picture's shape, snaps to
-// the nearest corner after a drag, and remembers that corner per device.
+// The Mac's watch view: a floating panel on every Space at 30% of the
+// screen's width that keeps the picture's shape, stays where the person drags
+// it, and opens there again for that device.
 @MainActor
 @Observable
 final class WatchPanel {
@@ -13,9 +13,8 @@ final class WatchPanel {
 
     @ObservationIgnored private var device: Device?
     @ObservationIgnored private var panel: NSPanel?
-    @ObservationIgnored private var shownFor = "" // the device whose corner the panel keeps
+    @ObservationIgnored private var shownFor = "" // the device whose place the panel keeps
     @ObservationIgnored private var small: NSRect? // the panel's frame before full screen
-    @ObservationIgnored private var snapping: Task<Void, Never>?
     @ObservationIgnored private var shaped = false // sized to the picture's own shape
 
     // Called once at launch; the panel then opens and closes with watching.
@@ -87,7 +86,8 @@ final class WatchPanel {
         panel.makeKeyAndOrderFront(nil)
     }
 
-    // 30% of the screen's width, no taller than 60% of it, in the device's corner.
+    // 30% of the screen's width, no taller than 60% of it, where the person
+    // last left it, else in the bottom-right corner.
     private func place(_ panel: NSPanel) {
         guard let area = (NSScreen.screens.first { $0.frame.contains(NSEvent.mouseLocation) } ?? NSScreen.main)?.visibleFrame else { return }
         let shape = device?.player?.size ?? CGSize(width: 16, height: 9)
@@ -98,24 +98,24 @@ final class WatchPanel {
             width = height * shape.width / shape.height
         }
         panel.contentAspectRatio = shape
-        let corner = Corner(rawValue: UserDefaults.standard.integer(forKey: cornerKey)) ?? .bottomRight
-        panel.setFrame(corner.frame(size: CGSize(width: width, height: height), in: area), display: true)
-    }
-
-    // Snaps once the drag has stopped for a moment.
-    private func moved() {
-        guard !isFull else { return }
-        snapping?.cancel()
-        snapping = Task {
-            try? await Task.sleep(for: .milliseconds(200))
-            guard !Task.isCancelled, let panel, let area = panel.screen?.visibleFrame else { return }
-            let corner = Corner.nearest(to: CGPoint(x: panel.frame.midX, y: panel.frame.midY), in: area)
-            UserDefaults.standard.set(corner.rawValue, forKey: cornerKey)
-            panel.setFrame(corner.frame(size: panel.frame.size, in: area), display: true, animate: true)
+        let gap = Look.Space.l
+        var origin = CGPoint(x: area.maxX - width - gap, y: area.minY + gap)
+        if let left = UserDefaults.standard.string(forKey: placeKey) {
+            origin = NSPointFromString(left)
         }
+        // Kept on screen, as the screen may have changed since.
+        origin.x = min(max(origin.x, area.minX), area.maxX - width)
+        origin.y = min(max(origin.y, area.minY), area.maxY - height)
+        panel.setFrame(CGRect(origin: origin, size: CGSize(width: width, height: height)), display: true)
     }
 
-    private var cornerKey: String { "watchCorner." + shownFor }
+    // Remembers where the person left it, for this device's next watch.
+    private func moved() {
+        guard !isFull, let panel else { return }
+        UserDefaults.standard.set(NSStringFromPoint(panel.frame.origin), forKey: placeKey)
+    }
+
+    private var placeKey: String { "watchPlace." + shownFor }
 
     private func make(_ device: Device) -> NSPanel {
         let panel = Panel(
@@ -155,26 +155,4 @@ final class WatchPanel {
     }
 }
 
-// A corner of the screen the panel sits in.
-private enum Corner: Int {
-    case bottomRight, bottomLeft, topRight, topLeft
-
-    static func nearest(to point: CGPoint, in area: CGRect) -> Corner {
-        let right = point.x > area.midX
-        let top = point.y > area.midY
-        switch (top, right) {
-        case (false, true): return .bottomRight
-        case (false, false): return .bottomLeft
-        case (true, true): return .topRight
-        case (true, false): return .topLeft
-        }
-    }
-
-    func frame(size: CGSize, in area: CGRect) -> CGRect {
-        let gap = Look.Space.l
-        let x = self == .bottomLeft || self == .topLeft ? area.minX + gap : area.maxX - size.width - gap
-        let y = self == .topRight || self == .topLeft ? area.maxY - size.height - gap : area.minY + gap
-        return CGRect(origin: CGPoint(x: x, y: y), size: size)
-    }
-}
 #endif

@@ -1,20 +1,5 @@
 import SwiftUI
 
-// First run's other ways to answer, the same as the Model page's.
-struct AddModelPage: View {
-    let device: Device
-    let picked: () -> Void // first run moves on once one is in use
-
-    var body: some View {
-        Form {
-            AddSections(device: device, picked: picked)
-        }
-        .formStyle(.grouped)
-        .navigationTitle(Words.Model.add)
-        .task { _ = await device.models() } // for the models' names
-    }
-}
-
 // The ways to add a model, each its own section: a ChatGPT plan until it's
 // signed in, or a cloud service's API key, or a model downloaded to this device.
 struct AddSections: View {
@@ -35,7 +20,12 @@ struct AddSections: View {
         Section {
             KeyForm(device: device, picked: picked)
         } header: {
-            Text(Words.Model.key)
+            VStack(alignment: .leading, spacing: Look.Space.s) {
+                if chatGPT == nil {
+                    top
+                }
+                Text(Words.Model.key)
+            }
         } footer: {
             Or()
         }
@@ -48,7 +38,7 @@ struct AddSections: View {
         device.account("chatgpt").flatMap { $0.email == nil ? $0 : nil }
     }
 
-    // Add a model, with Cancel, when they close.
+    // Add a model, with Cancel, above the first section when they close.
     @ViewBuilder private var top: some View {
         if let cancel {
             HStack {
