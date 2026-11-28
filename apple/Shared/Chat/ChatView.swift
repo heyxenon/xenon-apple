@@ -16,8 +16,8 @@ struct ChatView: View {
             .background(Look.canvas)
             .safeAreaInset(edge: .bottom) {
                 VStack(spacing: Look.Space.s) {
-                    if offersContinue {
-                        ContinueCard(missing: gate.missing, proceed: proceed)
+                    if chats.offersContinue {
+                        ContinueCard(missing: gate.missing) { Task { await chats.continueTurn() } }
                     }
                     if let failure = chat.failure {
                         Label(failure, image: "error")
@@ -57,17 +57,6 @@ struct ChatView: View {
 
     private var isEmpty: Bool {
         chat.entries.isEmpty && chat.beingAnswered.isEmpty && chat.queue.isEmpty && chat.sending == nil && chat.turn == nil
-    }
-
-    // This chat's turn ran here while a tool lacked access, and has ended.
-    private var offersContinue: Bool {
-        chats.continueIn == chat.id && !gate.missing.isEmpty && !chat.running
-    }
-
-    // The person has allowed what the tool lacked, so xenon tries again.
-    private func proceed() {
-        chats.continued()
-        Task { await chats.send(Words.Chat.continueMessage) }
     }
 }
 

@@ -18,6 +18,11 @@ struct Entry: Decodable, Identifiable {
     let author: String // "user" or "xenon"
     let parts: [Part]
     let stopped: Bool? // true on what a reply had written when it was stopped
+
+    // What it says, without its thoughts.
+    var text: String {
+        parts.filter { $0.thought != true }.compactMap(\.text).joined()
+    }
 }
 
 // A piece of an entry or a step: text, a thought, or a tool call.
@@ -125,7 +130,19 @@ final class Chats {
         }
     }
 
-    // Called once Continue is sent.
+    // The chat on screen ran here while a tool lacked access, and its turn has ended.
+    var offersContinue: Bool {
+        continueIn == open.id && gate?.missing.isEmpty == false && !open.running
+    }
+
+    // The person has allowed what the tool lacked, so xenon tries again.
+    @MainActor
+    func continueTurn() async {
+        continued()
+        await send(Words.Chat.continueMessage)
+    }
+
+    // Puts Continue away, sent or not.
     func continued() {
         continueIn = nil
         gate?.continued()

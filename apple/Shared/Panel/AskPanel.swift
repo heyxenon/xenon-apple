@@ -64,7 +64,7 @@ enum AskPanel {
     // Esc steps back one thing at a time: put the card away, stop the turn, then close.
     static func escape() {
         guard let device else { return }
-        if AskPanelState.shared.offersContinue(device) {
+        if device.chats.offersContinue {
             device.chats.continued()
         } else if device.chats.open.running {
             Task { await device.chats.open.stop() }
@@ -192,10 +192,5 @@ final class AskPanelState {
     static let shared = AskPanelState()
     var typing = false
     var hint = ""
-
-    func offersContinue(_ device: Device) -> Bool {
-        let chat = device.chats.open
-        return device.chats.continueIn == chat.id && !device.gate.missing.isEmpty && !chat.running
-    }
 }
 #endif
