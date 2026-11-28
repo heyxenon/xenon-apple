@@ -10,6 +10,7 @@ final class Encoder {
     private static let keyFrameSeconds = 2
     private let session: VTCompressionSession
     private let sent: (Data, Int64) -> Void
+    private var last: CVImageBuffer? // sent again as a key frame: a still screen sends no new one
 
     // The largest long side it encodes at that fits a watcher's largest
     // picture, or the largest of all when none said.
@@ -51,10 +52,22 @@ final class Encoder {
         VTSessionSetProperty(session, key: kVTCompressionPropertyKey_AverageBitRate, value: bitrate as CFNumber)
     }
 
-    // encode encodes image as the next frame, stamped now: a frame sent again
-    // as a key frame must still come after the one before. VideoToolbox
-    // scales an image of another size.
-    func encode(_ image: CVImageBuffer, key: Bool) {
+    // encode encodes image as the next frame. VideoToolbox scales an image of
+    // another size.
+    func encode(_ image: CVImageBuffer) {
+        last = image
+        encode(image, key: false)
+    }
+
+    // keyFrame sends the last frame again as a key frame, for a watcher that
+    // just came or lost the picture.
+    func keyFrame() {
+        if let last { encode(last, key: true) }
+    }
+
+    // Stamped now: a frame sent again as a key frame must still come after
+    // the one before.
+    private func encode(_ image: CVImageBuffer, key: Bool) {
         let options = key ? [kVTEncodeFrameOptionKey_ForceKeyFrame: true] as CFDictionary : nil
         VTCompressionSessionEncodeFrame(session, imageBuffer: image, presentationTimeStamp: CMClockGetTime(CMClockGetHostTimeClock()), duration: .invalid,
                                         frameProperties: options, infoFlagsOut: nil) { [sent] status, _, encoded in

@@ -10,7 +10,6 @@ final class SampleHandler: RPBroadcastSampleHandler {
     private var asked: BroadcastLink.Ask? // what the app asks now; nil until it asks to encode
     private var encoder: Encoder?
     private var longest = 0 // the long side encoder encodes at
-    private var last: CVImageBuffer? // sent again as a key frame: a still screen sends no new one
     private var finished = false
 
     override func broadcastStarted(withSetupInfo setupInfo: [String: NSObject]?) {
@@ -45,7 +44,7 @@ final class SampleHandler: RPBroadcastSampleHandler {
             return finish(Words.Share.nobodyWatching)
         }
         if ask.keyFrame {
-            if let last { encoder?.encode(last, key: true) }
+            encoder?.keyFrame()
             return
         }
         asked = ask
@@ -59,7 +58,6 @@ final class SampleHandler: RPBroadcastSampleHandler {
 
     // ponytail: the picture stays upright as the phone is; a landscape app shows on its side.
     private func encode(_ image: CVImageBuffer) {
-        last = image
         guard let bitrate = asked?.bitrate else { return }
         if encoder == nil {
             longest = Encoder.longest(fitting: asked?.size)
@@ -68,7 +66,7 @@ final class SampleHandler: RPBroadcastSampleHandler {
                 link?.send(withUnsafeBytes(of: micros.bigEndian) { Data($0) } + frame)
             }
         }
-        encoder?.encode(image, key: false)
+        encoder?.encode(image)
     }
 
     // finish ends the broadcast once; iOS shows why.

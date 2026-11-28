@@ -8,7 +8,6 @@ final class Sharing: NSObject, SCStreamOutput, SCStreamDelegate {
     private let stopped: () -> Void
     private var stream: SCStream?
     private var encoder: Encoder?
-    private var last: CVImageBuffer? // sent again as a key frame: a still screen sends no new one
 
     // init starts capturing and encoding at bitrate, or throws
     // ScreenCaptureKit's error. sent gets each frame as Encoder sends it.
@@ -42,12 +41,8 @@ final class Sharing: NSObject, SCStreamOutput, SCStreamDelegate {
         queue.async { [self] in encoder?.retune(bitrate) }
     }
 
-    // keyFrame sends the last frame captured again as a key frame, for a
-    // watcher that just came or lost the picture.
     func keyFrame() {
-        queue.async { [self] in
-            if let last { encoder?.encode(last, key: true) }
-        }
+        queue.async { [self] in encoder?.keyFrame() }
     }
 
     // stop ends the capture and the encoding.
@@ -67,7 +62,6 @@ final class Sharing: NSObject, SCStreamOutput, SCStreamDelegate {
         // ScreenCaptureKit also sends samples when nothing changed.
         let info = (CMSampleBufferGetSampleAttachmentsArray(sample, createIfNecessary: false) as? [[SCStreamFrameInfo: Any]])?.first
         guard info?[.status] as? Int == SCFrameStatus.complete.rawValue, let image = sample.imageBuffer else { return }
-        last = image
-        encoder?.encode(image, key: false)
+        encoder?.encode(image)
     }
 }
