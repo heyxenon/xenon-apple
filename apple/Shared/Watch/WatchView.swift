@@ -43,6 +43,8 @@ struct WatchView: View {
         .tint(Look.strong)
         #if os(macOS)
         .onContinuousHover { _ in poke() }
+        // While only watching, the picture moves the floating window; while controlling, clicks go to the device.
+        .gesture(WindowDragGesture(), including: device.controlled == nil ? .all : .none)
         #else
         .simultaneousGesture(TapGesture().onEnded(poke))
         #endif
@@ -102,6 +104,9 @@ private struct WatchBar: View {
             Text(name)
                 .font(.look(.caption))
                 .lineLimit(1)
+                #if os(macOS)
+                .gesture(WindowDragGesture()) // the name always moves the floating window
+                #endif
             if controlling || canControl {
                 icon("control", controlling ? Words.Watching.stopControlling : Words.Watching.takeControl, accent: controlling) {
                     if controlling {
