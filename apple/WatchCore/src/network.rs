@@ -1,0 +1,188 @@
+//! The watch as a device of the network: joining it, and calling the other
+//! devices on the port each one serves, as Go's network package does.
+
+use std::net::{IpAddr, SocketAddr};
+use std::sync::Arc;
+use std::time::Duration;
+
+use http_body_util::{BodyExt, Full, Limited};
+use hyper::body::Bytes;
+use hyper::{Method, Request, StatusCode};
+use serde::Serialize;
+use tailscale::keys::PersistState;
+use tailscale::{AuthState, Device};
+use ts_http_util::Client;
+
+use crate::chats::Chats;
+use crate::peers::{Peers, State};
+use crate::{Host, Settings, code, config};
+
+/// The secret that holds the watch's keys on the network.
+const KEYS: &str = "network";
+
+/// Bounds what a device answers in one call.
+pub const MOST_READ: usize = 4 << 20;
+
+/// Bounds a call to a device, so one that is away doesn't hold up the watch.
+const CALL_WAIT: Duration = Duration::from_secs(30);
+
+pub struct Net {
+    device: Device,
+    pub name: String,
+    pub state: State,
+    pub host: Arc<dyn Host>,
+    pub peers: Peers,
+    pub chats: Chats,
+}
+
+/// Why a call to a device failed.
+pub enum Failure {
+    /// It couldn't be reached in time.
+    Away,
+    /// It answered, but not with 200: its word as JSON, or plain text.
+    Refused(String),
+}
+
+/// Joins with the keys the watch kept, or with a code when it has none or
+/// the network no longer takes them, then serves the other devices.
+pub async fn join(settings: &Settings, host: Arc<dyn Host>) -> Result<Arc<Net>, String> {
+    let saved = host.secret(KEYS.into());
+    let keys = if saved.is_empty() {
+        PersistState::default()
+    } else {
+        serde_json::from_str(&saved).map_err(|e| e.to_string())?
+    };
+    let device = start(settings, keys.clone()).await?;
+    if let Err(why) = added(&device, host.as_ref(), !saved.is_empty()).await {
+        device.shutdown(Some(Duration::from_secs(1))).await;
+        return Err(why);
+    }
+    host.set_secret(KEYS.into(), serde_json::to_string(&keys).map_err(|e| e.to_string())?);
+    Net::up(device, settings, host).await
+}
+
+async fn start(settings: &Settings, keys: PersistState) -> Result<Device, String> {
+    let config = tailscale::Config {
+        control_server_url: config().control_url.clone(),
+        requested_hostname: Some(settings.hostname.clone()),
+        ..keys.into()
+    };
+    // For development only, as tsnet's TS_AUTHKEY: joins without a code.
+    let auth_key = std::env::var("TS_AUTHKEY").ok();
+    Device::new(&config, auth_key).await.map_err(|e| e.to_string())
+}
+
+/// Returns once the network takes the watch's keys, showing codes to add it
+/// until then.
+async fn added(device: &Device, host: &dyn Host, joined_before: bool) -> Result<(), String> {
+    if let AuthState::NotAuthorized(link) = authorized(device).await? {
+        if joined_before {
+            host.event("removed".into(), "{}".into());
+        }
+        code::show_until_added(device, host, link.as_str()).await?;
+    }
+    Ok(())
+}
+
+/// Whether the network takes the watch's keys, once the server answers
+/// within joinSeconds.
+pub async fn authorized(device: &Device) -> Result<AuthState, String> {
+    let wait = Duration::from_secs(config().join_seconds);
+    match tokio::time::timeout(wait, device.is_authorized()).await {
+        Ok(state) => state.map_err(|e| e.to_string()),
+        Err(_) => Err(word("join.couldnt", &[])),
+    }
+}
+
+impl Net {
+    async fn up(device: Device, settings: &Settings, host: Arc<dyn Host>) -> Result<Arc<Net>, String> {
+        let name = device.self_node().await.map_err(|e| e.to_string())?.hostname;
+        let ip = device.ipv4_addr().await.map_err(|e| e.to_string())?;
+        let listener = device
+            .tcp_listen(SocketAddr::new(ip.into(), config().peer_port))
+            .await
+            .map_err(|e| e.to_string())?;
+        let state = State {
+            label: settings.label.clone(),
+            kind: "watch".into(),
+            platform: "watchos".into(),
+            model: String::new(),
+        };
+        let net = Arc::new(Net {
+            device,
+            name,
+            state,
+            host,
+            peers: Peers::default(),
+            chats: Chats::default(),
+        });
+        net.host.event("up".into(), serde_json::json!({ "Name": net.name }).to_string());
+        tokio::spawn(crate::serve::serve(net.clone(), listener));
+        tokio::spawn(crate::peers::keep_up(net.clone()));
+        // The watch learns the others as they call, but meets the one it asks at once.
+        if !settings.think_on.is_empty() {
+            net.peers.saw(&net, &settings.think_on);
+        }
+        Ok(net)
+    }
+
+    /// Calls device at path on the port it serves, sending body as JSON
+    /// unless it is None, and returns its answer.
+    pub async fn call(&self, device: &str, method: Method, path: &str, body: Option<&impl Serialize>) -> Result<Bytes, Failure> {
+        let sent = body.map(|b| serde_json::to_vec(b).expect("JSON of our own")).unwrap_or_default();
+        let request = Request::builder()
+            .method(method)
+            .uri(path)
+            .header("host", device)
+            .header("content-type", "application/json")
+            .body(Full::new(Bytes::from(sent)))
+            .map_err(|e| Failure::Refused(e.to_string()))?;
+        match tokio::time::timeout(CALL_WAIT, self.send(device, request)).await {
+            Ok(answer) => answer,
+            Err(_) => Err(Failure::Away),
+        }
+    }
+
+    async fn send(&self, device: &str, request: Request<Full<Bytes>>) -> Result<Bytes, Failure> {
+        let node = self.device.peer_by_name(device).await.ok().flatten().ok_or(Failure::Away)?;
+        let address = SocketAddr::new(node.tailnet_address.ipv4.addr().into(), config().peer_port);
+        let stream = self.device.tcp_connect(address).await.map_err(|_| Failure::Away)?;
+        let client = ts_http_util::http1::connect(stream).await.map_err(|_| Failure::Away)?;
+        let response = client.send(request).await.map_err(|_| Failure::Away)?;
+        let status = response.status();
+        let body = Limited::new(response.into_body(), MOST_READ)
+            .collect()
+            .await
+            .map_err(|_| Failure::Away)?
+            .to_bytes();
+        if status != StatusCode::OK {
+            return Err(Failure::Refused(String::from_utf8_lossy(&body).trim().to_string()));
+        }
+        Ok(body)
+    }
+
+    /// The device of this network at ip, or None for anyone else, such as
+    /// a service like the join service, which the server tags.
+    pub async fn caller(&self, ip: IpAddr) -> Option<String> {
+        let node = self.device.peer_by_tailnet_ip(ip).await.ok().flatten()?;
+        node.tags.is_empty().then_some(node.hostname)
+    }
+
+    /// Whether the server says device is online.
+    pub async fn online(&self, device: &str) -> bool {
+        match self.device.peer_by_name(device).await {
+            Ok(Some(node)) => !matches!(node.status, ts_control::NodeStatus::Offline(_)),
+            _ => false,
+        }
+    }
+}
+
+/// A word from common/words/en.json as JSON, as Go's errors are, e.g.
+/// word("chat.offline", &[("device", "mac")]).
+pub fn word(key: &str, args: &[(&str, &str)]) -> String {
+    if args.is_empty() {
+        return serde_json::json!({ "word": key }).to_string();
+    }
+    let args: serde_json::Map<String, serde_json::Value> = args.iter().map(|(k, v)| (k.to_string(), (*v).into())).collect();
+    serde_json::json!({ "word": key, "args": args }).to_string()
+}
