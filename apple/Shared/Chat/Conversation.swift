@@ -255,14 +255,8 @@ private struct TurnEnd: View {
                 Label(Words.Chat.stopped, image: "stop")
                     .foregroundStyle(Look.quiet)
             case .away:
-                Group {
-                    if turn.device.isEmpty {
-                        Label(Words.Chat.awayUnknown, image: "offline")
-                    } else {
-                        Label(Words.Chat.away(turn.device), image: "offline")
-                    }
-                }
-                .foregroundStyle(Look.quiet)
+                Label(turn.device.isEmpty ? Words.Chat.awayUnknown : Words.Chat.away(turn.device), image: "offline")
+                    .foregroundStyle(Look.quiet)
             case .running, .done:
                 EmptyView()
             }
