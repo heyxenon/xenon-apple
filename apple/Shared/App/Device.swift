@@ -92,6 +92,7 @@ final class Device: NSObject, BindHostProtocol {
     let gate = Gate()
     @ObservationIgnored weak var player: Player? // the remote's, for frame to feed
     @ObservationIgnored private(set) var xenon: BindXenon?
+    @ObservationIgnored private var runningTools: [String: Task<Void, Never>] = [:] // the tool calls under way, by id
     var knownModels: [Provider] = [] // read once from "models"
     private let pressing = DispatchQueue(label: "xenon-press")
     @ObservationIgnored @MainActor private lazy var signInPage = SignInPage()
@@ -297,11 +298,13 @@ final class Device: NSObject, BindHostProtocol {
         }
     }
 
-    // Go also asks "allow" this way, though it isn't a tool.
+    // Go also asks "allow" this way, though it isn't a tool. Cancelling the
+    // call's task stops it.
     private func runTool(_ body: Data) {
         guard let call = try? JSONSerialization.jsonObject(with: body) as? [String: Any],
               let id = call["id"] as? String, let name = call["name"] as? String else { return }
-        Task { @MainActor in
+        runningTools[id] = Task { @MainActor in
+            defer { runningTools[id] = nil }
             var answer: [String: Any] = ["id": id]
             do {
                 if name == "allow" {
@@ -384,6 +387,8 @@ final class Device: NSObject, BindHostProtocol {
                 chats.onEvent(topic ?? "", body)
             case "tool":
                 runTool(body)
+            case "cancel_tool": // nothing waits for the call's result any more, as when its turn was stopped
+                if let id = (try? JSONDecoder().decode([String: String].self, from: body))?["id"] { runningTools[id]?.cancel() }
             default:
                 break
             }

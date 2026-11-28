@@ -4,7 +4,8 @@ import Subprocess
 import System
 
 // runStopping runs a program and waits for it to end. The program runs in a
-// session of its own, so a stop past limit reaches everything it started:
+// session of its own, so a stop, past limit or when the calling task is
+// cancelled, reaches everything it started:
 // SIGTERM to them all, then SIGKILL two seconds later. What it prints, errors
 // too, goes to a file, which a program that prints a lot can't fill and stall on.
 func runStopping(_ path: String, _ arguments: [String], in folder: URL? = nil, printingTo file: FileDescriptor, limit: Duration) async throws -> TerminationStatus {
@@ -27,7 +28,11 @@ func runStopping(_ path: String, _ arguments: [String], in folder: URL? = nil, p
         running.cancel()
     }
     defer { timeout.cancel() }
-    return try await running.value
+    return try await withTaskCancellationHandler {
+        try await running.value
+    } onCancel: {
+        running.cancel()
+    }
 }
 
 extension TerminationStatus {
