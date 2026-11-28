@@ -18,6 +18,7 @@ struct ModelPage: View {
                 }
                 .pickerStyle(.segmented)
                 .labelsHidden()
+                .frame(maxWidth: .infinity) // centred on the Mac, where a segmented control keeps its own width
             }
             .listRowBackground(Color.clear)
             .listRowInsets(EdgeInsets())
