@@ -108,14 +108,15 @@ private struct PeerRow: View {
 }
 
 // Control: peer's screen opens here and this device takes control, for an
-// online device that shares its screen or can be pressed on.
+// online device that shares its screen or can be pressed on. One that can't
+// be pressed on, such as an iPhone with no keyboard paired, is only watched.
 private struct ControlButton: View {
     let device: Device
     let peer: Device.Peer
 
     var body: some View {
         if device.remote == nil && peer.online && (device.canSee(peer) || device.pressable(peer)) {
-            Button(Words.Control.take) { device.take(peer) }
+            Button(device.pressable(peer) ? Words.Control.take : Words.Control.watch) { device.take(peer) }
                 .buttonStyle(.bordered)
                 .controlSize(.small)
         }
