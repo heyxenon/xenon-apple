@@ -110,6 +110,25 @@ final class Device: Host, @unchecked Sendable {
     }
 }
 
+// The core's Host.Fetch: watchOS lets apps network only through URLSession,
+// so the relay's streams and the join service go through it.
+extension Device {
+    func fetch(method: String, url: String, body: Data) -> Fetched {
+        guard let url = URL(string: url) else { return Fetched(status: 0, body: Data()) }
+        var request = URLRequest(url: url)
+        request.httpMethod = method
+        request.httpBody = body.isEmpty ? nil : body
+        let done = DispatchSemaphore(value: 0)
+        nonisolated(unsafe) var fetched = Fetched(status: 0, body: Data())
+        session.dataTask(with: request) { data, response, _ in
+            fetched = Fetched(status: UInt16((response as? HTTPURLResponse)?.statusCode ?? 0), body: data ?? Data())
+            done.signal()
+        }.resume()
+        done.wait() // the core calls it off its async threads, and waits for the answer
+        return fetched
+    }
+}
+
 // What the core said went wrong, in the person's language.
 func said(_ error: Error) -> String {
     if case let WatchError.Failed(why) = error {
@@ -119,6 +138,13 @@ func said(_ error: Error) -> String {
 }
 
 private let hostname = "apple-watch"
+
+// A relay's poll waits 25 seconds for bytes, so a request may take longer than that.
+private let session: URLSession = {
+    let configuration = URLSessionConfiguration.ephemeral
+    configuration.timeoutIntervalForRequest = 40
+    return URLSession(configuration: configuration)
+}()
 
 // The watch's identity on the network, in its keychain.
 private let keys = Valet.valet(with: Identifier(nonEmpty: "xenon")!, accessibility: .afterFirstUnlock)

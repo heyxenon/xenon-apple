@@ -15,6 +15,7 @@ use ts_http_util::Client;
 
 use crate::chats::Chats;
 use crate::peers::{Peers, State};
+use crate::relay::Relay;
 use crate::{Host, Settings, code, config};
 
 /// The secret that holds the watch's keys on the network.
@@ -52,8 +53,10 @@ pub async fn join(settings: &Settings, host: Arc<dyn Host>) -> Result<Arc<Net>, 
     } else {
         serde_json::from_str(&saved).map_err(|e| e.to_string())?
     };
+    // watchOS lets apps open no sockets, so the relay carries every connection.
+    ts_http_util::set_dialer(Relay::new(host.clone()));
     let device = start(settings, keys.clone()).await?;
-    if let Err(why) = added(&device, host.as_ref(), !saved.is_empty()).await {
+    if let Err(why) = added(&device, &host, !saved.is_empty()).await {
         device.shutdown(Some(Duration::from_secs(1))).await;
         return Err(why);
     }
@@ -65,6 +68,7 @@ async fn start(settings: &Settings, keys: PersistState) -> Result<Device, String
     let config = tailscale::Config {
         control_server_url: config().control_url.clone(),
         requested_hostname: Some(settings.hostname.clone()),
+        direct_connections: false,
         ..keys.into()
     };
     // For development only, as tsnet's TS_AUTHKEY: joins without a code.
@@ -74,7 +78,7 @@ async fn start(settings: &Settings, keys: PersistState) -> Result<Device, String
 
 /// Returns once the network takes the watch's keys, showing codes to add it
 /// until then.
-async fn added(device: &Device, host: &dyn Host, joined_before: bool) -> Result<(), String> {
+async fn added(device: &Device, host: &Arc<dyn Host>, joined_before: bool) -> Result<(), String> {
     if let AuthState::NotAuthorized(link) = authorized(device).await? {
         if joined_before {
             host.event("removed".into(), "{}".into());

@@ -2,3 +2,4 @@ Xenon.xcodeproj/
 Vendor/
 build/
 WatchCore/target/
+WatchCore/tailscale-rs/

@@ -2,16 +2,14 @@
 //! code that the person types on a device already in the network, as Go's
 //! bind does for a device that joins with a code.
 
+use std::sync::Arc;
 use std::time::Duration;
 
-use http_body_util::{BodyExt, Full, Limited};
-use hyper::StatusCode;
-use hyper::body::Bytes;
 use serde::{Deserialize, Serialize};
 use tailscale::{AuthState, Device};
-use ts_http_util::ClientExt;
 
-use crate::network::{MOST_READ, authorized};
+use crate::network::authorized;
+use crate::relay::fetch;
 use crate::{Host, config};
 
 /// How soon the watch asks again when the join service gave it no code.
@@ -29,7 +27,7 @@ struct Code {
 
 /// Shows a code for link, the watch's sign-in, until the person types it on
 /// another device, and a new one each time the last runs out.
-pub async fn show_until_added(device: &Device, host: &dyn Host, link: &str) -> Result<(), String> {
+pub async fn show_until_added(device: &Device, host: &Arc<dyn Host>, link: &str) -> Result<(), String> {
     let mut next = tokio::time::Instant::now();
     loop {
         if tokio::time::Instant::now() >= next {
@@ -43,8 +41,8 @@ pub async fn show_until_added(device: &Device, host: &dyn Host, link: &str) -> R
 }
 
 /// Shows a new code for link and says when to ask for the next one.
-async fn show_code(host: &dyn Host, link: &str) -> Duration {
-    match ask_code(link).await {
+async fn show_code(host: &Arc<dyn Host>, link: &str) -> Duration {
+    match ask_code(host, link).await {
         Ok(code) => {
             host.event("code".into(), serde_json::to_string(&code).expect("JSON of our own"));
             Duration::from_secs(code.minutes * 60)
@@ -55,26 +53,13 @@ async fn show_code(host: &dyn Host, link: &str) -> Duration {
 
 /// Asks the join service for a code that adds the watch, waiting to sign in
 /// at link, to the network of whoever types it.
-async fn ask_code(link: &str) -> Result<Code, String> {
-    let url: url::Url = format!("{}/codes", config().join_url).parse().map_err(|e: url::ParseError| e.to_string())?;
-    let body = serde_json::json!({ "link": link }).to_string();
-    let asked = async {
-        let client = ts_http_util::http1::connect_tls(&url).await.map_err(|e| e.to_string())?;
-        let json = [(hyper::header::CONTENT_TYPE, hyper::header::HeaderValue::from_static("application/json"))];
-        let response = client.post(&url, json, Full::new(Bytes::from(body))).await.map_err(|e| e.to_string())?;
-        if response.status() != StatusCode::OK {
-            return Err(format!("join service: {}", response.status()));
-        }
-        let answer = Limited::new(response.into_body(), MOST_READ)
-            .collect()
-            .await
-            .map_err(|e| e.to_string())?
-            .to_bytes();
-        serde_json::from_slice(&answer).map_err(|e| e.to_string())
-    };
-    let code: Code = tokio::time::timeout(Duration::from_secs(30), asked)
-        .await
-        .map_err(|_| "join service: no answer".to_string())??;
+async fn ask_code(host: &Arc<dyn Host>, link: &str) -> Result<Code, String> {
+    let asked = serde_json::json!({ "link": link }).to_string().into_bytes();
+    let answer = fetch(host, "POST", format!("{}/codes", config().join_url), asked).await;
+    if answer.status != 200 {
+        return Err(format!("join service: {}", answer.status));
+    }
+    let code: Code = serde_json::from_slice(&answer.body).map_err(|e| e.to_string())?;
     let valid = code.code.len() == 6 && code.code.bytes().all(|b| b.is_ascii_digit()) && (1..=60).contains(&code.minutes);
     valid.then_some(code).ok_or_else(|| "join service: that isn't a code".to_string())
 }

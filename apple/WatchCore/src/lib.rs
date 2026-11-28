@@ -6,6 +6,7 @@ mod chats;
 mod code;
 mod network;
 mod peers;
+mod relay;
 mod serve;
 
 use std::sync::{Arc, OnceLock};
@@ -34,6 +35,18 @@ pub trait Host: Send + Sync {
     fn secret(&self, name: String) -> String;
     /// Keeps a secret in the watch's keychain; "" forgets it.
     fn set_secret(&self, name: String, secret: String);
+    /// Makes an HTTPS request with URLSession, the only networking watchOS lets an app
+    /// do, and returns the answer. It waits for it, so the core calls it off its async
+    /// threads.
+    fn fetch(&self, method: String, url: String, body: Vec<u8>) -> Fetched;
+}
+
+/// The answer to Host.fetch.
+#[derive(uniffi::Record)]
+pub struct Fetched {
+    /// The HTTP status, or 0 when no answer came.
+    pub status: u16,
+    pub body: Vec<u8>,
 }
 
 #[derive(Debug, thiserror::Error, uniffi::Error)]
@@ -98,6 +111,7 @@ struct Config {
     join_seconds: u64,
     peer_port: u16,
     join_url: String,
+    relay_url: String,
 }
 
 fn config() -> &'static Config {

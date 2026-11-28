@@ -10,6 +10,7 @@ DEVICES="arm64_32-apple-watchos aarch64-apple-watchos"
 SIMULATOR=aarch64-apple-watchos-sim
 
 cd "$(dirname "$0")/WatchCore"
+./fetch-tailscale-rs.sh
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 export WATCHOS_DEPLOYMENT_TARGET=$WATCHOS
