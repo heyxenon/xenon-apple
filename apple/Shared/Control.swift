@@ -15,7 +15,7 @@ struct Actions: View {
             if device.pressable(peer) {
                 Button("Control") { device.control(peer) }
             }
-            if ["android", "macos"].contains(peer.state.platform) { // one not sharing is asked to
+            if ["android", "macos"].contains(peer.state.platform) { // the apps that send their screen
                 Button("Watch") { device.watch(peer.name) }
             }
         }
@@ -155,13 +155,12 @@ extension Device {
         peer.state.presses || ([state] + peers.map(\.state)).contains { $0.buddyFor?.contains(peer.name) == true }
     }
 
-    // control starts pressing on peer, and watching it when it shares its
-    // screen. The remote opens once control has started.
+    // control starts pressing on peer. The remote opens once control has
+    // started.
     func control(_ peer: Peer) {
         call("control", ["target": peer.name]) { ok in
             guard ok else { return }
             self.controlled = peer.name
-            if peer.state.sharing { self.watch(peer.name) }
         }
     }
 
