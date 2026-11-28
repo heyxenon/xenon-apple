@@ -16,6 +16,11 @@ extension BindXenon {
     // Some calls read a lot or reach another device, so they run off the main
     // thread.
     func callInBackground<Answer: Decodable>(_ name: String, _ args: [String: String]) async throws -> Answer {
+        try await callInBackground(name, json: args)
+    }
+
+    // For calls whose arguments aren't all strings.
+    func callInBackground<Answer: Decodable>(_ name: String, json args: some Encodable) async throws -> Answer {
         let json = String(decoding: try JSONEncoder().encode(args), as: UTF8.self)
         let answer = try await Task.detached { try self.call(name, args: json) }.value
         return try JSONDecoder().decode(Answer.self, from: Data(answer.utf8))

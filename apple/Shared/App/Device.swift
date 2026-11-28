@@ -75,6 +75,7 @@ final class Device: NSObject, BindHostProtocol {
     var welcomed: Bool // first run is over
     var accounts: [Account] = [] // subscription accounts, signed in or not
     var sources: [Source] = [] // the ways this device can answer, as Go lists them
+    var adding = 0.0 // how much of a model file Go has copied, from 0 to 1
     var requestedPage: Page? // a page another window asks the main window to show
 
     // Who answers, kept for the next launch: this device's own model, if any,
@@ -336,6 +337,9 @@ final class Device: NSObject, BindHostProtocol {
                 peers = (try? JSONDecoder().decode([Peer].self, from: body)) ?? []
             case "model": // a model loaded in the background is in place, or why it isn't
                 modelFailed = (try? JSONDecoder().decode([String: String].self, from: body))?["error"].map(Word.say)
+            case "adding": // {"copied","total"} in bytes
+                let copy = try? JSONDecoder().decode([String: Double].self, from: body)
+                adding = min(1, (copy?["copied"] ?? 0) / max(copy?["total"] ?? 0, 1))
             case "sources":
                 sources = (try? JSONDecoder().decode([Source].self, from: body)) ?? sources
             case "status": // {} while all is well

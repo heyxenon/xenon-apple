@@ -31,6 +31,19 @@ extension Device {
         try await use(provider: source.provider, model: chosen, key: "")
     }
 
+    // Copies the GGUF model file picked, and its mmproj file if picked too,
+    // into this device's models, then answers with it.
+    @MainActor
+    func addFile(_ picked: [URL]) async throws {
+        adding = 0
+        let reading = picked.filter { $0.startAccessingSecurityScopedResource() } // an iPhone's files
+        defer { reading.forEach { $0.stopAccessingSecurityScopedResource() } }
+        guard let xenon else { return }
+        let files = picked.map { ["name": $0.lastPathComponent, "path": $0.path] }
+        let added: [String: String] = try await xenon.callInBackground("source.addFile", json: ["files": files])
+        try await use(provider: "local", model: added["model"] ?? "", key: "")
+    }
+
     // Deletes a downloaded model, signs out of an account, or forgets a
     // provider's key; Go refuses the one in use.
     @MainActor

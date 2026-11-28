@@ -3,7 +3,7 @@ import SwiftUI
 
 // A model to download and run on this Mac: one field that searches Hugging
 // Face, or takes a model written out as a link or org/repo:QUANT; then a
-// file of the chosen repo.
+// file of the chosen repo. Or a model file already here.
 struct LocalForm: View {
     let device: Device
     let picked: () -> Void
@@ -46,6 +46,7 @@ struct LocalForm: View {
             Label(failure, image: "warning")
                 .foregroundStyle(Look.fail)
         }
+        AddFile(device: device, picked: picked)
     }
 
     // The model to use: the file chosen, or what was pasted.
@@ -106,6 +107,45 @@ struct LocalForm: View {
             failure = error.said
         }
         using = false
+    }
+}
+
+// A GGUF model file already on this device, and its mmproj file if it has
+// one, picked together; Go copies them into its models.
+private struct AddFile: View {
+    let device: Device
+    let picked: () -> Void
+    @State private var choosing = false
+    @State private var copying = false
+    @State private var failure: String?
+
+    var body: some View {
+        Button(Words.Model.addFile) { choosing = true }
+            .disabled(copying)
+            .fileImporter(isPresented: $choosing, allowedContentTypes: [.data], allowsMultipleSelection: true) { chosen in
+                if case .success(let files) = chosen, !files.isEmpty {
+                    Task { await add(files) }
+                }
+            }
+        if copying {
+            ProgressView(Words.Model.copying, value: device.adding)
+        }
+        if let failure {
+            Label(failure, image: "warning")
+                .foregroundStyle(Look.fail)
+        }
+    }
+
+    private func add(_ files: [URL]) async {
+        failure = nil
+        copying = true
+        do {
+            try await device.addFile(files)
+            picked()
+        } catch {
+            failure = error.said
+        }
+        copying = false
     }
 }
 #endif
