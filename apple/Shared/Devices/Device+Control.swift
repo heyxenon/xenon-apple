@@ -66,10 +66,11 @@ extension Device {
     }
 
     // close lets go of the device in the remote, stops watching it, and puts
-    // the watch view away.
+    // the watch view away with what it said, which no longer applies.
     func close() {
         release()
         endWatch(nil)
+        said = nil
     }
 
 }
