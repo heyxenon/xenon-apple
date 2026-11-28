@@ -3,11 +3,6 @@ import Foundation
 // Who answers this device's chats: a model of its own, from a provider or
 // on this device, or another device it thinks on.
 extension Device {
-    // The network's devices that answer, which this one can think on.
-    var answerers: [Peer] {
-        peers.filter { !$0.state.model.isEmpty }
-    }
-
     // What New and the "model" call take; Go fills in the key it keeps.
     func who(thinkOn: String?) -> [String: String] {
         var who: [String: String] = [:]

@@ -36,7 +36,6 @@ final class Device: NSObject, BindHostProtocol {
         var kind = "" // e.g. "phone" or "watch"
         var platform = ""
         var presses = false
-        var buddy = false
         var buddyFor: [String]? // null while it is no one's keyboard
         var controlledBy = "" // the device pressing on it now, or ""
         var model = "" // the model it answers with, or "" when it can't answer

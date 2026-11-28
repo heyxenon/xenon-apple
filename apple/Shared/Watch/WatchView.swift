@@ -112,8 +112,8 @@ private struct WatchBar: View {
                 icon("control", controlling ? Words.Watching.stopControlling : Words.Watching.takeControl, accent: controlling) {
                     if controlling {
                         device.release()
-                    } else {
-                        device.takeControl(of: name)
+                    } else if let peer {
+                        device.control(peer)
                     }
                 }
             }
@@ -139,9 +139,9 @@ private struct WatchBar: View {
 
     private var controlling: Bool { device.controlled != nil }
 
-    private var canControl: Bool {
-        device.peers.first { $0.name == name }.map(device.pressable) ?? false
-    }
+    private var peer: Device.Peer? { device.peers.first { $0.name == name } }
+
+    private var canControl: Bool { peer.map(device.pressable) ?? false }
 
     private func icon(_ image: String, _ word: String, accent: Bool = false, action: @escaping () -> Void) -> some View {
         Button(action: action) {

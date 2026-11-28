@@ -13,7 +13,6 @@ struct AnotherDevice: View {
                       mark: device.thinkOn == peer.name ? .chosen : .none) { use(peer.name) }
                 .disabled(!peer.online || !answers)
         }
-        .task { _ = await device.models() } // for the models' names
         if devices.isEmpty {
             Text(Words.Devices.alone)
                 .foregroundStyle(Look.quiet)

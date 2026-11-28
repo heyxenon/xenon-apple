@@ -52,13 +52,6 @@ extension Device {
         }
     }
 
-    // Takes control of the device being watched, found by name among the peers.
-    func takeControl(of name: String) {
-        if let peer = peers.first(where: { $0.name == name }) {
-            control(peer)
-        }
-    }
-
     // Stops pressing on the device controlled, and keeps watching it.
     func release() {
         if let controlled { call("release", ["target": controlled]) }

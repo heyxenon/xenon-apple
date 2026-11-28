@@ -36,12 +36,6 @@ extension Device {
         try await use(provider: provider, model: first.id, key: "")
     }
 
-    // Signed out here even when the provider can't be reached, as the account event then says.
-    @MainActor
-    func signOut(of provider: String) async {
-        try? await xenon?.runInBackground("account.signOut", ["provider": provider])
-    }
-
     // The sign-in under way fails, as when the person closes its page.
     @MainActor
     func cancelSignIn() async {
