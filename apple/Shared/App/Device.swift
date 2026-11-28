@@ -216,7 +216,7 @@ final class Device: NSObject, BindHostProtocol {
         done.wait()
         if let failed { throw failed }
         #else
-        throw NSError(domain: "xenon", code: 1, userInfo: [NSLocalizedDescriptionKey: "An iPhone can't be a Bluetooth keyboard."])
+        throw ToolError("An iPhone can't be a Bluetooth keyboard.")
         #endif
     }
 
@@ -224,7 +224,7 @@ final class Device: NSObject, BindHostProtocol {
         #if os(macOS)
         try presser.press(Data((input ?? "").utf8))
         #else
-        throw NSError(domain: "xenon", code: 1, userInfo: [NSLocalizedDescriptionKey: "An iPhone can't press on itself."])
+        throw ToolError("An iPhone can't press on itself.")
         #endif
     }
 
@@ -232,7 +232,7 @@ final class Device: NSObject, BindHostProtocol {
     // "account" event closes it.
     func openURL(_ url: String?) throws {
         guard let url = url.flatMap(URL.init(string:)) else {
-            throw NSError(domain: "xenon", code: 1, userInfo: [NSLocalizedDescriptionKey: "That isn't a web address."])
+            throw ToolError("That isn't a web address.")
         }
         Task { @MainActor in
             signInPage.open(url) { self.call("account.cancel", [String: String]()) }

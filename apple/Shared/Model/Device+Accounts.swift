@@ -27,11 +27,11 @@ extension Device {
         guard let xenon else { return }
         let account: Account = try await xenon.callInBackground("account.signIn", ["provider": provider])
         if let problem = account.problem {
-            throw NSError(domain: "xenon", code: 1, userInfo: [NSLocalizedDescriptionKey: problem.said])
+            throw ToolError(problem.said)
         }
         knownModels = [] // the account's models join the list once it's signed in
         guard let first = await models().first(where: { $0.id == provider })?.models.first else {
-            throw NSError(domain: "xenon", code: 1, userInfo: [NSLocalizedDescriptionKey: Words.Account.signInFailed(account.name)])
+            throw ToolError(Words.Account.signInFailed(account.name))
         }
         try await use(provider: provider, model: first.id, key: "")
     }
