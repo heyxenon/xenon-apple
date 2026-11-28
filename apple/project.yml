@@ -35,8 +35,11 @@ targetTemplates:
     entitlements:
       path: build/${target_name}.entitlements
       properties:
-        # Valet keeps API keys in the data protection keychain, which needs it.
-        keychain-access-groups: [$(AppIdentifierPrefix)dev.xenon]
+        # Valet keeps the device's keys and API keys in the data protection keychain, which needs it.
+        keychain-access-groups: [$(AppIdentifierPrefix)$(KEYCHAIN_GROUP)]
+    settings:
+      base:
+        KEYCHAIN_GROUP: dev.xenon
     info:
       path: build/Info-${target_name}.plist
       properties:
@@ -66,18 +69,13 @@ targets:
         PRODUCT_MODULE_NAME: XenonApp
         PRODUCT_BUNDLE_IDENTIFIER: dev.xenon.mac
       configs:
-        # Test is a build to try on a Mac: ad-hoc signed, with its own name and
-        # id, so its Accessibility and Screen Recording grants stay apart from a
-        # dev build's. Ad-hoc signing can't carry the keychain entitlement, so
-        # build it with CODE_SIGN_ENTITLEMENTS= on the xcodebuild line; it then
-        # can't save API keys.
+        # Test is a build to try on a Mac beside a dev build: its own name, id
+        # and keychain group keep its permission grants and its device apart.
         Test:
           PRODUCT_NAME: Xenon Test
           APP_DISPLAY_NAME: xenon test
           PRODUCT_BUNDLE_IDENTIFIER: dev.xenon.mac.test
-          CODE_SIGN_IDENTITY: "-"
-          CODE_SIGN_STYLE: Manual
-          DEVELOPMENT_TEAM: ""
+          KEYCHAIN_GROUP: dev.xenon.test
   XenonPhone:
     platform: iOS
     templates: [App]

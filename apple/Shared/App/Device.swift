@@ -68,6 +68,7 @@ final class Device: NSObject, BindHostProtocol {
     var controlled: String? // the device this one presses on now
     var watched: String? // the device whose screen shows here now
     var picturing = false // the watched screen's first frame has come
+    var pictureSize: CGSize? // the watched screen's size in pixels, which changes as it turns
     var watchEnded: String? // why watching ended, shown until the person closes the view
     var status: Word? // what Go says about who answers: that nothing does, or that it's offline
     var welcomed: Bool // first run is over
@@ -292,6 +293,9 @@ final class Device: NSObject, BindHostProtocol {
             if !picturing {
                 picturing = true
             }
+            if let size = player?.size, size != pictureSize {
+                pictureSize = size
+            }
         }
     }
 
@@ -358,8 +362,10 @@ final class Device: NSObject, BindHostProtocol {
                 }
             case "unwatched":
                 if let device = watched, device == (try? JSONDecoder().decode([String: String].self, from: body))?["device"] {
-                    // A watch that failed has said why already.
-                    watchEnded = said ?? Words.Watching.ended(device)
+                    // A watch that ends before its first frame failed, and said why;
+                    // a later note, such as about control, isn't why it ended.
+                    let failed = picturing ? nil : said
+                    watchEnded = failed ?? Words.Watching.ended(device)
                     watched = nil
                 }
             case "encode":

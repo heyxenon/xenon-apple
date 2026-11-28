@@ -47,6 +47,7 @@ extension Device {
     func open(_ device: String, control: Bool) {
         watched = device
         picturing = false
+        pictureSize = nil
         watchEnded = nil
         if control {
             controlled = device
@@ -67,10 +68,11 @@ extension Device {
     }
 
     // close lets go of the device in the remote, stops watching it, and puts
-    // the watch view away.
+    // the watch view away with what it said, which no longer applies.
     func close() {
         release()
         endWatch(nil)
+        said = nil
     }
 
     // Ends the control of this device by the one pressing on it now.
