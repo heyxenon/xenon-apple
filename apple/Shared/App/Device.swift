@@ -99,10 +99,10 @@ final class Device: NSObject, BindHostProtocol {
     @ObservationIgnored @MainActor private lazy var bluetooth = Radio()
     private let presser = Presser()
     @ObservationIgnored var sharing: Sharing?
+    @ObservationIgnored var encoding = false // while Go asks for frames
     #else
     let broadcast = Broadcast()
     #endif
-    @ObservationIgnored var encoding = false // while Go asks for frames
 
     // Go's folder, named after the app, so a test build keeps its own network
     // and chats apart from the real one's on the same Mac.
