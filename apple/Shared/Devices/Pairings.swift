@@ -6,8 +6,16 @@ struct Pairings: View {
     let device: Device
 
     var body: some View {
-        section(controlsThis, device.control.controlling, buddy: true)
-        section(thisControls, device.control.controlled, buddy: false)
+        if let rows = device.control.controlling, !rows.isEmpty {
+            Section(controlsThis) {
+                ForEach(rows, content: controlling)
+            }
+        }
+        if let rows = device.control.controlled, !rows.isEmpty {
+            Section(thisControls) {
+                ForEach(rows, content: controlled)
+            }
+        }
         if !device.control.hint.isEmpty {
             Section {
                 Text(device.control.hint)
@@ -16,23 +24,43 @@ struct Pairings: View {
         }
     }
 
-    @ViewBuilder
-    private func section(_ title: String, _ rows: [Device.Row]?, buddy: Bool) -> some View {
-        if let rows, !rows.isEmpty {
-            Section(title) {
-                ForEach(rows) { Pairing(device: device, row: $0, buddy: buddy) }
-            }
-        }
+    // A device that is this one's keyboard. It forgets this device itself,
+    // so it has to be online for Forget.
+    private func controlling(_ row: Device.Row) -> some View {
+        let this = device.name ?? ""
+        return Pairing(row: row, canForget: row.online,
+                       ask: Ask(title: thisBluetoothName, field: Words.Pair.nameShort, help: Words.Pair.nameHere),
+                       busy: busyThroughThis(row.busy),
+                       pair: { device.pair(this, $0, buddy: row.device) },
+                       forget: { device.forget(this, buddy: row.device) })
+    }
+
+    // A device this one is the keyboard of.
+    private func controlled(_ row: Device.Row) -> some View {
+        Pairing(row: row, canForget: true,
+                ask: Ask(title: Words.Pair.title(row.device), field: Words.Pair.name, help: Words.Pair.nameOn(row.device)),
+                busy: Words.Control.busy(row.busy),
+                pair: { device.pair(row.device, $0) },
+                forget: { device.forget(row.device) })
     }
 }
 
-// Pairing is one row of Pairings: a buddy row is a device that controls this
-// one, any other a device this one controls. Neither an iPhone nor a Mac can
-// tell its own Bluetooth name, so a buddy pairing asks for it too.
+// What Pair asks for: the Bluetooth name of the device pressed on, since
+// neither an iPhone nor a Mac can tell its own.
+private struct Ask {
+    let title: String
+    let field: String
+    let help: String
+}
+
+// One pairing, with Pair or Forget.
 private struct Pairing: View {
-    let device: Device
     let row: Device.Row
-    let buddy: Bool
+    let canForget: Bool
+    let ask: Ask
+    let busy: String
+    let pair: (String) -> Void
+    let forget: () -> Void
     @State private var asking = false
     @State private var bluetooth = ""
 
@@ -42,25 +70,25 @@ private struct Pairing: View {
             Spacer(minLength: Look.Space.s)
             if row.paired {
                 Text(Words.Control.paired).foregroundStyle(Look.quiet)
-                if !buddy || row.online { // a buddy forgets this device itself, so it has to be online to
-                    Button(Words.Control.forget) { buddy ? device.forget(device.name ?? "", buddy: row.device) : device.forget(row.device) }
+                if canForget {
+                    Button(Words.Control.forget, action: forget)
                 }
             } else if row.online {
                 Button(Words.Control.pair) {
                     bluetooth = ""
                     asking = true
                 }
-                .alert(buddy ? thisBluetoothName : Words.Pair.title(row.device), isPresented: $asking) {
-                    TextField(buddy ? Words.Pair.nameShort : Words.Pair.name, text: $bluetooth)
-                    Button(Words.Control.pair) { buddy ? device.pair(device.name ?? "", bluetooth, buddy: row.device) : device.pair(row.device, bluetooth) }
+                .alert(ask.title, isPresented: $asking) {
+                    TextField(ask.field, text: $bluetooth)
+                    Button(Words.Control.pair) { pair(bluetooth) }
                     Button(Words.Common.cancel, role: .cancel) {}
                 } message: {
-                    Text(buddy ? Words.Pair.nameHere : Words.Pair.nameOn(row.device))
+                    Text(ask.help)
                 }
             }
         }
         if !row.busy.isEmpty {
-            Text(buddy ? busyThroughThis(row.busy) : Words.Control.busy(row.busy))
+            Text(busy)
                 .font(.look(.caption))
                 .foregroundStyle(Look.quiet)
         }

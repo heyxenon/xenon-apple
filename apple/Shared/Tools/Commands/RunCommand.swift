@@ -15,7 +15,7 @@ struct RunCommand: Tool {
         }
         let files = FileManager.default
         // Go keeps the xenon folder in the network folder the app gives it.
-        let folder = URL.applicationSupportDirectory.appending(path: "Xenon/network/xenon")
+        let folder = Device.folder.appending(path: "network/xenon")
         try files.createDirectory(at: folder, withIntermediateDirectories: true)
         let log = files.temporaryDirectory.appending(path: UUID().uuidString)
         defer { try? files.removeItem(at: log) }

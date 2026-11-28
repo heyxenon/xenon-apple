@@ -32,10 +32,9 @@ struct AskPanelView: View {
 
     // At most one card: what a tool lacked, or what's wrong with who answers.
     @ViewBuilder private var card: some View {
-        if state.offersContinue(device) {
+        if device.chats.offersContinue {
             PanelCard(text: device.gate.missing.first?.needs ?? Words.Access.needs, action: Words.Common.continue) {
-                device.chats.continued()
-                Task { await device.chats.send(Words.Chat.continueMessage) }
+                Task { await device.chats.continueTurn() }
             }
         } else if let status = device.status {
             PanelCard(text: device.needsModel ? Words.Panel.chooseWhere : status.said, action: Words.Model.chooseWho) {
@@ -48,8 +47,7 @@ struct AskPanelView: View {
     // The reply the last turn ended with, once it has ended.
     private var answer: String? {
         guard !chat.running, chat.turn?.state == .done, let entry = chat.entries.last, entry.author == "xenon" else { return nil }
-        let text = entry.parts.filter { $0.thought != true }.compactMap(\.text).joined()
-        return text.isEmpty ? nil : text
+        return entry.text.isEmpty ? nil : entry.text
     }
 
     // The tool calls of the last turn, counted since the person last spoke.
@@ -146,7 +144,7 @@ private struct PanelRow: View {
 
     // Most urgent first: what xenon needs, what it's doing, Done, a problem, or the prompt.
     @ViewBuilder private var line: some View {
-        if state.offersContinue(device) {
+        if device.chats.offersContinue {
             Text(Words.Panel.needsSetting)
         } else if chat.running {
             Text(chat.currentTool.map(toolName) ?? Words.Chat.working)
@@ -178,7 +176,7 @@ private struct PanelRow: View {
     }
 
     private var mood: Orb.Mood {
-        if state.offersContinue(device) {
+        if device.chats.offersContinue {
             return .asking
         }
         return chat.running ? .working : .idle

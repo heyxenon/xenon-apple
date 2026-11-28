@@ -11,32 +11,33 @@ struct ModelPage: View {
 
     var body: some View {
         Form {
+            Section {
+                Picker(Words.Model.runsOn, selection: $tab) {
+                    Text(Words.Devices.thisDevice).tag(Tab.here)
+                    Text(Words.Model.anotherDevice).tag(Tab.another)
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+                .frame(maxWidth: .infinity) // centred on the Mac, where a segmented control keeps its own width
+            }
+            .listRowBackground(Color.clear)
+            .listRowInsets(EdgeInsets())
             switch tab {
             case .here:
                 ThisDevice(device: device)
             case .another:
                 Section {
-                    AnotherDevice(device: device) {}
+                    AnotherDevice(device: device)
                 }
             }
         }
         .formStyle(.grouped)
         .navigationTitle(Words.Model.label)
-        .toolbar {
-            ToolbarItem(placement: .principal) {
-                Picker(Words.Model.runsOn, selection: $tab) {
-                    Text(thisDeviceName).tag(Tab.here)
-                    Text(Words.Model.anotherDevice).tag(Tab.another)
-                }
-                .pickerStyle(.segmented)
-                .labelsHidden()
-                .fixedSize()
-            }
-        }
         .onAppear { tab = device.thinkOn == nil ? .here : .another }
         .task {
             _ = await device.models() // for the models' names
             await device.loadSources()
+            await device.loadAccounts() // first run shows this page before the main window loads them
         }
     }
 }
@@ -131,9 +132,3 @@ private struct ThisDevice: View {
         }
     }
 }
-
-#if os(macOS)
-private let thisDeviceName = Words.Devices.thisMac
-#else
-private let thisDeviceName = Words.Devices.thisIphone
-#endif

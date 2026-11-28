@@ -43,6 +43,8 @@ struct WatchView: View {
         .tint(Look.strong)
         #if os(macOS)
         .onContinuousHover { _ in poke() }
+        // While only watching, the picture moves the floating window; while controlling, clicks go to the device.
+        .gesture(WindowDragGesture(), including: device.controlled == nil ? .all : .none)
         #else
         .simultaneousGesture(TapGesture().onEnded(poke))
         #endif
@@ -80,10 +82,11 @@ struct WatchView: View {
         }
     }
 
-    // A screen that sends nothing for 10 seconds isn't coming.
+    // A screen that sends nothing for two minutes isn't coming; until then
+    // its person may still be answering a prompt to share it, as Linux and Android ask.
     private func giveUpOnSilence() async {
         guard let watched = device.watched else { return }
-        try? await Task.sleep(for: .seconds(10))
+        try? await Task.sleep(for: .seconds(120))
         guard !Task.isCancelled, device.watched == watched, !device.picturing else { return }
         device.endWatch(Words.Watching.didntArrive(watched))
     }
@@ -102,12 +105,15 @@ private struct WatchBar: View {
             Text(name)
                 .font(.look(.caption))
                 .lineLimit(1)
+                #if os(macOS)
+                .gesture(WindowDragGesture()) // the name always moves the floating window
+                #endif
             if controlling || canControl {
                 icon("control", controlling ? Words.Watching.stopControlling : Words.Watching.takeControl, accent: controlling) {
                     if controlling {
                         device.release()
-                    } else {
-                        device.takeControl(of: name)
+                    } else if let peer {
+                        device.control(peer)
                     }
                 }
             }
@@ -133,9 +139,9 @@ private struct WatchBar: View {
 
     private var controlling: Bool { device.controlled != nil }
 
-    private var canControl: Bool {
-        device.peers.first { $0.name == name }.map(device.pressable) ?? false
-    }
+    private var peer: Device.Peer? { device.peers.first { $0.name == name } }
+
+    private var canControl: Bool { peer.map(device.pressable) ?? false }
 
     private func icon(_ image: String, _ word: String, accent: Bool = false, action: @escaping () -> Void) -> some View {
         Button(action: action) {

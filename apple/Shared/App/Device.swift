@@ -36,7 +36,6 @@ final class Device: NSObject, BindHostProtocol {
         var kind = "" // e.g. "phone" or "watch"
         var platform = ""
         var presses = false
-        var buddy = false
         var buddyFor: [String]? // null while it is no one's keyboard
         var controlledBy = "" // the device pressing on it now, or ""
         var model = "" // the model it answers with, or "" when it can't answer
@@ -103,6 +102,10 @@ final class Device: NSObject, BindHostProtocol {
     @ObservationIgnored var encoding = false // while Go asks for frames
     #endif
 
+    // Go's folder, named after the app, so a test build keeps its own network
+    // and chats apart from the real one's on the same Mac.
+    static let folder = URL.applicationSupportDirectory.appending(path: Bundle.main.object(forInfoDictionaryKey: "CFBundleExecutable") as! String)
+
     // A device that already thinks finished first run before it existed.
     override init() {
         welcomed = UserDefaults.standard.bool(forKey: "welcomed") || UserDefaults.standard.string(forKey: "provider") != nil
@@ -116,7 +119,7 @@ final class Device: NSObject, BindHostProtocol {
 
     private func start() {
         var settings: [String: Any] = [
-            "dir": URL.applicationSupportDirectory.appending(path: "Xenon/network").path,
+            "dir": Device.folder.appending(path: "network").path,
             "hostname": hostname,
             "label": label,
             "kind": kind,
@@ -213,7 +216,7 @@ final class Device: NSObject, BindHostProtocol {
         done.wait()
         if let failed { throw failed }
         #else
-        throw NSError(domain: "xenon", code: 1, userInfo: [NSLocalizedDescriptionKey: "An iPhone can't be a Bluetooth keyboard."])
+        throw ToolError("An iPhone can't be a Bluetooth keyboard.")
         #endif
     }
 
@@ -221,7 +224,7 @@ final class Device: NSObject, BindHostProtocol {
         #if os(macOS)
         try presser.press(Data((input ?? "").utf8))
         #else
-        throw NSError(domain: "xenon", code: 1, userInfo: [NSLocalizedDescriptionKey: "An iPhone can't press on itself."])
+        throw ToolError("An iPhone can't press on itself.")
         #endif
     }
 
@@ -229,7 +232,7 @@ final class Device: NSObject, BindHostProtocol {
     // "account" event closes it.
     func openURL(_ url: String?) throws {
         guard let url = url.flatMap(URL.init(string:)) else {
-            throw NSError(domain: "xenon", code: 1, userInfo: [NSLocalizedDescriptionKey: "That isn't a web address."])
+            throw ToolError("That isn't a web address.")
         }
         Task { @MainActor in
             signInPage.open(url) { self.call("account.cancel", [String: String]()) }

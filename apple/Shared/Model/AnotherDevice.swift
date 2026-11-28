@@ -3,7 +3,6 @@ import SwiftUI
 // The network's devices, to think on one that answers.
 struct AnotherDevice: View {
     let device: Device
-    let picked: () -> Void
     @State private var failure: String?
 
     var body: some View {
@@ -14,7 +13,6 @@ struct AnotherDevice: View {
                       mark: device.thinkOn == peer.name ? .chosen : .none) { use(peer.name) }
                 .disabled(!peer.online || !answers)
         }
-        .task { _ = await device.models() } // for the models' names
         if devices.isEmpty {
             Text(Words.Devices.alone)
                 .foregroundStyle(Look.quiet)
@@ -38,7 +36,6 @@ struct AnotherDevice: View {
             do {
                 try await device.think(on: name)
                 failure = nil
-                picked()
             } catch {
                 failure = error.said
             }
