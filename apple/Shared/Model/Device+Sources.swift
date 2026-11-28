@@ -23,8 +23,8 @@ extension Device {
         answersHere != nil || thinkOn != nil
     }
 
-    // A local model by its name; an account or a provider with the model it
-    // answered with here last, else its first.
+    // An account or a provider with the model it answered with here last,
+    // else its first.
     @MainActor
     func use(_ source: Source) async throws {
         var chosen = source.model
@@ -37,8 +37,8 @@ extension Device {
         try await use(provider: source.provider, model: chosen, key: "")
     }
 
-    // Deletes a downloaded model, signs out of an account, or forgets a
-    // provider's key; Go refuses the one in use.
+    // Signs out of an account, or forgets a provider's key; Go refuses the
+    // one in use.
     @MainActor
     func remove(_ source: Source) async throws {
         try await xenon?.runInBackground("source.remove", ["id": source.id])
