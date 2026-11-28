@@ -6,9 +6,9 @@ extension Device {
     // or else the one it watches. One at a time.
     var remote: String? { controlled ?? watched }
 
-    // Macs, Android devices and computers show their screens; an iPhone can't yet.
+    // Macs, iPhones, Android devices and computers show their screens.
     func canSee(_ peer: Peer) -> Bool {
-        peer.online && ["macos", "android", "windows", "linux"].contains(peer.state.platform)
+        peer.online && ["macos", "ios", "android", "windows", "linux"].contains(peer.state.platform)
     }
 
     // pressable says whether something can press on peer: peer itself, or a

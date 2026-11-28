@@ -100,8 +100,10 @@ final class Device: NSObject, BindHostProtocol {
     @ObservationIgnored @MainActor private lazy var bluetooth = Radio()
     private let presser = Presser()
     @ObservationIgnored var sharing: Sharing?
-    @ObservationIgnored var encoding = false // while Go asks for frames
+    #else
+    let broadcast = Broadcast()
     #endif
+    @ObservationIgnored var encoding = false // while Go asks for frames
 
     // A device that already thinks finished first run before it existed.
     override init() {
@@ -110,6 +112,8 @@ final class Device: NSObject, BindHostProtocol {
         chats.gate = gate
         #if os(macOS)
         NotificationCenter.default.addObserver(self, selector: #selector(activated), name: NSApplication.didBecomeActiveNotification, object: nil)
+        #else
+        broadcast.start { [weak self] in self?.xenon?.shareFrame($0, micros: $1) }
         #endif
         start()
     }
@@ -151,10 +155,7 @@ final class Device: NSObject, BindHostProtocol {
         name = nil
         controlled = nil
         watched = nil
-        #if os(macOS)
-        sharing?.stop()
-        sharing = nil
-        #endif
+        stopSharing()
         Thread { [xenon] in
             xenon?.stop()
             DispatchQueue.main.async { self.start() }
@@ -360,12 +361,10 @@ final class Device: NSObject, BindHostProtocol {
                     watchEnded = said ?? Words.Watching.ended(device)
                     watched = nil
                 }
-            #if os(macOS)
             case "encode":
                 if let asked = try? JSONDecoder().decode(Encode.self, from: body) { encode(asked) }
             case "keyframe":
-                sharing?.keyFrame()
-            #endif
+                keyFrame()
             case "removed":
                 restart() // signs in again
             case "account":

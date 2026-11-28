@@ -1,0 +1,83 @@
+import AVFoundation
+import ReplayKit
+
+// Broadcast is this iPhone's screen as its broadcast extension captures it.
+// Only the person can start one, from Show or Control Center. While it runs
+// xenon plays silence, since iOS would otherwise pause the app, and with it Go,
+// which sends the frames on.
+@Observable
+final class Broadcast {
+    private(set) var on = false // the extension is capturing
+    @ObservationIgnored private var link: BroadcastLink?
+    @ObservationIgnored private var asked: BroadcastLink.Ask? // told again to an extension that starts later
+    @ObservationIgnored private let audio = AVAudioEngine()
+    @ObservationIgnored private let silence = AVAudioPlayerNode()
+    @ObservationIgnored private let picker = RPSystemBroadcastPickerView()
+
+    init() {
+        picker.preferredExtension = Bundle.main.bundleIdentifier! + ".broadcast"
+        picker.showsMicrophoneButton = false
+        audio.attach(silence)
+        audio.connect(silence, to: audio.mainMixerNode, format: nil)
+        silence.volume = 0
+    }
+
+    // start waits for the extension, sending each frame it captures to sent.
+    func start(sent: @escaping (Data, Int64) -> Void) {
+        Thread { [self] in
+            guard let listening = try? BroadcastLink.listening() else { return }
+            while let link = listening.accept() {
+                DispatchQueue.main.async { self.linked(link) }
+                while let message = link.receive(), message.count > 8 {
+                    let micros = message.prefix(8).reduce(Int64(0)) { $0 << 8 | Int64($1) }
+                    sent(message.dropFirst(8), micros)
+                }
+                link.close()
+                DispatchQueue.main.async { self.unlinked(link) }
+            }
+        }.start()
+    }
+
+    // pick opens iOS's sheet that starts the broadcast.
+    @MainActor
+    func pick() {
+        (picker.subviews.first { $0 is UIButton } as? UIButton)?.sendActions(for: .touchUpInside)
+    }
+
+    // ask tells the extension what Go asks for, now or once it starts.
+    func ask(_ ask: BroadcastLink.Ask) {
+        if !ask.keyFrame {
+            asked = ask.stop ? nil : ask
+        }
+        if let link {
+            link.send(try! JSONEncoder().encode(ask))
+        }
+    }
+
+    private func linked(_ link: BroadcastLink) {
+        self.link = link
+        on = true
+        if let asked {
+            link.send(try! JSONEncoder().encode(asked))
+        }
+        stayAwake()
+    }
+
+    private func unlinked(_ link: BroadcastLink) {
+        guard self.link === link else { return }
+        self.link = nil
+        on = false
+        silence.stop()
+        audio.stop()
+    }
+
+    private func stayAwake() {
+        try? AVAudioSession.sharedInstance().setCategory(.playback, options: .mixWithOthers) // the person's music plays on
+        try? AVAudioSession.sharedInstance().setActive(true)
+        let format = audio.mainMixerNode.outputFormat(forBus: 0)
+        guard let second = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(format.sampleRate)), (try? audio.start()) != nil else { return }
+        second.frameLength = second.frameCapacity
+        silence.scheduleBuffer(second, at: nil, options: .loops)
+        silence.play()
+    }
+}

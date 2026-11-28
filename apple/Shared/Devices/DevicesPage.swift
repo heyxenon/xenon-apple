@@ -21,9 +21,7 @@ struct DevicesPage: View {
                         .font(.look(.headline))
                 }
             }
-            #if os(macOS)
             ThisScreen(device: device)
-            #endif
             Section {
                 ForEach(peers) { peer in
                     PeerRow(device: device, peer: peer)
@@ -43,8 +41,7 @@ struct DevicesPage: View {
     }
 }
 
-#if os(macOS)
-// Who watches this Mac's screen now, and who controls it, each with Stop.
+// Who watches this device's screen now, and who controls it, each with Stop.
 private struct ThisScreen: View {
     let device: Device
 
@@ -57,9 +54,7 @@ private struct ThisScreen: View {
     private var section: some View {
         Section {
             if !device.watchers.isEmpty {
-                LabeledContent(Words.Share.showingMac(device.watchers.formatted())) {
-                    Button(Words.Share.stopShowing, action: device.stopShowing)
-                }
+                showing
             }
             if !device.state.controlledBy.isEmpty {
                 LabeledContent(Words.Control.controlledBy(device.state.controlledBy)) {
@@ -68,8 +63,27 @@ private struct ThisScreen: View {
             }
         }
     }
+
+    // An iPhone shows its screen only once the person starts it.
+    @ViewBuilder private var showing: some View {
+        let watchers = device.watchers.formatted()
+        #if os(macOS)
+        LabeledContent(Words.Share.showingMac(watchers)) {
+            Button(Words.Share.stopShowing, action: device.stopShowing)
+        }
+        #else
+        if device.broadcast.on {
+            LabeledContent(Words.Share.showingPhone(watchers)) {
+                Button(Words.Share.stopShowing, action: device.stopShowing)
+            }
+        } else {
+            LabeledContent(Words.Share.showPhone(watchers)) {
+                Button(Words.Share.show, action: device.broadcast.pick)
+            }
+        }
+        #endif
+    }
 }
-#endif
 
 // Another device, with what this one can do with it.
 private struct PeerRow: View {
