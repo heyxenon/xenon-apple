@@ -22,8 +22,9 @@ final class Broadcast {
         silence.volume = 0
     }
 
-    // start waits for the extension, sending each frame it captures to sent.
-    func start(sent: @escaping (Data, Int64) -> Void) {
+    // start waits for the extension, sending each frame it captures to sent;
+    // ended hears each broadcast end, also one the person ended from iOS.
+    func start(sent: @escaping (Data, Int64) -> Void, ended: @escaping () -> Void) {
         Thread { [self] in
             guard let listening = try? BroadcastLink.listening() else { return }
             while let link = listening.accept() {
@@ -33,7 +34,10 @@ final class Broadcast {
                     sent(message.dropFirst(8), micros)
                 }
                 link.close()
-                DispatchQueue.main.async { self.unlinked(link) }
+                DispatchQueue.main.async {
+                    self.unlinked(link)
+                    ended()
+                }
             }
         }.start()
     }

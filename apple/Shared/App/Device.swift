@@ -115,7 +115,8 @@ final class Device: NSObject, BindHostProtocol {
         #if os(macOS)
         NotificationCenter.default.addObserver(self, selector: #selector(activated), name: NSApplication.didBecomeActiveNotification, object: nil)
         #else
-        broadcast.start { [weak self] in self?.xenon?.shareFrame($0, micros: $1) }
+        broadcast.start(sent: { [weak self] in self?.xenon?.shareFrame($0, micros: $1) },
+                        ended: { [weak self] in self?.stopShowing() }) // the watchers would otherwise keep a frozen picture
         #endif
         start()
     }
