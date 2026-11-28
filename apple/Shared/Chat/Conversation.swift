@@ -56,9 +56,8 @@ struct Conversation: View {
     // Reads the finished reply to VoiceOver.
     private func announceReply() {
         guard let entry = chat.entries.last, entry.author == "xenon" else { return }
-        let text = entry.parts.filter { $0.thought != true }.compactMap(\.text).joined()
-        guard !text.isEmpty else { return }
-        AccessibilityNotification.Announcement(String(replyText(text).characters)).post()
+        guard !entry.text.isEmpty else { return }
+        AccessibilityNotification.Announcement(String(replyText(entry.text).characters)).post()
     }
 
     // A stopped reply already says the turn stopped.
@@ -255,14 +254,8 @@ private struct TurnEnd: View {
                 Label(Words.Chat.stopped, image: "stop")
                     .foregroundStyle(Look.quiet)
             case .away:
-                Group {
-                    if turn.device.isEmpty {
-                        Label(Words.Chat.awayUnknown, image: "offline")
-                    } else {
-                        Label(Words.Chat.away(turn.device), image: "offline")
-                    }
-                }
-                .foregroundStyle(Look.quiet)
+                Label(turn.device.isEmpty ? Words.Chat.awayUnknown : Words.Chat.away(turn.device), image: "offline")
+                    .foregroundStyle(Look.quiet)
             case .running, .done:
                 EmptyView()
             }

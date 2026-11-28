@@ -41,6 +41,7 @@ targetTemplates:
       path: build/Info-${target_name}.plist
       properties:
         CFBundleDisplayName: $(APP_DISPLAY_NAME)
+        CFBundleName: $(APP_DISPLAY_NAME) # the Mac's menu bar shows this, so it's lower-case too
         CFBundleVersion: $(CURRENT_PROJECT_VERSION) # each TestFlight upload needs a higher one
         # macOS and iOS show this when xenon first reaches a device on the local network.
         NSLocalNetworkUsageDescription: xenon connects straight to your other devices on this network, so their screens and control stay quick.

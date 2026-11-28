@@ -16,7 +16,7 @@ final class Sharing: NSObject, SCStreamOutput, SCStreamDelegate {
     // from its menu bar; stop doesn't call it.
     init(longest: Int, bitrate: Int, sent: @escaping (Data, Int64) -> Void, stopped: @escaping () -> Void) async throws {
         guard let display = try await SCShareableContent.current.displays.first(where: { $0.displayID == CGMainDisplayID() }) else {
-            throw NSError(domain: "xenon", code: 1, userInfo: [NSLocalizedDescriptionKey: "This Mac's screen can't be found; try again."])
+            throw ToolError("This Mac's screen can't be found; try again.")
         }
         let filter = SCContentFilter(display: display, excludingWindows: [])
         let shown = SCShareableContent.info(for: filter)
