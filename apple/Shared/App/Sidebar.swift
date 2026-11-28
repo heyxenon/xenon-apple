@@ -6,8 +6,8 @@ enum Page: Hashable {
     case chat(String)
 }
 
-// xenon's name, then the chats, updated last first, with the settings pages
-// pinned at the bottom.
+// The chats, updated last first, with the settings pages pinned at the
+// bottom.
 struct Sidebar: View {
     let device: Device
     @Binding var page: Page?
@@ -23,12 +23,6 @@ struct Sidebar: View {
 
     var body: some View {
         List(selection: $page) {
-            HStack(spacing: Look.Space.s) {
-                Mark(size: 28, draws: true)
-                Text(Words.App.name)
-                    .font(.look(.headline))
-            }
-            .accessibilityElement(children: .combine)
             Section(Words.Chat.list) {
                 ForEach(device.chats.list) { chat in
                     NavigationLink(value: Page.chat(chat.id)) {
