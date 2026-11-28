@@ -11,6 +11,16 @@ struct ModelPage: View {
 
     var body: some View {
         Form {
+            Section {
+                Picker(Words.Model.runsOn, selection: $tab) {
+                    Text(thisDeviceName).tag(Tab.here)
+                    Text(Words.Model.anotherDevice).tag(Tab.another)
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+            }
+            .listRowBackground(Color.clear)
+            .listRowInsets(EdgeInsets())
             switch tab {
             case .here:
                 ThisDevice(device: device)
@@ -22,17 +32,6 @@ struct ModelPage: View {
         }
         .formStyle(.grouped)
         .navigationTitle(Words.Model.label)
-        .toolbar {
-            ToolbarItem(placement: .principal) {
-                Picker(Words.Model.runsOn, selection: $tab) {
-                    Text(thisDeviceName).tag(Tab.here)
-                    Text(Words.Model.anotherDevice).tag(Tab.another)
-                }
-                .pickerStyle(.segmented)
-                .labelsHidden()
-                .fixedSize()
-            }
-        }
         .onAppear { tab = device.thinkOn == nil ? .here : .another }
         .task {
             _ = await device.models() // for the models' names
