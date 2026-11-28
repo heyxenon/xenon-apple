@@ -13,6 +13,7 @@ struct WatchView: View {
     var body: some View {
         ZStack(alignment: .bottom) {
             Look.video
+                .ignoresSafeArea() // else the iPhone's status bar sits on a white band
             // A new picture for each watch, so nothing of the last one shows.
             Picture(device: device)
                 .id(device.watched)
