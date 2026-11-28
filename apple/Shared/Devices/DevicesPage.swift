@@ -6,12 +6,27 @@ struct DevicesPage: View {
     let device: Device
 
     private var peers: [Device.Peer] { device.peers }
+    private let saidRow = "said"
 
     var body: some View {
+        ScrollViewReader { page in
+            form
+                // What a button far down the page says shows at its top.
+                .onChange(of: device.said) { _, said in
+                    if said != nil {
+                        page.scrollTo(saidRow)
+                    }
+                }
+        }
+        .navigationTitle(Words.Devices.title)
+    }
+
+    private var form: some View {
         Form {
             if let said = device.said {
                 Section {
                     Label(said, image: "info")
+                        .id(saidRow)
                 }
             }
             Section {
@@ -39,7 +54,6 @@ struct DevicesPage: View {
             LeaveNetwork(alone: peers.isEmpty, leave: device.leave)
         }
         .formStyle(.grouped)
-        .navigationTitle(Words.Devices.title)
     }
 }
 
