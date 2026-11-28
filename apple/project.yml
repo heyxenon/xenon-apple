@@ -1,7 +1,7 @@
 name: Xenon
 options:
   bundleIdPrefix: dev.xenon
-  deploymentTarget: { iOS: "17.0", macOS: "15.0" }
+  deploymentTarget: { iOS: "17.0", macOS: "15.0", watchOS: "10.0" }
 configs:
   Debug: debug
   Release: release
@@ -22,7 +22,8 @@ targetTemplates:
     sources: [Shared]
     # common/generate rewrites only what changed, so Xcode recompiles only after a change in common/.
     preBuildScripts:
-      - name: Write the look, icons, words, logo and font
+      - &generate
+        name: Write the look, icons, words, logo and font
         script: cd "$SRCROOT/../common/generate" && PATH="$PATH:/usr/local/go/bin:/opt/homebrew/bin" go run .
         basedOnDependencyAnalysis: false
     dependencies:
@@ -80,6 +81,8 @@ targets:
   XenonPhone:
     platform: iOS
     templates: [App]
+    dependencies:
+      - target: XenonWatch
     info:
       properties:
         UILaunchScreen: {}
@@ -104,3 +107,42 @@ targets:
         APP_DISPLAY_NAME: xenon
         PRODUCT_MODULE_NAME: XenonApp
         PRODUCT_BUNDLE_IDENTIFIER: dev.xenon.ios # dev.xenon.phone belongs to another Apple team
+  # The Apple Watch's app, the iPhone app's companion. Go can't build for
+  # watchOS, so it runs a small Rust core of its own; build-watch-core.sh
+  # builds it into Vendor.
+  XenonWatch:
+    type: application
+    platform: watchOS
+    sources:
+      - Watch
+      - Shared/App/Word.swift
+      - Shared/FirstRun/Mark.swift
+      - Shared/FirstRun/Splash.swift
+      # Written by common/generate on the first build.
+      - { path: Shared/Design/Look.swift, optional: true }
+      - { path: Shared/Design/Words.swift, optional: true }
+      - { path: Shared/Words.xcstrings, optional: true }
+      - { path: Shared/Assets.xcassets, optional: true }
+      # Written by build-watch-core.sh, with the core it calls.
+      - { path: Vendor/xenon_watch.swift, optional: true }
+    preBuildScripts: [*generate]
+    dependencies:
+      - framework: Vendor/XenonWatch.xcframework
+        embed: false
+      - package: Valet
+    entitlements:
+      path: build/XenonWatch.entitlements
+      properties:
+        keychain-access-groups: [$(AppIdentifierPrefix)dev.xenon]
+    info:
+      path: build/Info-XenonWatch.plist
+      properties:
+        CFBundleDisplayName: xenon
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        WKApplication: true
+        WKCompanionAppBundleIdentifier: dev.xenon.ios
+        WKRunsIndependentlyOfCompanionApp: true # it joins the network itself
+    settings:
+      base:
+        PRODUCT_NAME: XenonWatch
+        PRODUCT_BUNDLE_IDENTIFIER: dev.xenon.ios.watchkitapp
