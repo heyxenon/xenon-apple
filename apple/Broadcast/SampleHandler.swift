@@ -22,16 +22,17 @@ final class SampleHandler: RPBroadcastSampleHandler {
                 guard let ask = try? JSONDecoder().decode(BroadcastLink.Ask.self, from: message) else { continue }
                 queue.async { self.hear(ask) }
             }
-            finish(Words.Share.nobodyWatching) // the app closed the link, or quit
+            finish(Words.Share.openXenon) // xenon quit
         }.start()
     }
 
     override func broadcastFinished() {
-        link?.close()
-        queue.async { [self] in
+        queue.sync {
+            finished = true // the link closing below isn't xenon quitting
             encoder?.stop()
             encoder = nil
         }
+        link?.close()
     }
 
     override func processSampleBuffer(_ sample: CMSampleBuffer, with type: RPSampleBufferType) {
