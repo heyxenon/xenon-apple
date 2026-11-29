@@ -6,6 +6,7 @@ struct ChatView: View {
     let gate: Gate
     let status: String? // that nothing answers, or that the device thought on is offline
     let needsModel: Bool
+    let shownName: (String) -> String // what people call a device, as Devices shows it
     let chooseModel: () -> Void
 
     private var chat: OpenChat { chats.open }
@@ -50,7 +51,7 @@ struct ChatView: View {
         } else {
             // One view per chat, so scroll position and turn state don't
             // carry over.
-            Conversation(chat: chat, thisDevice: chats.thisDevice, shownName: chats.shownName)
+            Conversation(chat: chat, thisDevice: chats.thisDevice, shownName: shownName)
                 .id(ObjectIdentifier(chat))
         }
     }

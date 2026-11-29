@@ -346,7 +346,6 @@ final class Device: NSObject, BindHostProtocol {
                 link = nil
                 name = (try? JSONSerialization.jsonObject(with: body) as? [String: Any])?["Name"] as? String
                 chats.thisDevice = name ?? ""
-                chats.shownName = { [weak self] in self?.shownName(of: $0) ?? $0 }
             case "peers":
                 peers = (try? JSONDecoder().decode([Peer].self, from: body)) ?? []
             case "sources":
