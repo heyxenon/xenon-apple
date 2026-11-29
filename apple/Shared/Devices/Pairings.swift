@@ -25,11 +25,13 @@ struct Pairings: View {
     }
 
     // A device that is this one's keyboard. It forgets this device itself,
-    // so it has to be online for Forget.
+    // so it has to be online for Forget. A Linux one needs no name: this
+    // device connects to it, so it knows which one it is.
     private func controlling(_ row: Device.Row) -> some View {
         let this = device.name ?? ""
+        let linux = device.peers.first { $0.name == row.device }?.state.platform == "linux"
         return Pairing(row: row, canForget: row.online,
-                       ask: Ask(title: thisBluetoothName, field: Words.Pair.nameShort, help: Words.Pair.nameHere),
+                       ask: linux ? nil : Ask(title: thisBluetoothName, field: Words.Pair.nameShort, help: Words.Pair.nameHere),
                        busy: busyThroughThis(row.busy),
                        pair: { device.pair(this, $0, buddy: row.device) },
                        forget: { device.forget(this, buddy: row.device) })
@@ -53,11 +55,11 @@ private struct Ask {
     let help: String
 }
 
-// One pairing, with Pair or Forget.
+// One pairing, with Pair or Forget; Pair asks for a name unless ask is nil.
 private struct Pairing: View {
     let row: Device.Row
     let canForget: Bool
-    let ask: Ask
+    let ask: Ask?
     let busy: String
     let pair: (String) -> Void
     let forget: () -> Void
@@ -73,7 +75,7 @@ private struct Pairing: View {
                 if canForget {
                     Button(Words.Control.forget, action: forget)
                 }
-            } else if row.online {
+            } else if row.online, let ask {
                 Button(Words.Control.pair) {
                     bluetooth = ""
                     asking = true
@@ -85,6 +87,8 @@ private struct Pairing: View {
                 } message: {
                     Text(ask.help)
                 }
+            } else if row.online {
+                Button(Words.Control.pair) { pair("") }
             }
         }
         if !row.busy.isEmpty {
