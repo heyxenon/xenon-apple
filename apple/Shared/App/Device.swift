@@ -92,6 +92,7 @@ final class Device: NSObject, BindHostProtocol {
     let gate = Gate()
     @ObservationIgnored weak var player: Player? // the remote's, for frame to feed
     @ObservationIgnored private(set) var xenon: BindXenon?
+    @ObservationIgnored private var runningTools: [String: Task<Void, Never>] = [:] // the tool calls under way, by id
     var knownModels: [Provider] = [] // read once from "models"
     private let pressing = DispatchQueue(label: "xenon-press")
     @ObservationIgnored @MainActor private lazy var signInPage = SignInPage()
@@ -127,7 +128,7 @@ final class Device: NSObject, BindHostProtocol {
             "dir": Device.folder.appending(path: "network").path,
             "hostname": hostname,
             "label": label,
-            "kind": kind,
+            "kind": thisDeviceKind,
             "platform": platform,
             "zone": TimeZone.current.identifier,
             "tools": Tools.names,
@@ -299,11 +300,13 @@ final class Device: NSObject, BindHostProtocol {
         }
     }
 
-    // Go also asks "allow" this way, though it isn't a tool.
+    // Go also asks "allow" this way, though it isn't a tool. Cancelling the
+    // call's task stops it.
     private func runTool(_ body: Data) {
         guard let call = try? JSONSerialization.jsonObject(with: body) as? [String: Any],
               let id = call["id"] as? String, let name = call["name"] as? String else { return }
-        Task { @MainActor in
+        runningTools[id] = Task { @MainActor in
+            defer { runningTools[id] = nil }
             var answer: [String: Any] = ["id": id]
             do {
                 if name == "allow" {
@@ -361,11 +364,12 @@ final class Device: NSObject, BindHostProtocol {
                     said = released?["why"].map(Word.say) ?? Words.Control.ended
                 }
             case "unwatched":
-                if let device = watched, device == (try? JSONDecoder().decode([String: String].self, from: body))?["device"] {
+                let ended = try? JSONDecoder().decode([String: String].self, from: body)
+                if let device = watched, device == ended?["device"] {
                     // A watch that ends before its first frame failed, and said why;
                     // a later note, such as about control, isn't why it ended.
                     let failed = picturing ? nil : said
-                    watchEnded = failed ?? Words.Watching.ended(device)
+                    watchEnded = failed ?? ended?["error"].map(Word.say) ?? Words.Watching.ended(device)
                     watched = nil
                 }
             case "encode":
@@ -384,6 +388,8 @@ final class Device: NSObject, BindHostProtocol {
                 chats.onEvent(topic ?? "", body)
             case "tool":
                 runTool(body)
+            case "cancel_tool": // nothing waits for the call's result any more, as when its turn was stopped
+                if let id = (try? JSONDecoder().decode([String: String].self, from: body))?["id"] { runningTools[id]?.cancel() }
             default:
                 break
             }
@@ -399,12 +405,13 @@ private struct WatchOpened: Decodable {
 #if os(macOS)
 private let hostname = (Host.current().localizedName ?? "mac").lowercased().filter { $0.isLetter || $0.isNumber || $0 == " " }.replacingOccurrences(of: " ", with: "-")
 private let label = Host.current().localizedName ?? "Mac"
-private let kind = "laptop"
+let thisDeviceKind = "laptop"
 private let platform = "macos"
 #else
-private let hostname = "iphone"
+private let onIpad = UIDevice.current.userInterfaceIdiom == .pad
+private let hostname = onIpad ? "ipad" : "iphone"
 private let label = UIDevice.current.name
-private let kind = "phone"
+let thisDeviceKind = onIpad ? "tablet" : "phone"
 private let platform = "ios"
 #endif
 
