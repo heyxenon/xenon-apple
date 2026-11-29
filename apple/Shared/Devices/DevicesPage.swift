@@ -112,7 +112,7 @@ private struct PeerRow: View {
             }
             .accessibilityElement(children: .combine)
             Spacer(minLength: Look.Space.s)
-            ControlButton(device: device, peer: peer)
+            PeerActions(device: device, peer: peer)
         }
     }
 
@@ -122,18 +122,24 @@ private struct PeerRow: View {
     }
 }
 
-// Control: peer's screen opens here and this device takes control, for an
-// online device that shares its screen or can be pressed on. One that can't
-// be pressed on, such as an iPhone with no keyboard paired, is only watched.
-private struct ControlButton: View {
+// Watch opens an online device's screen here, and Control also takes control
+// of it when something can press on it.
+private struct PeerActions: View {
     let device: Device
     let peer: Device.Peer
 
     var body: some View {
-        if device.remote == nil && peer.online && (device.canSee(peer) || device.pressable(peer)) {
-            Button(device.pressable(peer) ? Words.Control.take : Words.Control.watch) { device.take(peer) }
-                .buttonStyle(.bordered)
-                .controlSize(.small)
+        if device.remote == nil && peer.online {
+            HStack(spacing: Look.Space.s) {
+                if device.canSee(peer) {
+                    Button(Words.Control.watch) { device.watch(peer.name) }
+                }
+                if device.pressable(peer) {
+                    Button(Words.Control.take) { device.take(peer) }
+                }
+            }
+            .buttonStyle(.bordered)
+            .controlSize(.small)
         }
     }
 }
