@@ -71,6 +71,8 @@ final class Chats {
     // Together they tell which chat offers Continue.
     @ObservationIgnored var gate: Gate?
     @ObservationIgnored var thisDevice = ""
+    // What people call a device, as Devices shows it.
+    @ObservationIgnored var shownName: (String) -> String = { $0 }
     // Each chat's last message that failed to send, a new chat's under "",
     // resent with the same ID so no device answers it twice.
     @ObservationIgnored private var unsent: [String: Queued] = [:]

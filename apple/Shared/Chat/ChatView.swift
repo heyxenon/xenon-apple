@@ -50,7 +50,7 @@ struct ChatView: View {
         } else {
             // One view per chat, so scroll position and turn state don't
             // carry over.
-            Conversation(chat: chat, thisDevice: chats.thisDevice)
+            Conversation(chat: chat, thisDevice: chats.thisDevice, shownName: chats.shownName)
                 .id(ObjectIdentifier(chat))
         }
     }

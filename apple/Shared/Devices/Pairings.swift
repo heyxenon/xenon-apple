@@ -30,7 +30,7 @@ struct Pairings: View {
         let this = device.name ?? ""
         return Pairing(row: row, canForget: row.online,
                        ask: Ask(title: thisBluetoothName, field: Words.Pair.nameShort, help: Words.Pair.nameHere),
-                       busy: busyThroughThis(row.busy),
+                       busy: busyThroughThis(device.shownName(of: row.busy)),
                        pair: { device.pair(this, $0, buddy: row.device) },
                        forget: { device.forget(this, buddy: row.device) })
     }
@@ -38,8 +38,8 @@ struct Pairings: View {
     // A device this one is the keyboard of.
     private func controlled(_ row: Device.Row) -> some View {
         Pairing(row: row, canForget: true,
-                ask: Ask(title: Words.Pair.title(row.device), field: Words.Pair.name, help: Words.Pair.nameOn(row.device)),
-                busy: Words.Control.busy(row.busy),
+                ask: Ask(title: Words.Pair.title(device.shownName(of: row.device)), field: Words.Pair.name, help: Words.Pair.nameOn(device.shownName(of: row.device))),
+                busy: Words.Control.busy(device.shownName(of: row.busy)),
                 pair: { device.pair(row.device, $0) },
                 forget: { device.forget(row.device) })
     }

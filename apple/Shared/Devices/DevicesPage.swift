@@ -32,7 +32,7 @@ struct DevicesPage: View {
             Section {
                 HStack(spacing: Look.Space.m) {
                     DeviceBadge(icon: thisDeviceIcon, online: true)
-                    Text(Words.Devices.this(device.name ?? ""))
+                    Text(Words.Devices.this(device.state.label.isEmpty ? device.name ?? "" : device.state.label))
                         .font(.look(.headline))
                 }
             }
@@ -77,7 +77,7 @@ private struct ThisScreen: View {
                 }
             }
             if !device.state.controlledBy.isEmpty {
-                LabeledContent(Words.Control.controlledBy(device.state.controlledBy)) {
+                LabeledContent(Words.Control.controlledBy(device.shownName(of: device.state.controlledBy))) {
                     Button(Words.Common.stop, action: device.stopControl)
                 }
             }
