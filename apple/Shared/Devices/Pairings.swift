@@ -28,7 +28,7 @@ struct Pairings: View {
     // so it has to be online for Forget.
     private func controlling(_ row: Device.Row) -> some View {
         let this = device.name ?? ""
-        return Pairing(row: row, canForget: row.online,
+        return Pairing(row: row, name: device.shownName(of: row.device), canForget: row.online,
                        ask: Ask(title: thisBluetoothName, field: Words.Pair.nameShort, help: Words.Pair.nameHere),
                        busy: busyThroughThis(device.shownName(of: row.busy)),
                        pair: { device.pair(this, $0, buddy: row.device) },
@@ -37,7 +37,7 @@ struct Pairings: View {
 
     // A device this one is the keyboard of.
     private func controlled(_ row: Device.Row) -> some View {
-        Pairing(row: row, canForget: true,
+        Pairing(row: row, name: device.shownName(of: row.device), canForget: true,
                 ask: Ask(title: Words.Pair.title(device.shownName(of: row.device)), field: Words.Pair.name, help: Words.Pair.nameOn(device.shownName(of: row.device))),
                 busy: Words.Control.busy(device.shownName(of: row.busy)),
                 pair: { device.pair(row.device, $0) },
@@ -56,6 +56,7 @@ private struct Ask {
 // One pairing, with Pair or Forget.
 private struct Pairing: View {
     let row: Device.Row
+    let name: String // the device's, as people call it
     let canForget: Bool
     let ask: Ask
     let busy: String
@@ -66,7 +67,7 @@ private struct Pairing: View {
 
     var body: some View {
         HStack {
-            Text(row.device).foregroundStyle(row.online ? Look.ink : Look.quiet)
+            Text(name).foregroundStyle(row.online ? Look.ink : Look.quiet)
             Spacer(minLength: Look.Space.s)
             if row.paired {
                 Text(Words.Control.paired).foregroundStyle(Look.quiet)
