@@ -3,16 +3,35 @@ import AppKit
 
 // Access is something a tool can't run without. On the Mac it's a switch in
 // System Settings.
-enum Access {
+enum Access: CaseIterable {
     case accessibility, screenRecording
 
-    // what names it for the person, as in "xenon needs Accessibility".
+    // The model reads this in a tool's error, so it stays in English.
     var what: String {
         switch self {
         case .accessibility: "Accessibility"
         case .screenRecording: "Screen Recording"
         }
     }
+
+    var needs: String { Words.Access.needs }
+
+    var title: String {
+        switch self {
+        case .accessibility: Words.Permissions.clickAndType
+        case .screenRecording: Words.Permissions.screenRecording
+        }
+    }
+
+    var icon: String {
+        switch self {
+        case .accessibility: "control"
+        case .screenRecording: "screen"
+        }
+    }
+
+    // macOS applies Screen Recording only once xenon starts again.
+    var needsRelaunch: Bool { self == .screenRecording }
 
     var granted: Bool {
         switch self {
@@ -45,10 +64,10 @@ import UIKit
 
 // Access is something a tool can't run without. On iPhone it's a permission,
 // asked for in the system dialog.
-enum Access {
+enum Access: CaseIterable {
     case calendar, reminders, contacts, location
 
-    // what names it for the person, as in "xenon needs your calendar".
+    // The model reads this in a tool's error, so it stays in English.
     var what: String {
         switch self {
         case .calendar: "your calendar"
@@ -57,6 +76,28 @@ enum Access {
         case .location: "your location"
         }
     }
+
+    var needs: String {
+        switch self {
+        case .calendar: Words.Access.needsCalendar
+        case .reminders: Words.Access.needsReminders
+        case .contacts: Words.Access.needsContacts
+        case .location: Words.Access.needsLocation
+        }
+    }
+
+    var title: String {
+        switch self {
+        case .calendar: Words.Permissions.calendar
+        case .reminders: Words.Permissions.reminders
+        case .contacts: Words.Permissions.contacts
+        case .location: Words.Permissions.location
+        }
+    }
+
+    var icon: String { "permissions" }
+
+    var needsRelaunch: Bool { false }
 
     var granted: Bool {
         switch self {

@@ -14,7 +14,7 @@ struct AddEvent: Tool {
             throw ToolError("start must look like 2026-11-02 15:30.")
         }
         let minutes = args["minutes"] as? Int ?? 60
-        guard await allowed("Add “\(title)” to the calendar at \(localTime.string(from: start)), for \(minutes) minutes?") else {
+        guard await allowed(Words.Tools.addEventAsk(minutes, title, localTime.string(from: start))) else {
             throw ToolError("The person didn't allow the event.")
         }
         let store = EKEventStore()

@@ -11,7 +11,7 @@ struct RunShortcut: Tool {
         guard let shortcut = args["name"] as? String else {
             throw ToolError("name is missing.")
         }
-        guard await allowed("Run the shortcut “\(shortcut)”?") else {
+        guard await allowed(Words.Tools.runShortcutAsk(shortcut)) else {
             throw ToolError("The person didn't allow the shortcut “\(shortcut)”.")
         }
         let files = FileManager.default
@@ -66,7 +66,7 @@ struct RunShortcut: Tool {
         let id = UUID()
         Self.running = id
         defer { Self.running = nil }
-        guard await allowed("Run the shortcut “\(shortcut)”?") else {
+        guard await allowed(Words.Tools.runShortcutAsk(shortcut)) else {
             throw ToolError("The person didn't allow the shortcut “\(shortcut)”.")
         }
         var query = [URLQueryItem(name: "name", value: shortcut)]

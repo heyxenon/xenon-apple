@@ -7,8 +7,8 @@ func allowed(_ question: String) async -> Bool {
     NSApp.activate()
     let alert = NSAlert()
     alert.messageText = question
-    alert.addButton(withTitle: "Allow")
-    alert.addButton(withTitle: "Don't Allow")
+    alert.addButton(withTitle: Words.Common.allow)
+    alert.addButton(withTitle: Words.Common.dontAllow)
     return alert.runModal() == .alertFirstButtonReturn
 }
 #else
@@ -27,8 +27,8 @@ func allowed(_ question: String) async -> Bool {
     guard let screen = top, !(screen is UIAlertController) else { return false }
     return await withCheckedContinuation { answer in
         let alert = UIAlertController(title: question, message: nil, preferredStyle: .alert)
-        alert.addAction(UIAlertAction(title: "Allow", style: .default) { _ in answer.resume(returning: true) })
-        alert.addAction(UIAlertAction(title: "Don't Allow", style: .cancel) { _ in answer.resume(returning: false) })
+        alert.addAction(UIAlertAction(title: Words.Common.allow, style: .default) { _ in answer.resume(returning: true) })
+        alert.addAction(UIAlertAction(title: Words.Common.dontAllow, style: .cancel) { _ in answer.resume(returning: false) })
         screen.present(alert, animated: true)
     }
 }

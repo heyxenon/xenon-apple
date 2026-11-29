@@ -24,7 +24,7 @@ final class Gate: NSObject, UNUserNotificationCenterDelegate {
             if inFront {
                 await lacking[0].ask()
             } else {
-                await notify("xenon needs \(what)")
+                await notify(lacking[0].needs)
             }
         }
         throw ToolError("xenon needs \(what). Ask the person to allow it, then tap Continue.")

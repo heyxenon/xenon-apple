@@ -1,14 +1,14 @@
 import ScreenCaptureKit
 import VideoToolbox
 
-// Sharing captures the main display while this Mac shares its screen, and
-// encodes it as H.264 while Go asks for frames. Capture and encoding run on
-// one queue; sent gets each frame on VideoToolbox's thread, one at a time.
+// Sharing captures the main display and encodes it as H.264 while Go asks
+// for frames. Capture and encoding run on one queue; sent gets each frame on
+// VideoToolbox's thread, one at a time.
 final class Sharing: NSObject, SCStreamOutput, SCStreamDelegate {
-    private static let longest: CGFloat = 1920 // pixels on the long side
+    private static let sizes = [1920, 1280, 960, 640] // the long sides it captures at, largest first
     private static let framesPerSecond = 30
-    private static let bitRate = 8_000_000
     private static let keyFrameSeconds = 2 // at least this often, so a watcher that lost the picture gets it back
+    let longest: Int // pixels on the long side
     private let queue = DispatchQueue(label: "xenon-share")
     private let width, height: Int
     private let sent: (Data, Int64) -> Void
@@ -17,23 +17,29 @@ final class Sharing: NSObject, SCStreamOutput, SCStreamDelegate {
     private var session: VTCompressionSession?
     private var last: CVImageBuffer? // sent again as a key frame: a still screen sends no new one
 
-    // init starts capturing, or throws ScreenCaptureKit's error. sent gets
-    // each frame in Annex B with when it was encoded, in microseconds.
-    // stopped is called on the main queue when macOS ends the capture, e.g.
-    // from its menu bar; stop doesn't call it.
-    init(sent: @escaping (Data, Int64) -> Void, stopped: @escaping () -> Void) async throws {
-        guard let display = try await SCShareableContent.current.displays.first(where: { $0.displayID == CGMainDisplayID() }) else {
-            throw NSError(domain: "xenon", code: 1, userInfo: [NSLocalizedDescriptionKey: "This Mac's screen can't be found; try again."])
-        }
-        let filter = SCContentFilter(display: display, excludingWindows: [])
+    // The largest size it captures at that fits a watcher's largest picture,
+    // or the largest of all when none said.
+    static func longest(fitting size: Int?) -> Int {
+        guard let size, size > 0 else { return sizes[0] }
+        return sizes.first { $0 <= size } ?? sizes.last!
+    }
+
+    // init starts capturing and encoding at bitrate, or throws why it can't.
+    // sent gets each frame in Annex B with when it was encoded, in
+    // microseconds. stopped is called on the main queue when macOS ends the
+    // capture, e.g. from its menu bar; stop doesn't call it.
+    init(longest: Int, bitrate: Int, sent: @escaping (Data, Int64) -> Void, stopped: @escaping () -> Void) async throws {
+        let filter = SCContentFilter(display: try await Self.mainDisplay(), excludingWindows: [])
         let shown = SCShareableContent.info(for: filter)
         let points = shown.contentRect.size
-        let scale = min(CGFloat(shown.pointPixelScale), Self.longest / max(points.width, points.height))
+        let scale = min(CGFloat(shown.pointPixelScale), CGFloat(longest) / max(points.width, points.height))
         width = Int(points.width * scale / 2) * 2 // H.264 wants even sizes
         height = Int(points.height * scale / 2) * 2
+        self.longest = longest
         self.sent = sent
         self.stopped = stopped
         super.init()
+        session = makeSession(bitrate: bitrate)
         let settings = SCStreamConfiguration()
         settings.width = width
         settings.height = height
@@ -45,12 +51,25 @@ final class Sharing: NSObject, SCStreamOutput, SCStreamDelegate {
         self.stream = stream
     }
 
-    // encode starts or stops encoding what is captured, as Go asks while
-    // anyone watches.
-    func encode(_ on: Bool) {
+    // mainDisplay is the display to capture, or why it can't be.
+    private static func mainDisplay() async throws -> SCDisplay {
+        let content: SCShareableContent
+        do {
+            content = try await SCShareableContent.current
+        } catch let error as SCStreamError where error.code == .userDeclined {
+            // macOS words this in terms of its own internals.
+            throw ToolError(Words.Share.screenRecordingOff)
+        }
+        guard let display = content.displays.first(where: { $0.displayID == CGMainDisplayID() }) else {
+            throw ToolError("This Mac's screen can't be found; try again.")
+        }
+        return display
+    }
+
+    // retune aims the encoder at the bitrate the slowest watcher carries.
+    func retune(_ bitrate: Int) {
         queue.async { [self] in
-            if let session { VTCompressionSessionInvalidate(session) }
-            session = on ? makeSession() : nil
+            if let session { VTSessionSetProperty(session, key: kVTCompressionPropertyKey_AverageBitRate, value: bitrate as CFNumber) }
         }
     }
 
@@ -65,7 +84,10 @@ final class Sharing: NSObject, SCStreamOutput, SCStreamDelegate {
     // stop ends the capture and the encoding.
     func stop() {
         stream?.stopCapture()
-        encode(false)
+        queue.async { [self] in
+            if let session { VTCompressionSessionInvalidate(session) }
+            session = nil
+        }
     }
 
     func stream(_ stream: SCStream, didStopWithError error: Error) {
@@ -95,7 +117,7 @@ final class Sharing: NSObject, SCStreamOutput, SCStreamDelegate {
     // makeSession makes an encoder for watching live: constrained baseline,
     // each frame out as soon as it is in, and no more than 2 s between key
     // frames. It is nil when VideoToolbox can't make one.
-    private func makeSession() -> VTCompressionSession? {
+    private func makeSession(bitrate: Int) -> VTCompressionSession? {
         var made: VTCompressionSession?
         let lowLatency = [kVTVideoEncoderSpecification_EnableLowLatencyRateControl: true] as CFDictionary
         VTCompressionSessionCreate(allocator: nil, width: Int32(width), height: Int32(height), codecType: kCMVideoCodecType_H264,
@@ -108,7 +130,7 @@ final class Sharing: NSObject, SCStreamOutput, SCStreamDelegate {
                 kVTCompressionPropertyKey_AllowFrameReordering: false,
                 kVTCompressionPropertyKey_MaxKeyFrameIntervalDuration: Self.keyFrameSeconds,
                 kVTCompressionPropertyKey_ExpectedFrameRate: Self.framesPerSecond,
-                kVTCompressionPropertyKey_AverageBitRate: Self.bitRate,
+                kVTCompressionPropertyKey_AverageBitRate: bitrate,
             ] as CFDictionary)
         }
         return made

@@ -43,6 +43,8 @@ targetTemplates:
       path: build/Info-${target_name}.plist
       properties:
         CFBundleDisplayName: $(APP_DISPLAY_NAME)
+        CFBundleName: $(APP_DISPLAY_NAME) # the Mac's menu bar shows this, so it's lower-case too
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION) # each TestFlight upload needs a higher one
         # macOS and iOS show this when xenon first reaches a device on the local network.
         NSLocalNetworkUsageDescription: xenon connects straight to your other devices on this network, so their screens and control stay quick.
 targets:
@@ -58,6 +60,7 @@ targets:
     info:
       properties:
         NSBluetoothAlwaysUsageDescription: xenon makes this Mac a keyboard and mouse for another of your devices when you ask it to.
+        ATSApplicationFontsPath: .
     settings:
       base:
         PRODUCT_NAME: Xenon
@@ -78,6 +81,12 @@ targets:
     info:
       properties:
         UILaunchScreen: {}
+        UISupportedInterfaceOrientations: # all four, which iPad multitasking needs
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationPortraitUpsideDown
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        UIAppFonts: [Inter.ttf]
         UIBackgroundModes: [audio] # the picture in the corner over other apps plays only with audio on
         # The Shortcuts app calls back to xenon://shortcut/… with a shortcut's text.
         CFBundleURLTypes:
@@ -86,9 +95,10 @@ targets:
         NSRemindersFullAccessUsageDescription: xenon reads and adds reminders when you ask.
         NSContactsUsageDescription: xenon finds people when you ask.
         NSLocationWhenInUseUsageDescription: xenon tells you where you are when you ask.
+        ITSAppUsesNonExemptEncryption: false # only the standard encryption of TLS and WireGuard
     settings:
       base:
         PRODUCT_NAME: Xenon
         APP_DISPLAY_NAME: xenon
         PRODUCT_MODULE_NAME: XenonApp
-        PRODUCT_BUNDLE_IDENTIFIER: dev.xenon.phone
+        PRODUCT_BUNDLE_IDENTIFIER: dev.xenon.ios # dev.xenon.phone belongs to another Apple team

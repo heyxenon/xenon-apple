@@ -1,0 +1,96 @@
+import SwiftUI
+#if os(macOS)
+import AppKit
+#endif
+
+@main
+struct XenonApp: App {
+    @State private var device = Device()
+    #if os(macOS)
+    @NSApplicationDelegateAdaptor private var delegate: Delegate
+    #endif
+
+    #if os(macOS)
+    // On the Mac, xenon keeps running in the menu bar after its window closes.
+    var body: some Scene {
+        // A Window, not a WindowGroup, so Open brings back the one window.
+        Window(Words.App.name, id: "xenon") {
+            MainView(device: device)
+        }
+        .defaultSize(width: 900, height: 640)
+        .commands {
+            CommandGroup(replacing: .newItem) {
+                NewChatCommand()
+            }
+        }
+        MenuBarExtra {
+            MenuBarItems(device: device)
+        } label: {
+            MenuBarLabel(device: device)
+        }
+    }
+    #else
+    var body: some Scene {
+        WindowGroup {
+            MainView(device: device)
+                .onOpenURL(perform: RunShortcut.returned)
+        }
+    }
+    #endif
+}
+
+#if os(macOS)
+// The other devices reach this Mac only while xenon runs, so it outlives its
+// window, starts hidden at login and asks before quitting.
+final class Delegate: NSObject, NSApplicationDelegate {
+    static var reopening = false // set when xenon quits to start again
+
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
+        false
+    }
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        let launch = NSAppleEventManager.shared().currentAppleEvent
+        if launch?.paramDescriptor(forKeyword: keyAEPropData)?.enumCodeValue == keyAELaunchedAsLogInItem {
+            NSApp.windows.forEach { $0.close() }
+        }
+    }
+
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        // Logging out or shutting down quits without asking.
+        if Delegate.reopening || NSAppleEventManager.shared().currentAppleEvent?.attributeDescriptor(forKeyword: kAEQuitReason) != nil {
+            return .terminateNow
+        }
+        NSApp.activate()
+        let alert = NSAlert()
+        alert.messageText = Words.App.quitAsk
+        alert.informativeText = Words.App.quitMacUnreachable
+        alert.addButton(withTitle: Words.Common.quit)
+        alert.addButton(withTitle: Words.Common.cancel)
+        return alert.runModal() == .alertFirstButtonReturn ? .terminateNow : .terminateCancel
+    }
+}
+
+// File › New Chat, enabled while the window shows the chats.
+private struct NewChatCommand: View {
+    @FocusedValue(\.newChat) private var newChat
+
+    var body: some View {
+        Button(Words.Chat.new) { newChat?() }
+            .keyboardShortcut("n")
+            .disabled(newChat == nil)
+    }
+}
+#endif
+
+// Hands the window's New chat to the File menu.
+struct NewChatKey: FocusedValueKey {
+    typealias Value = () -> Void
+}
+
+extension FocusedValues {
+    var newChat: (() -> Void)? {
+        get { self[NewChatKey.self] }
+        set { self[NewChatKey.self] = newValue }
+    }
+}

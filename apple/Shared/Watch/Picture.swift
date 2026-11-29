@@ -8,6 +8,7 @@ import SwiftUI
 // waits for the next one; a sharer sends one at least every 2 s.
 final class Player {
     let layer: AVSampleBufferDisplayLayer
+    var startCorner: (() -> Void)? // the iPhone's picture in a small window over other apps
     private var format: CMVideoFormatDescription?
     private var waiting = true
 
@@ -116,6 +117,10 @@ final class PictureView: NSView {
     required init?(coder: NSCoder) { nil }
 
     override var acceptsFirstResponder: Bool { true }
+
+    // The panel floats over other apps, so a drag there moves it, or a click
+    // presses, without a first click to bring xenon forward.
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
     override func viewDidMoveToWindow() {
         guard let window else { return }
         window.makeFirstResponder(self)
@@ -129,7 +134,16 @@ final class PictureView: NSView {
     override func mouseDragged(with event: NSEvent) { mouse(event, held) }
     override func rightMouseDragged(with event: NSEvent) { mouse(event, held) }
     override func otherMouseDragged(with event: NSEvent) { mouse(event, held) }
-    override func mouseDown(with event: NSEvent) { mouse(event, held | 1) }
+    // While only watching, a drag moves the panel and a double click makes it
+    // full screen; the window's own background drag doesn't start while
+    // xenon isn't the active app.
+    override func mouseDown(with event: NSEvent) {
+        guard device.controlled != nil else {
+            if event.clickCount == 2 { WatchPanel.shared.toggleFullScreen() } else { window?.performDrag(with: event) }
+            return
+        }
+        mouse(event, held | 1)
+    }
     override func mouseUp(with event: NSEvent) { mouse(event, held & ~1) }
     override func rightMouseDown(with event: NSEvent) { mouse(event, held | 2) }
     override func rightMouseUp(with event: NSEvent) { mouse(event, held & ~2) }
@@ -142,6 +156,10 @@ final class PictureView: NSView {
     }
 
     override func keyDown(with event: NSEvent) {
+        if event.keyCode == 53 { // Esc stays here: it leaves full screen, then closes
+            window?.cancelOperation(nil)
+            return
+        }
         if event.modifierFlags.isDisjoint(with: [.command, .control]), let text = Self.printable(event.characters) {
             device.send(["text": text])
         } else if let name = Self.names[event.keyCode] {
@@ -210,12 +228,17 @@ final class PictureView: UIView {
     private lazy var player = Player(layer as! AVSampleBufferDisplayLayer)
     private lazy var corner = AVPictureInPictureController(contentSource: .init(sampleBufferDisplayLayer: player.layer, playbackDelegate: self))
     private var movedAt = 0.0
+    private var away = false // xenon went to the background since it was last in front
 
     init(_ device: Device) {
         self.device = device
         super.init(frame: .zero)
         device.player = player
+        player.startCorner = { [weak self] in self?.corner.startPictureInPicture() }
+        corner.delegate = self
         if device.watched != nil { keepInCorner() }
+        NotificationCenter.default.addObserver(self, selector: #selector(wentAway), name: UIApplication.didEnterBackgroundNotification, object: nil)
+        NotificationCenter.default.addObserver(self, selector: #selector(backInFront), name: UIApplication.didBecomeActiveNotification, object: nil)
     }
 
     required init?(coder: NSCoder) { nil }
@@ -226,6 +249,21 @@ final class PictureView: UIView {
         try? AVAudioSession.sharedInstance().setCategory(.playback, options: .mixWithOthers) // the person's music plays on
         try? AVAudioSession.sharedInstance().setActive(true)
         corner.canStartPictureInPictureAutomaticallyFromInline = true
+    }
+
+    @objc private func wentAway() {
+        away = true
+    }
+
+    // Coming back to xenon brings the picture back from the corner, where
+    // it would leave only AVKit's placeholder over the watch view. Only after
+    // xenon was away, so Small still works inside xenon.
+    @objc private func backInFront() {
+        guard away else { return }
+        away = false
+        if corner.isPictureInPictureActive {
+            corner.stopPictureInPicture()
+        }
     }
 
     override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) { finger(touches.first!, down: true) }
@@ -240,6 +278,15 @@ final class PictureView: UIView {
         movedAt = touch.timestamp
         let spot = player.spot(touch.location(in: self), in: bounds)
         device.send(["touch": ["finger": 0, "x": spot.x, "y": spot.y, "down": down]])
+    }
+}
+
+// The watch view stays in place while its picture is in the corner, so the
+// corner's restore button can always bring it back.
+extension PictureView: AVPictureInPictureControllerDelegate {
+    func pictureInPictureController(_ controller: AVPictureInPictureController,
+                                    restoreUserInterfaceForPictureInPictureStopWithCompletionHandler completionHandler: @escaping (Bool) -> Void) {
+        completionHandler(true)
     }
 }
 

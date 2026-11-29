@@ -1,0 +1,419 @@
+import SwiftUI
+import Valet
+import Xenon
+
+// Runs xenon here and keeps what the screens show.
+@Observable
+final class Device: NSObject, BindHostProtocol {
+    struct Peer: Decodable, Identifiable {
+        let name: String
+        let os: String // as Tailscale names it: "macOS", "iOS", "android", "windows"…
+        let online: Bool
+        let state: State
+        var id: String { name }
+
+        // A device's own label is known only while it's online.
+        var shownName: String {
+            state.label.isEmpty ? name : state.label
+        }
+
+        var icon: String {
+            deviceIcon(os: os, kind: state.kind)
+        }
+
+        enum CodingKeys: String, CodingKey {
+            case name = "Name"
+            case os = "OS"
+            case online = "Online"
+            case state = "State"
+        }
+    }
+
+    // The parts of a device's state this app reads; an offline peer's is
+    // empty.
+    struct State: Decodable {
+        var label = "" // what people call it, e.g. "Gokul's iPhone"
+        var kind = "" // e.g. "phone" or "watch"
+        var platform = ""
+        var presses = false
+        var buddyFor: [String]? // null while it is no one's keyboard
+        var controlledBy = "" // the device pressing on it now, or ""
+        var model = "" // the model it answers with, or "" when it can't answer
+    }
+
+    // Who controls this device and what it controls, each through a pairing;
+    // a list is null while empty.
+    struct ControlView: Decodable {
+        var controlling: [Row]?
+        var controlled: [Row]?
+        var hint = ""
+    }
+
+    struct Row: Decodable, Identifiable {
+        let device: String
+        let online: Bool
+        let paired: Bool
+        let busy: String // the device controlling through this pairing now, or ""
+        var id: String { device }
+    }
+
+    var error: String?
+    var link: URL?
+    var name: String?
+    var state = State() // this device's own, as the others see it
+    var peers: [Peer] = []
+    var control = ControlView()
+    var said: String? // what the last step of controlling or sharing said
+    var watchers: [String] = [] // the devices watching this screen now
+    var controlled: String? // the device this one presses on now
+    var watched: String? // the device whose screen shows here now
+    var picturing = false // the watched screen's first frame has come
+    var pictureSize: CGSize? // the watched screen's size in pixels, which changes as it turns
+    var watchEnded: String? // why watching ended, shown until the person closes the view
+    var status: Word? // what Go says about who answers: that nothing does, or that it's offline
+    var welcomed: Bool // first run is over
+    var accounts: [Account] = [] // subscription accounts, signed in or not
+    var sources: [Source] = [] // the ways this device can answer, as Go lists them
+    var requestedPage: Page? // a page another window asks the main window to show
+
+    // Who answers, kept for the next launch: this device's own model, if any,
+    // and the device it thinks on, if any.
+    var provider = UserDefaults.standard.string(forKey: "provider") {
+        didSet { UserDefaults.standard.set(provider, forKey: "provider") }
+    }
+    var model = UserDefaults.standard.string(forKey: "model") {
+        didSet { UserDefaults.standard.set(model, forKey: "model") }
+    }
+    var thinkOn = UserDefaults.standard.string(forKey: "thinkOn") {
+        didSet { UserDefaults.standard.set(thinkOn, forKey: "thinkOn") }
+    }
+
+    let chats = Chats()
+    let gate = Gate()
+    @ObservationIgnored weak var player: Player? // the remote's, for frame to feed
+    @ObservationIgnored private(set) var xenon: BindXenon?
+    @ObservationIgnored private var runningTools: [String: Task<Void, Never>] = [:] // the tool calls under way, by id
+    var knownModels: [Provider] = [] // read once from "models"
+    private let pressing = DispatchQueue(label: "xenon-press")
+    @ObservationIgnored @MainActor private lazy var signInPage = SignInPage()
+    #if os(macOS)
+    @ObservationIgnored @MainActor private lazy var bluetooth = Radio()
+    private let presser = Presser()
+    @ObservationIgnored var sharing: Sharing?
+    @ObservationIgnored var encoding = false // while Go asks for frames
+    #endif
+
+    // Go's folder, named after the app, so a test build keeps its own network
+    // and chats apart from the real one's on the same Mac.
+    static let folder = URL.applicationSupportDirectory.appending(path: Bundle.main.object(forInfoDictionaryKey: "CFBundleExecutable") as! String)
+
+    // A device that already thinks finished first run before it existed.
+    override init() {
+        welcomed = UserDefaults.standard.bool(forKey: "welcomed") || UserDefaults.standard.string(forKey: "provider") != nil
+        super.init()
+        chats.gate = gate
+        #if os(macOS)
+        NotificationCenter.default.addObserver(self, selector: #selector(activated), name: NSApplication.didBecomeActiveNotification, object: nil)
+        #endif
+        start()
+    }
+
+    private func start() {
+        var settings: [String: Any] = [
+            "dir": Device.folder.appending(path: "network").path,
+            "hostname": hostname,
+            "label": label,
+            "kind": thisDeviceKind,
+            "platform": platform,
+            "zone": TimeZone.current.identifier,
+            "tools": Tools.names,
+        ]
+        settings["model"] = who(thinkOn: thinkOn)
+        var failed: NSError?
+        let json = try! JSONSerialization.data(withJSONObject: settings)
+        guard let xenon = BindNew(String(decoding: json, as: UTF8.self), self, &failed) else {
+            error = failed?.said
+            return
+        }
+        announce(xenon)
+        self.xenon = xenon
+        chats.xenon = xenon
+        Thread {
+            do {
+                try xenon.start()
+            } catch {
+                DispatchQueue.main.async { self.error = error.said }
+            }
+        }.start()
+    }
+
+    // Stops xenon off the main thread, since stopping waits for the Mac's
+    // Bluetooth, which runs on it.
+    func restart() {
+        error = nil
+        link = nil
+        name = nil
+        controlled = nil
+        watched = nil
+        #if os(macOS)
+        sharing?.stop()
+        sharing = nil
+        #endif
+        Thread { [xenon] in
+            xenon?.stop()
+            DispatchQueue.main.async { self.start() }
+        }.start()
+    }
+
+    // The network's sign-in, in xenon's own sheet rather than the browser, so
+    // xenon is in front once it's done; joining closes it.
+    @MainActor
+    func join(_ link: URL, closed: @escaping () -> Void) {
+        signInPage.open(link, cancelled: closed)
+    }
+
+    func welcome() {
+        welcomed = true
+        UserDefaults.standard.set(true, forKey: "welcomed")
+    }
+
+    // Leaves for good, as the chats README describes, then starts afresh to
+    // sign in.
+    @MainActor
+    func leave(anyway: Bool) async throws {
+        guard let xenon else { return }
+        let args = anyway ? #"{"anyway":true}"# : "{}"
+        _ = try await Task.detached { try xenon.call("leave", args: args) }.value
+        restart()
+    }
+
+    // A Mac can be a buddy, and press on itself once Accessibility is on; an
+    // iPhone can't.
+    private func announce(_ xenon: BindXenon) {
+        #if os(macOS)
+        xenon.setBuddy(true)
+        xenon.setPresses(AXIsProcessTrusted())
+        #endif
+    }
+
+    #if os(macOS)
+    // macOS sends no notice when Accessibility changes, so this checks again
+    // on activation.
+    @objc private func activated() {
+        xenon?.setPresses(AXIsProcessTrusted())
+    }
+    #endif
+
+    // IOBluetooth wants the main thread, and Go's thread waits for the
+    // answer.
+    func radio(_ op: String?) throws {
+        #if os(macOS)
+        let done = DispatchSemaphore(value: 0)
+        nonisolated(unsafe) var failed: Error?
+        Task { @MainActor in
+            do { try await bluetooth.run(Data((op ?? "").utf8)) } catch { failed = error }
+            done.signal()
+        }
+        done.wait()
+        if let failed { throw failed }
+        #else
+        throw ToolError("An iPhone can't be a Bluetooth keyboard.")
+        #endif
+    }
+
+    func press(_ input: String?) throws {
+        #if os(macOS)
+        try presser.press(Data((input ?? "").utf8))
+        #else
+        throw ToolError("An iPhone can't press on itself.")
+        #endif
+    }
+
+    // Go's Host.OpenURL: closing the sheet early cancels the sign-in, and the
+    // "account" event closes it.
+    func openURL(_ url: String?) throws {
+        guard let url = url.flatMap(URL.init(string:)) else {
+            throw ToolError("That isn't a web address.")
+        }
+        Task { @MainActor in
+            signInPage.open(url) { self.call("account.cancel", [String: String]()) }
+        }
+    }
+
+    // Go's Host.Secret and Host.SetSecret, kept in the keychain; gomobile bridges
+    // Secret's error as a pointer, not as throwing.
+    func secret(_ name: String?, error: NSErrorPointer) -> String {
+        do {
+            return try keys.string(forKey: name ?? "")
+        } catch KeychainError.itemNotFound {
+            return ""
+        } catch let failure {
+            error?.pointee = failure as NSError
+            return ""
+        }
+    }
+
+    // An empty secret forgets the one kept, as Go does to forget a key.
+    func setSecret(_ name: String?, secret: String?) throws {
+        guard let secret, !secret.isEmpty else {
+            return try keys.removeObject(forKey: name ?? "")
+        }
+        try keys.setString(secret, forKey: name ?? "")
+    }
+
+    // Runs off the main thread, as radio needs, and puts why it failed in
+    // said.
+    func call(_ name: String, _ args: some Encodable, done: @escaping (Bool) -> Void = { _ in }) {
+        said = nil
+        let body = String(data: try! JSONEncoder().encode(args), encoding: .utf8)
+        Thread { [xenon] in
+            var failed: NSError?
+            _ = xenon?.call(name, args: body, error: &failed)
+            DispatchQueue.main.async {
+                if let failed { self.said = failed.said }
+                done(failed == nil)
+            }
+        }.start()
+    }
+
+    // One background queue keeps a mouse's many inputs in order; a failed one
+    // is dropped.
+    func send(_ input: [String: Any]) {
+        guard let controlled else { return }
+        let args = try! JSONSerialization.data(withJSONObject: input.merging(["target": controlled]) { $1 })
+        pressing.async { [xenon] in _ = xenon?.call("press", args: String(data: args, encoding: .utf8), error: nil) }
+    }
+
+    // Feeds the remote's picture while it watches device.
+    func frame(_ device: String?, frame: Data?) {
+        DispatchQueue.main.async { [self] in
+            guard device == watched, let frame else { return }
+            player?.play(frame)
+            if !picturing {
+                picturing = true
+            }
+            if let size = player?.size, size != pictureSize {
+                pictureSize = size
+            }
+        }
+    }
+
+    // Go also asks "allow" this way, though it isn't a tool. Cancelling the
+    // call's task stops it.
+    private func runTool(_ body: Data) {
+        guard let call = try? JSONSerialization.jsonObject(with: body) as? [String: Any],
+              let id = call["id"] as? String, let name = call["name"] as? String else { return }
+        runningTools[id] = Task { @MainActor in
+            defer { runningTools[id] = nil }
+            var answer: [String: Any] = ["id": id]
+            do {
+                if name == "allow" {
+                    answer["result"] = try allowFiles()
+                } else {
+                    answer["result"] = try await Tools.run(name, call["arguments"] as? [String: Any] ?? [:], gate: gate)
+                }
+            } catch {
+                answer["error"] = error.localizedDescription
+            }
+            let json = try! JSONSerialization.data(withJSONObject: answer)
+            _ = try? xenon?.call("result", args: String(decoding: json, as: UTF8.self))
+        }
+    }
+
+    // Go's "allow" for "files", answered {} once allowed: macOS asks for each
+    // protected folder itself, and an iPhone app has only its own folder.
+    private func allowFiles() throws -> [String: Any] {
+        #if os(macOS)
+        return [:]
+        #else
+        throw ToolError("This iPhone only lets xenon use its own folder.")
+        #endif
+    }
+
+    func event(_ topic: String?, body: String?) {
+        let body = Data((body ?? "").utf8)
+        DispatchQueue.main.async { [self] in
+            switch topic {
+            case "link":
+                link = (try? JSONDecoder().decode([String: String].self, from: body))?["link"].flatMap(URL.init(string:))
+            case "up":
+                Task { @MainActor in signInPage.close() } // the network's sign-in is done
+                link = nil
+                name = (try? JSONSerialization.jsonObject(with: body) as? [String: Any])?["Name"] as? String
+                chats.thisDevice = name ?? ""
+            case "peers":
+                peers = (try? JSONDecoder().decode([Peer].self, from: body)) ?? []
+            case "sources":
+                sources = (try? JSONDecoder().decode([Source].self, from: body)) ?? sources
+            case "status": // {} while all is well
+                status = try? JSONDecoder().decode(Word.self, from: body)
+            case "state":
+                state = (try? JSONDecoder().decode(State.self, from: body)) ?? State()
+            case "control":
+                control = (try? JSONDecoder().decode(ControlView.self, from: body)) ?? ControlView()
+            case "watchOpened": // Go watches it already
+                if let opened = try? JSONDecoder().decode(WatchOpened.self, from: body) { open(opened.device, control: opened.control) }
+            case "watchers":
+                watchers = (try? JSONDecoder().decode([String: [String]].self, from: body))?["devices"] ?? []
+            case "released": // with why when control never started, e.g. the person there said no
+                let released = try? JSONDecoder().decode([String: String].self, from: body)
+                if let target = released?["target"], controlled == target {
+                    controlled = nil // a watched screen stays, watch-only
+                    said = released?["why"].map(Word.say) ?? Words.Control.ended
+                }
+            case "unwatched":
+                let ended = try? JSONDecoder().decode([String: String].self, from: body)
+                if let device = watched, device == ended?["device"] {
+                    // A watch that ends before its first frame failed, and said why;
+                    // a later note, such as about control, isn't why it ended.
+                    let failed = picturing ? nil : said
+                    watchEnded = failed ?? ended?["error"].map(Word.say) ?? Words.Watching.ended(device)
+                    watched = nil
+                }
+            #if os(macOS)
+            case "encode":
+                if let asked = try? JSONDecoder().decode(Encode.self, from: body) { encode(asked) }
+            case "keyframe":
+                sharing?.keyFrame()
+            #endif
+            case "removed":
+                restart() // signs in again
+            case "account":
+                Task { @MainActor in signInPage.close() }
+                if let account = try? JSONDecoder().decode(Account.self, from: body) {
+                    accounts.removeAll { $0.provider == account.provider }
+                    accounts.append(account)
+                }
+            case "chats", "history", "step", "turn", "queue":
+                chats.onEvent(topic ?? "", body)
+            case "tool":
+                runTool(body)
+            case "cancel_tool": // nothing waits for the call's result any more, as when its turn was stopped
+                if let id = (try? JSONDecoder().decode([String: String].self, from: body))?["id"] { runningTools[id]?.cancel() }
+            default:
+                break
+            }
+        }
+    }
+}
+
+private struct WatchOpened: Decodable {
+    let device: String
+    let control: Bool
+}
+
+#if os(macOS)
+private let hostname = (Host.current().localizedName ?? "mac").lowercased().filter { $0.isLetter || $0.isNumber || $0 == " " }.replacingOccurrences(of: " ", with: "-")
+private let label = Host.current().localizedName ?? "Mac"
+let thisDeviceKind = "laptop"
+private let platform = "macos"
+#else
+private let onIpad = UIDevice.current.userInterfaceIdiom == .pad
+private let hostname = onIpad ? "ipad" : "iphone"
+private let label = UIDevice.current.name
+let thisDeviceKind = onIpad ? "tablet" : "phone"
+private let platform = "ios"
+#endif
+
+// API keys, in the Keychain.
+let keys = Valet.valet(with: Identifier(nonEmpty: "xenon")!, accessibility: .afterFirstUnlock)
