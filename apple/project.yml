@@ -59,7 +59,6 @@ targets:
       - package: KeyboardShortcuts
     info:
       properties:
-        NSBluetoothAlwaysUsageDescription: xenon makes this Mac a keyboard and mouse for another of your devices when you ask it to.
         ATSApplicationFontsPath: .
     settings:
       base:

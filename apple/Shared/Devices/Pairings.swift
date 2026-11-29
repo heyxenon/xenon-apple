@@ -1,7 +1,7 @@
 import SwiftUI
 
-// Who controls this device and what it controls, each through a Bluetooth
-// pairing, as sections of the devices page.
+// The devices that are this iPhone's Bluetooth keyboard, and those that could
+// be, as a section of the devices page; on a Mac, why it can be none.
 struct Pairings: View {
     let device: Device
 
@@ -9,11 +9,6 @@ struct Pairings: View {
         if let rows = device.control.controlling, !rows.isEmpty {
             Section(controlsThis) {
                 ForEach(rows, content: controlling)
-            }
-        }
-        if let rows = device.control.controlled, !rows.isEmpty {
-            Section(thisControls) {
-                ForEach(rows, content: controlled)
             }
         }
         if !device.control.hint.isEmpty {
@@ -32,14 +27,6 @@ struct Pairings: View {
                        busy: busyThroughThis(row.busy),
                        pair: { device.pair(this, buddy: row.device) },
                        forget: { device.forget(this, buddy: row.device) })
-    }
-
-    // A device this one is the keyboard of.
-    private func controlled(_ row: Device.Row) -> some View {
-        Pairing(row: row, canForget: true,
-                busy: Words.Control.busy(row.busy),
-                pair: { device.pair(row.device) },
-                forget: { device.forget(row.device) })
     }
 }
 
@@ -75,10 +62,8 @@ private struct Pairing: View {
 // Words that name this device, which differ between a Mac and an iPhone.
 #if os(macOS)
 private let controlsThis = Words.Control.controlsThisMac
-private let thisControls = Words.Control.thisMacControls
 private func busyThroughThis(_ device: String) -> String { Words.Control.busyThroughMac(device) }
 #else
 private let controlsThis = Words.Control.controlsThisIphone
-private let thisControls = Words.Control.thisIphoneControls
 private func busyThroughThis(_ device: String) -> String { Words.Control.busyThroughIphone(device) }
 #endif
