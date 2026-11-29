@@ -162,7 +162,8 @@ final class Radio: NSObject, IOBluetoothL2CAPChannelDelegate {
         let set = NSSelectorFromString("setClassOfDevice:forTimeInterval:")
         if radio.responds(to: set) {
             typealias Announce = @convention(c) (AnyObject, Selector, UInt32, Double) -> Int32
-            _ = unsafeBitCast(radio.method(for: set), to: Announce.self)(radio, set, 0x0025C0, 3600)
+            let set = unsafeBitCast(radio.method(for: set), to: Announce.self)(radio, set, 0x0025C0, 3600)
+            NSLog("radio announced as a keyboard: %#x, class now %#x", set, radio.classOfDevice())
         }
         if let found = dlsym(UnsafeMutableRawPointer(bitPattern: -2), "IOBluetoothPreferenceSetDiscoverableState") {
             typealias Show = @convention(c) (Int32) -> Void
