@@ -28,6 +28,7 @@ final class Radio: NSObject, IOBluetoothL2CAPChannelDelegate {
     private var interrupt: IOBluetoothL2CAPChannel?
     private var open = Set<BluetoothL2CAPPSM>()
     private var service: IOBluetoothSDPServiceRecord?
+    private var connected: IOReturn? // how bond's authenticated connection ended; nil while it waits
     private var watcher: IOBluetoothUserNotification?
     private var watch: IOBluetoothUserNotification?
 
@@ -84,13 +85,31 @@ final class Radio: NSObject, IOBluetoothL2CAPChannelDelegate {
             return
         }
         try forget(stale)
+        if let known = stale ?? Self.recent(name) {
+            return try await bond(known, as: name)
+        }
         // The bond is the device that pairs and is connected now: one this Mac
         // knew already, as its headphones, connects by itself.
-        let known = Set(Self.bonds.compactMap(\.addressString)).subtracting([stale?.addressString ?? ""])
+        let known = Set(Self.bonds.compactMap(\.addressString))
         announce()
         var bonded: IOBluetoothDevice? { Self.bonds.first { $0.isConnected() && !known.contains($0.addressString ?? "") } }
         guard await until(Self.pairing, { bonded != nil }), let address = bonded?.addressString else {
             throw Failure("\(name) didn't pair. Tap this Mac in its Bluetooth settings.")
+        }
+        NSLog("radio paired %@ as %@", address, name)
+        Self.names[name] = address
+    }
+
+    // bond pairs with a device this Mac knows the address of through one
+    // authenticated connection, which shows one pairing prompt on each.
+    private func bond(_ device: IOBluetoothDevice, as name: String) async throws {
+        guard let address = device.addressString else { throw Failure(Self.unable) }
+        if device.isConnected() { device.closeConnection() }
+        connected = nil
+        let asked = device.openConnection(self, withPageTimeout: 0, authenticationRequired: true)
+        NSLog("radio bonding %@: %#x", address, asked)
+        guard asked == kIOReturnSuccess, await until(Self.pairing, { self.connected != nil }), connected == kIOReturnSuccess, device.isPaired() else {
+            throw Failure("\(name) didn't pair. Accept the prompt on both, or tap this Mac in its Bluetooth settings.")
         }
         NSLog("radio paired %@ as %@", address, name)
         Self.names[name] = address
@@ -207,6 +226,12 @@ final class Radio: NSObject, IOBluetoothL2CAPChannelDelegate {
 
     private static var bonds: [IOBluetoothDevice] { IOBluetoothDevice.pairedDevices() as? [IOBluetoothDevice] ?? [] }
 
+    // recent is a device this Mac saw lately under name, paired or not.
+    private static func recent(_ name: String) -> IOBluetoothDevice? {
+        let seen = IOBluetoothDevice.recentDevices(20) as? [IOBluetoothDevice] ?? []
+        return named(name, in: seen.map { $0.name ?? "" }).map { seen[$0] }
+    }
+
     // names are the devices pair took, by the name Go gave each.
     private static var names: [String: String] {
         get { UserDefaults.standard.dictionary(forKey: "bluetoothNames") as? [String: String] ?? [:] }
@@ -243,6 +268,11 @@ final class Radio: NSObject, IOBluetoothL2CAPChannelDelegate {
             adopt(channel)
             if channel.isIncoming() { open.insert(channel.psm) }
         }
+    }
+
+    @objc nonisolated func connectionComplete(_ device: IOBluetoothDevice!, status: IOReturn) {
+        NSLog("radio connection to %@: %#x", device?.addressString ?? "?", status)
+        MainActor.assumeIsolated { connected = status }
     }
 
     @objc nonisolated func gone(_ notification: IOBluetoothUserNotification, fromDevice device: IOBluetoothDevice) {
