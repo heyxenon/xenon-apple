@@ -9,15 +9,12 @@ final class Sharing: NSObject, SCStreamOutput, SCStreamDelegate {
     private var stream: SCStream?
     private var encoder: Encoder?
 
-    // init starts capturing and encoding at bitrate, or throws
-    // ScreenCaptureKit's error. sent gets each frame as Encoder sends it.
-    // stopped is called on the main queue when macOS ends the capture, e.g.
-    // from its menu bar; stop doesn't call it.
+    // init starts capturing and encoding at bitrate, or throws why it can't.
+    // sent gets each frame as Encoder sends it. stopped is called on the main
+    // queue when macOS ends the capture, e.g. from its menu bar; stop doesn't
+    // call it.
     init(longest: Int, bitrate: Int, sent: @escaping (Data, Int64) -> Void, stopped: @escaping () -> Void) async throws {
-        guard let display = try await SCShareableContent.current.displays.first(where: { $0.displayID == CGMainDisplayID() }) else {
-            throw ToolError("This Mac's screen can't be found; try again.")
-        }
-        let filter = SCContentFilter(display: display, excludingWindows: [])
+        let filter = SCContentFilter(display: try await Self.mainDisplay(), excludingWindows: [])
         let shown = SCShareableContent.info(for: filter)
         let pixels = CGFloat(shown.pointPixelScale)
         let size = Encoder.fit(width: shown.contentRect.width * pixels, height: shown.contentRect.height * pixels, longest: longest)
@@ -34,6 +31,21 @@ final class Sharing: NSObject, SCStreamOutput, SCStreamDelegate {
         try stream.addStreamOutput(self, type: .screen, sampleHandlerQueue: queue)
         try await stream.startCapture()
         self.stream = stream
+    }
+
+    // mainDisplay is the display to capture, or why it can't be.
+    private static func mainDisplay() async throws -> SCDisplay {
+        let content: SCShareableContent
+        do {
+            content = try await SCShareableContent.current
+        } catch let error as SCStreamError where error.code == .userDeclined {
+            // macOS words this in terms of its own internals.
+            throw ToolError(Words.Share.screenRecordingOff)
+        }
+        guard let display = content.displays.first(where: { $0.displayID == CGMainDisplayID() }) else {
+            throw ToolError("This Mac's screen can't be found; try again.")
+        }
+        return display
     }
 
     // retune aims the encoder at the bitrate the slowest watcher carries.
