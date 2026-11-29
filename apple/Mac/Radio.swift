@@ -8,9 +8,8 @@ final class Radio: NSObject, IOBluetoothL2CAPChannelDelegate {
     nonisolated private static let controlPSM: BluetoothL2CAPPSM = 0x11, interruptPSM: BluetoothL2CAPPSM = 0x13
     nonisolated private static let sizes: [UInt8: Int] = [1: 8, 2: 4, 3: 2, 4: 5, 5: 5]
     private static let pairing = 120.0, connecting = 30.0, noticing = 1.5, announcing = 1800.0
-    private static let staleKey: Set<IOReturn> = [0x05, 0x06]
     private static let off = "Bluetooth is off.", unable = "This Mac can't be a Bluetooth keyboard."
-    private static let away = "The device didn't answer over Bluetooth. On it, tap this Mac in Settings › Bluetooth.", forgotten = "The device has forgotten this Mac. Pair it again."
+    private static let away = "The device didn't answer over Bluetooth. Is it near, with Bluetooth on? If it keeps failing, pair it again in xenon's Devices on it.", forgotten = "The device has forgotten this Mac. Pair it again."
 
     private struct Op: Decodable {
         let `do`: String
@@ -28,7 +27,6 @@ final class Radio: NSObject, IOBluetoothL2CAPChannelDelegate {
     private var interrupt: IOBluetoothL2CAPChannel?
     private var open = Set<BluetoothL2CAPPSM>()
     private var service: IOBluetoothSDPServiceRecord?
-    private var connected: IOReturn? // how bond's authenticated connection ended; nil while it waits
     private var watcher: IOBluetoothUserNotification?
     private var watch: IOBluetoothUserNotification?
 
@@ -70,53 +68,28 @@ final class Radio: NSObject, IOBluetoothL2CAPChannelDelegate {
         }
     }
 
-    // pair waits for the device to pair from its side, as this Mac shows
-    // itself as a keyboard, so the person sees one prompt on each device. A
-    // bond connected now works and is kept; one that isn't goes first, as
-    // paging with a stale bond asks for a code again and again.
+    // pair makes the device Go calls name this Mac's keyboard host. Only a
+    // pairing the device starts, from its own Bluetooth settings, makes it take
+    // this Mac as a keyboard: one this Mac starts leaves its HID channels
+    // refused. So any bond with it goes, and this Mac waits 2 minutes for the
+    // device that pairs and connects, showing itself as a keyboard meanwhile.
     private func pair(_ name: String, _ published: Bool) async throws {
         guard !name.isEmpty else { throw Failure("Which device? Its Bluetooth name is missing.") }
         guard powered else { throw Failure(Self.off) }
         guard published else { throw Failure(Self.unable) }
-        let stale = Self.paired(name)
-        if let stale, stale.isConnected(), let address = stale.addressString {
-            NSLog("radio paired %@ as %@ already", address, name)
-            Self.names[name] = address
-            return
-        }
-        try forget(stale)
-        if let known = stale ?? Self.recent(name) {
-            return try await bond(known, as: name)
-        }
-        // The bond is the device that pairs and is connected now: one this Mac
-        // knew already, as its headphones, connects by itself.
-        let known = Set(Self.bonds.compactMap(\.addressString))
+        try forget(Self.paired(name))
+        let others = Set(Self.bonds.compactMap(\.addressString))
         announce()
-        var bonded: IOBluetoothDevice? { Self.bonds.first { $0.isConnected() && !known.contains($0.addressString ?? "") } }
-        guard await until(Self.pairing, { bonded != nil }), let address = bonded?.addressString else {
-            throw Failure("\(name) didn't pair. Tap this Mac in its Bluetooth settings.")
+        var newcomer: IOBluetoothDevice? { Self.bonds.first { $0.isConnected() && !others.contains($0.addressString ?? "") } }
+        guard await until(Self.pairing, { newcomer != nil }), let newcomer, let address = newcomer.addressString else {
+            throw Failure("\(name) didn't pair. On it, forget this Mac in Settings › Bluetooth if it's listed, then tap it there.")
         }
         NSLog("radio paired %@ as %@", address, name)
         Self.names[name] = address
     }
 
-    // bond pairs with a device this Mac knows the address of through one
-    // authenticated connection, which shows one pairing prompt on each.
-    private func bond(_ device: IOBluetoothDevice, as name: String) async throws {
-        guard let address = device.addressString else { throw Failure(Self.unable) }
-        if device.isConnected() { device.closeConnection() }
-        connected = nil
-        let asked = device.openConnection(self, withPageTimeout: 0, authenticationRequired: true)
-        NSLog("radio bonding %@: %#x", address, asked)
-        guard asked == kIOReturnSuccess, await until(Self.pairing, { self.connected != nil }), connected == kIOReturnSuccess, device.isPaired() else {
-            throw Failure("\(name) didn't pair. Accept the prompt on both, or tap this Mac in its Bluetooth settings.")
-        }
-        NSLog("radio paired %@ as %@", address, name)
-        Self.names[name] = address
-    }
-
-    // link pages the device once, as a page while a pairing is pending asks
-    // its person again, then opens the keyboard's channels on that one link.
+    // link pages the device once and opens the keyboard's channels on that
+    // link; a second page while the first waits would ask for a code again.
     private func link(_ device: IOBluetoothDevice?, _ published: Bool) async throws {
         guard powered else { throw Failure(Self.off) }
         guard published else { throw Failure(Self.unable) }
@@ -124,14 +97,13 @@ final class Radio: NSObject, IOBluetoothL2CAPChannelDelegate {
         if linked?.addressString == address { return }
         if let old = link?.addressString, old != address { drop() }
         if !device.isConnected() {
-            let paged = device.openConnection()
-            NSLog("radio paged %@: %#x", address, paged)
-            if paged != kIOReturnSuccess, stale(paged, device) { throw Failure(Self.forgotten) }
+            NSLog("radio paged %@: %#x", address, device.openConnection())
             _ = await until(Self.noticing) { device.isConnected() }
         }
         openChannel(Self.controlPSM, on: device)
         if await until(Self.connecting, { self.linked?.addressString == address }) { return }
-        if link == nil { device.closeConnection() } else { drop() }
+        drop()
+        device.closeConnection()
         throw Failure(Self.away)
     }
 
@@ -166,13 +138,6 @@ final class Radio: NSObject, IOBluetoothL2CAPChannelDelegate {
         interrupt?.close()
         control?.close()
         device?.closeConnection()
-    }
-
-    private func stale(_ status: IOReturn, _ device: IOBluetoothDevice) -> Bool {
-        guard Self.staleKey.contains(status) else { return false }
-        let remove = NSSelectorFromString("remove")
-        if device.responds(to: remove) { _ = device.perform(remove) }
-        return true
     }
 
     // publish publishes the keyboard's record once.
@@ -226,12 +191,6 @@ final class Radio: NSObject, IOBluetoothL2CAPChannelDelegate {
 
     private static var bonds: [IOBluetoothDevice] { IOBluetoothDevice.pairedDevices() as? [IOBluetoothDevice] ?? [] }
 
-    // recent is a device this Mac saw lately under name, paired or not.
-    private static func recent(_ name: String) -> IOBluetoothDevice? {
-        let seen = IOBluetoothDevice.recentDevices(20) as? [IOBluetoothDevice] ?? []
-        return named(name, in: seen.map { $0.name ?? "" }).map { seen[$0] }
-    }
-
     // names are the devices pair took, by the name Go gave each.
     private static var names: [String: String] {
         get { UserDefaults.standard.dictionary(forKey: "bluetoothNames") as? [String: String] ?? [:] }
@@ -270,11 +229,6 @@ final class Radio: NSObject, IOBluetoothL2CAPChannelDelegate {
         }
     }
 
-    @objc nonisolated func connectionComplete(_ device: IOBluetoothDevice!, status: IOReturn) {
-        NSLog("radio connection to %@: %#x", device?.addressString ?? "?", status)
-        MainActor.assumeIsolated { connected = status }
-    }
-
     @objc nonisolated func gone(_ notification: IOBluetoothUserNotification, fromDevice device: IOBluetoothDevice) {
         MainActor.assumeIsolated {
             guard device.addressString == link?.addressString else { return }
@@ -287,7 +241,10 @@ final class Radio: NSObject, IOBluetoothL2CAPChannelDelegate {
     nonisolated func l2capChannelOpenComplete(_ channel: IOBluetoothL2CAPChannel!, status: IOReturn) {
         NSLog("radio channel %d opened: %#x", Int(channel.psm), status)
         MainActor.assumeIsolated {
-            guard status == kIOReturnSuccess else { return }
+            guard status == kIOReturnSuccess else {
+                channel.close() // else IOBluetooth tries again every few seconds, each try a code prompt
+                return
+            }
             guard same(channel, control) || same(channel, interrupt) else {
                 channel.close() // a late duplicate of one already open
                 return
