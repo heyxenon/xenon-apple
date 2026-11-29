@@ -4,6 +4,7 @@
 
 mod chats;
 mod code;
+mod link;
 mod network;
 mod peers;
 mod relay;
@@ -22,8 +23,6 @@ pub struct Settings {
     pub hostname: String,
     /// What people see, e.g. "Gokul's Apple Watch".
     pub label: String,
-    /// The device the watch asks, or "" before the person picks one.
-    pub think_on: String,
 }
 
 /// What the core asks of the app, as Go's bind.Host does.

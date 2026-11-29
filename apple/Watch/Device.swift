@@ -56,7 +56,7 @@ final class Device: Host, @unchecked Sendable {
     // Joins on a thread of its own, as joining waits for the code to be typed.
     func start() {
         error = nil
-        let watch = Watch(settings: Settings(hostname: hostname, label: WKInterfaceDevice.current().name, thinkOn: thinkOn), host: self)
+        let watch = Watch(settings: Settings(hostname: hostname, label: WKInterfaceDevice.current().name), host: self)
         self.watch = watch
         chat.watch = watch
         Thread {

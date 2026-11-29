@@ -10,10 +10,12 @@ use hyper::body::Bytes;
 use hyper::{Method, Request, StatusCode};
 use serde::Serialize;
 use tailscale::keys::PersistState;
+use tailscale::netstack::TcpStream;
 use tailscale::{AuthState, Device};
 use ts_http_util::Client;
 
 use crate::chats::Chats;
+use crate::link::Links;
 use crate::peers::{Peers, State};
 use crate::relay::Relay;
 use crate::{Host, Settings, code, config};
@@ -34,6 +36,7 @@ pub struct Net {
     pub host: Arc<dyn Host>,
     pub peers: Peers,
     pub chats: Chats,
+    pub links: Links,
 }
 
 /// Why a call to a device failed.
@@ -130,14 +133,11 @@ impl Net {
             host,
             peers: Peers::default(),
             chats: Chats::default(),
+            links: Links::default(),
         });
         net.host.event("up".into(), serde_json::json!({ "Name": net.name }).to_string());
         tokio::spawn(crate::serve::serve(net.clone(), listener));
-        tokio::spawn(crate::peers::keep_up(net.clone()));
-        // The watch learns the others as they call, but meets the one it asks at once.
-        if !settings.think_on.is_empty() {
-            net.peers.saw(&net, &settings.think_on);
-        }
+        tokio::spawn(crate::link::keep_linked(net.clone()));
         Ok(net)
     }
 
@@ -159,9 +159,7 @@ impl Net {
     }
 
     async fn send(&self, device: &str, request: Request<Full<Bytes>>) -> Result<Bytes, Failure> {
-        let node = self.device.peer_by_name(device).await.ok().flatten().ok_or(Failure::Away)?;
-        let address = SocketAddr::new(node.tailnet_address.ipv4.addr().into(), config().peer_port);
-        let stream = self.device.tcp_connect(address).await.map_err(|_| Failure::Away)?;
+        let stream = self.connect(device).await.ok_or(Failure::Away)?;
         let client = ts_http_util::http1::connect(stream).await.map_err(|_| Failure::Away)?;
         let response = client.send(request).await.map_err(|_| Failure::Away)?;
         let status = response.status();
@@ -176,19 +174,29 @@ impl Net {
         Ok(body)
     }
 
+    /// A connection to the port device serves, or None when it can't be reached.
+    pub async fn connect(&self, device: &str) -> Option<TcpStream> {
+        let node = self.device.peer_by_name(device).await.ok().flatten()?;
+        let address = SocketAddr::new(node.tailnet_address.ipv4.addr().into(), config().peer_port);
+        self.device.tcp_connect(address).await.ok()
+    }
+
+    /// The devices of this network online now, by name, without services
+    /// such as the join service, which the server tags.
+    pub async fn online(&self) -> Vec<String> {
+        let peers = self.device.peers().await.unwrap_or_default();
+        peers
+            .into_iter()
+            .filter(|node| node.tags.is_empty() && !matches!(node.status, ts_control::NodeStatus::Offline(_)))
+            .map(|node| node.hostname)
+            .collect()
+    }
+
     /// The device of this network at ip, or None for anyone else, such as
     /// a service like the join service, which the server tags.
     pub async fn caller(&self, ip: IpAddr) -> Option<String> {
         let node = self.device.peer_by_tailnet_ip(ip).await.ok().flatten()?;
         node.tags.is_empty().then_some(node.hostname)
-    }
-
-    /// Whether the server says device is online.
-    pub async fn online(&self, device: &str) -> bool {
-        match self.device.peer_by_name(device).await {
-            Ok(Some(node)) => !matches!(node.status, ts_control::NodeStatus::Offline(_)),
-            _ => false,
-        }
     }
 }
 

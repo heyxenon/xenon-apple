@@ -43,14 +43,20 @@ struct HandedOff {
 /// What a device tells its peers when one of its chats changes.
 #[derive(Deserialize)]
 pub struct News {
+    summary: Summary,
     status: Status,
 }
 
+#[derive(Deserialize)]
+struct Summary {
+    chat: String,
+}
+
+/// What the device runs of the chat, as Go's chats.Status.
 #[derive(Deserialize, Default)]
-#[serde(default, rename_all = "camelCase")]
+#[serde(default)]
 struct Status {
-    turn: String, // "running", "done", "stopped" or "failed"; "" when it ran none
-    turn_id: String,
+    turn: String, // its last turn's: "running", "done", "stopped" or "failed"; "" when it ran none
     error: String,
     queue: Vec<Waiting>,
 }
@@ -63,9 +69,8 @@ struct Waiting {
 /// A piece of a reply as the model writes it.
 #[derive(Deserialize)]
 pub struct Step {
+    chat: String,
     parts: Vec<Part>,
-    #[serde(default)]
-    turn: String,
 }
 
 /// A genai part; the watch shows text and thoughts, not tool calls.
@@ -97,7 +102,7 @@ struct Content {
 struct Asked {
     runner: String,               // the device that runs it
     message: String,              // the last message the watch sent
-    turn: (String, String),       // the ID and state of the last turn the app heard of
+    answering: bool,              // the turn that answers the message began and hasn't ended
     since: Option<DateTime<Utc>>, // the last event the app has the reply of
 }
 
@@ -149,6 +154,7 @@ impl Chats {
             let entry = asked.entry(chat.into()).or_default();
             entry.runner = runner.into();
             entry.message = handoff.message.id.into();
+            entry.answering = false;
         }
         let path = format!("/chats/{chat}/messages");
         match net.call(runner, Method::POST, &path, Some(handoff)).await {
@@ -158,34 +164,40 @@ impl Chats {
         }
     }
 
-    /// Takes news of chat from caller: the app hears how the turn that
+    /// Takes news of a chat from caller: the app hears how the turn that
     /// answers the watch's message is, and its reply once it ends.
-    pub async fn hear(&self, net: &Net, caller: &str, chat: &str, news: News) {
-        let Some(asked) = self.asked_of(chat, caller) else { return };
+    pub fn hear(&self, net: &Arc<Net>, caller: &str, news: News) {
+        let chat = news.summary.chat;
+        let Some(asked) = self.asked_of(&chat, caller) else { return };
         let status = news.status;
-        let turn = (status.turn_id.clone(), status.turn.clone());
-        if status.turn.is_empty() || turn == asked.turn || status.queue.iter().any(|m| m.id == asked.message) {
-            return; // nothing new, or the message's turn hasn't started
+        let waiting = status.queue.iter().any(|m| m.id == asked.message);
+        let running = status.turn == "running";
+        // The link keeps news in order, so the message's turn is the first to run once it left the queue.
+        if waiting || status.turn.is_empty() || running == asked.answering {
+            return; // news of the turn before it, or nothing new
         }
-        self.update(chat, |a| a.turn = turn);
+        self.update(&chat, |a| a.answering = running);
         let mut told = serde_json::json!({ "chat": chat, "device": caller, "state": status.turn });
         if !status.error.is_empty() {
             told["error"] = status.error.into();
         }
         net.host.event("turn".into(), told.to_string());
         if status.turn == "done" || status.turn == "stopped" {
-            self.tell_reply(net, caller, chat, asked.since).await;
+            let (net, caller) = (net.clone(), caller.to_string());
+            // Off the link, which keeps answering pings meanwhile.
+            tokio::spawn(async move { net.chats.tell_reply(&net, &caller, &chat, asked.since).await });
         }
     }
 
-    /// Tells the app a piece of the reply caller is writing in chat.
-    pub fn take_step(&self, net: &Net, caller: &str, chat: &str, step: Step) {
-        let Some(asked) = self.asked_of(chat, caller) else { return };
-        if asked.turn.0 == step.turn && asked.turn.1 != "running" {
-            return; // its turn ended, and the reply came whole
+    /// Tells the app a piece of the reply caller is writing to the watch's message.
+    pub fn take_step(&self, net: &Net, caller: &str, step: Step) {
+        let Some(asked) = self.asked_of(&step.chat, caller) else { return };
+        if !asked.answering {
+            return;
         }
         let parts: Vec<Part> = step.parts.into_iter().filter(|p| !p.text.is_empty()).collect();
-        net.host.event("step".into(), serde_json::json!({ "chat": chat, "parts": parts }).to_string());
+        net.host
+            .event("step".into(), serde_json::json!({ "chat": step.chat, "parts": parts }).to_string());
     }
 
     /// Tells the app the reply runner wrote in chat after the watch's last
