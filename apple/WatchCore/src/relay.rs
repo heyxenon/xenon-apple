@@ -110,6 +110,7 @@ mod tests {
     use ts_http_util::Dialer;
 
     use super::*;
+    use crate::WatchError;
 
     /// A relay that opens a stream to an echo server, as Host.fetch reaches it.
     #[derive(Default)]
@@ -120,10 +121,12 @@ mod tests {
 
     impl Host for Echo {
         fn event(&self, _: String, _: String) {}
-        fn secret(&self, _: String) -> String {
-            String::new()
+        fn secret(&self, _: String) -> Result<String, WatchError> {
+            Ok(String::new())
         }
-        fn set_secret(&self, _: String, _: String) {}
+        fn set_secret(&self, _: String, _: String) -> Result<(), WatchError> {
+            Ok(())
+        }
         fn fetch(&self, method: String, url: String, body: Vec<u8>) -> Fetched {
             let answer = |status, body: &[u8]| Fetched { status, body: body.to_vec() };
             match (method.as_str(), url.as_str()) {

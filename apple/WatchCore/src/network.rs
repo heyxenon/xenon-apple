@@ -47,7 +47,7 @@ pub enum Failure {
 /// Joins with the keys the watch kept, or with a code when it has none or
 /// the network no longer takes them, then serves the other devices.
 pub async fn join(settings: &Settings, host: Arc<dyn Host>) -> Result<Arc<Net>, String> {
-    let saved = host.secret(KEYS.into());
+    let saved = host.secret(KEYS.into()).map_err(|_| word("watch.keychain_failed", &[]))?;
     let keys = if saved.is_empty() {
         PersistState::default()
     } else {
@@ -56,12 +56,19 @@ pub async fn join(settings: &Settings, host: Arc<dyn Host>) -> Result<Arc<Net>, 
     // watchOS lets apps open no sockets, so the relay carries every connection.
     ts_http_util::set_dialer(Relay::new(host.clone()));
     let device = start(settings, keys.clone()).await?;
-    if let Err(why) = added(&device, &host, !saved.is_empty()).await {
+    let kept = added(&device, &host, !saved.is_empty()).await.and_then(|()| keep(&host, &keys));
+    if let Err(why) = kept {
         device.shutdown(Some(Duration::from_secs(1))).await;
         return Err(why);
     }
-    host.set_secret(KEYS.into(), serde_json::to_string(&keys).map_err(|e| e.to_string())?);
     Net::up(device, settings, host).await
+}
+
+/// Keeps the keys the network took, failing rather than joining a watch that
+/// would need a new code at its next launch.
+fn keep(host: &Arc<dyn Host>, keys: &PersistState) -> Result<(), String> {
+    let keys = serde_json::to_string(keys).map_err(|e| e.to_string())?;
+    host.set_secret(KEYS.into(), keys).map_err(|_| word("watch.keychain_failed", &[]))
 }
 
 async fn start(settings: &Settings, keys: PersistState) -> Result<Device, String> {

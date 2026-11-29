@@ -96,17 +96,20 @@ final class Device: Host, @unchecked Sendable {
     }
 
     // The core's Host.Secret and Host.SetSecret, kept in the watch's keychain.
-    func secret(name: String) -> String {
-        (try? keys.string(forKey: name)) ?? ""
+    func secret(name: String) throws -> String {
+        do {
+            return try keys.string(forKey: name)
+        } catch KeychainError.itemNotFound {
+            return ""
+        }
     }
 
     // An empty secret forgets the one kept, as the core does to forget a key.
-    func setSecret(name: String, secret: String) {
-        if secret.isEmpty {
-            try? keys.removeObject(forKey: name)
-        } else {
-            try? keys.setString(secret, forKey: name)
+    func setSecret(name: String, secret: String) throws {
+        guard !secret.isEmpty else {
+            return try keys.removeObject(forKey: name)
         }
+        try keys.setString(secret, forKey: name)
     }
 }
 

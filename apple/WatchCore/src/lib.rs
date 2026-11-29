@@ -32,9 +32,9 @@ pub trait Host: Send + Sync {
     /// Tells the app of a change, with a JSON body, on a background thread.
     fn event(&self, topic: String, body: String);
     /// A secret kept in the watch's keychain, or "" when none is.
-    fn secret(&self, name: String) -> String;
+    fn secret(&self, name: String) -> Result<String, WatchError>;
     /// Keeps a secret in the watch's keychain; "" forgets it.
-    fn set_secret(&self, name: String, secret: String);
+    fn set_secret(&self, name: String, secret: String) -> Result<(), WatchError>;
     /// Makes an HTTPS request with URLSession, the only networking watchOS lets an app
     /// do, and returns the answer. It waits for it, so the core calls it off its async
     /// threads.
@@ -54,6 +54,13 @@ pub enum WatchError {
     /// `why` is a word as JSON, as Go's are, or plain text from elsewhere.
     #[error("{why}")]
     Failed { why: String },
+}
+
+// What the app threw that isn't a WatchError, such as the keychain's own errors.
+impl From<uniffi::UnexpectedUniFFICallbackError> for WatchError {
+    fn from(error: uniffi::UnexpectedUniFFICallbackError) -> Self {
+        WatchError::Failed { why: error.reason }
+    }
 }
 
 impl From<String> for WatchError {
