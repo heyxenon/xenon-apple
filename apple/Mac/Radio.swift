@@ -28,6 +28,7 @@ final class Radio: NSObject, IOBluetoothL2CAPChannelDelegate {
     private var interrupt: IOBluetoothL2CAPChannel?
     private var open = Set<BluetoothL2CAPPSM>()
     private var service: IOBluetoothSDPServiceRecord?
+    private var newcomers: [IOBluetoothDevice] = [] // devices that connected while pair waits
     private var watcher: IOBluetoothUserNotification?
     private var watch: IOBluetoothUserNotification?
 
@@ -77,13 +78,20 @@ final class Radio: NSObject, IOBluetoothL2CAPChannelDelegate {
         guard !name.isEmpty else { throw Failure("Which device? Its Bluetooth name is missing.") }
         guard powered else { throw Failure(Self.off) }
         guard published else { throw Failure(Self.unable) }
-        try forget(Self.paired(name))
-        let before = Set(Self.bonds.compactMap(\.addressString))
+        let stale = Self.paired(name)
+        try forget(stale)
+        // The bond is the device that connects now and pairs: one this Mac
+        // knew already, as its headphones, comes back by itself.
+        let known = Set(Self.bonds.compactMap(\.addressString)).subtracting([stale?.addressString ?? ""])
+        newcomers = []
+        let arrivals = IOBluetoothDevice.register(forConnectNotifications: self, selector: #selector(arrived(_:device:)))
+        defer { arrivals?.unregister() }
         announce()
-        var bonded: IOBluetoothDevice? { Self.bonds.first { !before.contains($0.addressString ?? "") } }
+        var bonded: IOBluetoothDevice? { newcomers.first { $0.isPaired() && !known.contains($0.addressString ?? "") } }
         guard await until(Self.pairing, { bonded != nil }), let address = bonded?.addressString else {
             throw Failure("\(name) didn't pair. Tap this Mac in its Bluetooth settings.")
         }
+        NSLog("radio paired %@ as %@", address, name)
         Self.names[name] = address
     }
 
@@ -234,6 +242,10 @@ final class Radio: NSObject, IOBluetoothL2CAPChannelDelegate {
             adopt(channel)
             if channel.isIncoming() { open.insert(channel.psm) }
         }
+    }
+
+    @objc nonisolated func arrived(_ notification: IOBluetoothUserNotification, device: IOBluetoothDevice) {
+        MainActor.assumeIsolated { newcomers.append(device) }
     }
 
     @objc nonisolated func gone(_ notification: IOBluetoothUserNotification, fromDevice device: IOBluetoothDevice) {
