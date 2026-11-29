@@ -47,6 +47,16 @@ final class Radio: NSObject, IOBluetoothL2CAPChannelDelegate {
     // them, unlink closes them, and forget also removes the pairing.
     func run(_ op: Data) async throws {
         let op = try JSONDecoder().decode(Op.self, from: op)
+        if op.do != "send" { NSLog("radio %@ %@", op.do, op.name) } // a send is too frequent to log
+        do {
+            try await run(op)
+        } catch {
+            NSLog("radio %@ %@ failed: %@", op.do, op.name, error.localizedDescription)
+            throw error
+        }
+    }
+
+    private func run(_ op: Op) async throws {
         let published = publish(op.descriptor)
         let host = Self.paired(op.name)
         switch op.do {
@@ -97,6 +107,7 @@ final class Radio: NSObject, IOBluetoothL2CAPChannelDelegate {
         if let old = link?.addressString, old != address { drop() }
         if !device.isConnected() {
             let paged = device.openConnection()
+            NSLog("radio paged %@: %#x", address, paged)
             let seen = await until(Self.noticing) { device.isConnected() }
             if paged != kIOReturnSuccess, stale(paged, device) { return Self.forgotten }
             guard seen else { return nil }
@@ -226,6 +237,7 @@ final class Radio: NSObject, IOBluetoothL2CAPChannelDelegate {
     @objc nonisolated func opened(_ notification: IOBluetoothUserNotification, channel: IOBluetoothL2CAPChannel) {
         MainActor.assumeIsolated {
             guard channel.psm == Self.controlPSM || channel.psm == Self.interruptPSM, let device = channel.device, (device.classOfDevice >> 8) & 0x1F != 0x05 else { return }
+            NSLog("radio channel %d from %@, incoming %d", Int(channel.psm), device.name ?? "?", channel.isIncoming() ? 1 : 0)
             adopt(channel)
             if channel.isIncoming() { open.insert(channel.psm) }
         }
@@ -241,6 +253,7 @@ final class Radio: NSObject, IOBluetoothL2CAPChannelDelegate {
     }
 
     nonisolated func l2capChannelOpenComplete(_ channel: IOBluetoothL2CAPChannel!, status: IOReturn) {
+        NSLog("radio channel %d opened: %#x", Int(channel.psm), status)
         MainActor.assumeIsolated {
             guard status == kIOReturnSuccess else { return }
             guard same(channel, control) || same(channel, interrupt) else {
@@ -253,6 +266,7 @@ final class Radio: NSObject, IOBluetoothL2CAPChannelDelegate {
     }
 
     nonisolated func l2capChannelClosed(_ channel: IOBluetoothL2CAPChannel!) {
+        NSLog("radio channel %d closed", Int(channel.psm))
         MainActor.assumeIsolated {
             if same(channel, control) {
                 control = nil
