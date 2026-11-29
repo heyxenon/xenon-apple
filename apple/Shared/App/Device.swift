@@ -97,7 +97,6 @@ final class Device: NSObject, BindHostProtocol {
     private let pressing = DispatchQueue(label: "xenon-press")
     @ObservationIgnored @MainActor private lazy var signInPage = SignInPage()
     #if os(macOS)
-    @ObservationIgnored @MainActor private lazy var bluetooth = Radio()
     private let presser = Presser()
     @ObservationIgnored var sharing: Sharing?
     @ObservationIgnored var encoding = false // while Go asks for frames
@@ -187,11 +186,10 @@ final class Device: NSObject, BindHostProtocol {
         restart()
     }
 
-    // A Mac can be a buddy, and press on itself once Accessibility is on; an
-    // iPhone can't.
+    // A Mac presses on itself once Accessibility is on; an iPhone can't. Neither
+    // can be a Bluetooth keyboard for an iPhone (see control's README).
     private func announce(_ xenon: BindXenon) {
         #if os(macOS)
-        xenon.setBuddy(true)
         xenon.setPresses(AXIsProcessTrusted())
         #endif
     }
@@ -204,21 +202,9 @@ final class Device: NSObject, BindHostProtocol {
     }
     #endif
 
-    // IOBluetooth wants the main thread, and Go's thread waits for the
-    // answer.
+    // Go asks this only of a buddy, and an Apple device is none.
     func radio(_ op: String?) throws {
-        #if os(macOS)
-        let done = DispatchSemaphore(value: 0)
-        nonisolated(unsafe) var failed: Error?
-        Task { @MainActor in
-            do { try await bluetooth.run(Data((op ?? "").utf8)) } catch { failed = error }
-            done.signal()
-        }
-        done.wait()
-        if let failed { throw failed }
-        #else
-        throw ToolError("An iPhone can't be a Bluetooth keyboard.")
-        #endif
+        throw ToolError("This device can't be a Bluetooth keyboard.")
     }
 
     func press(_ input: String?) throws {
