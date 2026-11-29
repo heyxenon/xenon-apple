@@ -8,7 +8,10 @@ struct Home: View {
             Joined(device: device)
         } else if let error = device.error {
             Note(Words.Join.couldnt, action: Words.Watch.tryNow, act: device.start) {
-                Hint(error)
+                // A join that timed out has no more to say than the title.
+                if error != Words.Join.couldnt {
+                    Hint(error)
+                }
             }
         } else if let code = device.code {
             AddByCode(removed: device.removed, code: code)
