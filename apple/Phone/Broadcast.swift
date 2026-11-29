@@ -42,20 +42,26 @@ final class Broadcast {
         }.start()
     }
 
-    // pick opens iOS's sheet that starts the broadcast through the picker's
-    // own button, so Show keeps xenon's look rather than the picker's.
+    // pick opens iOS's sheet that starts the broadcast, through the picker's
+    // own button.
     @MainActor
     func pick() {
         (picker.subviews.first { $0 is UIButton } as? UIButton)?.sendActions(for: .touchUpInside)
     }
 
-    // ask tells the extension what Go asks for, now or once it starts.
+    // ask tells the extension what Go asks for, now or once it starts. The
+    // first ask for frames with no broadcast running offers one, which the
+    // person, or this iPhone's Bluetooth keyboard, starts.
     func ask(_ ask: BroadcastLink.Ask) {
+        let offer = link == nil && asked == nil && ask.bitrate != nil
         if !ask.keyFrame {
             asked = ask.stop == nil ? ask : nil
         }
         if let link {
             link.send(try! JSONEncoder().encode(ask))
+        }
+        if offer {
+            Task { @MainActor in pick() }
         }
     }
 

@@ -79,7 +79,7 @@ private struct ThisScreen: View {
         }
     }
 
-    // An iPhone shows its screen only once the person starts it.
+    // An iPhone shows its screen only while its broadcast runs.
     @ViewBuilder private var showing: some View {
         let watchers = device.watchers.formatted()
         #if os(macOS)
@@ -90,10 +90,6 @@ private struct ThisScreen: View {
         if device.broadcast.on {
             LabeledContent(Words.Share.showingPhone(watchers)) {
                 Button(Words.Share.stopShowing, action: device.stopShowing)
-            }
-        } else {
-            LabeledContent(Words.Share.showPhone(watchers)) {
-                Button(Words.Share.show, action: device.broadcast.pick)
             }
         }
         #endif
