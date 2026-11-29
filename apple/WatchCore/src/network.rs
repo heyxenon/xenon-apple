@@ -73,7 +73,8 @@ async fn start(settings: &Settings, keys: PersistState) -> Result<Device, String
     };
     // For development only, as tsnet's TS_AUTHKEY: joins without a code.
     let auth_key = std::env::var("TS_AUTHKEY").ok();
-    Device::new(&config, auth_key).await.map_err(|e| e.to_string())
+    // tailscale-rs waits for its first connection to the server, and doesn't dial again if it fails.
+    joining(Device::new(&config, auth_key)).await
 }
 
 /// Returns once the network takes the watch's keys, showing codes to add it
@@ -88,20 +89,23 @@ async fn added(device: &Device, host: &Arc<dyn Host>, joined_before: bool) -> Re
     Ok(())
 }
 
-/// Whether the network takes the watch's keys, once the server answers
-/// within joinSeconds.
+/// Whether the network takes the watch's keys.
 pub async fn authorized(device: &Device) -> Result<AuthState, String> {
-    let wait = Duration::from_secs(config().join_seconds);
-    match tokio::time::timeout(wait, device.is_authorized()).await {
-        Ok(state) => state.map_err(|e| e.to_string()),
+    joining(device.is_authorized()).await
+}
+
+/// What the server answers within joinSeconds, or the word that the watch couldn't join.
+async fn joining<T, E: ToString>(answer: impl Future<Output = Result<T, E>>) -> Result<T, String> {
+    match tokio::time::timeout(Duration::from_secs(config().join_seconds), answer).await {
+        Ok(answer) => answer.map_err(|e| e.to_string()),
         Err(_) => Err(word("join.couldnt", &[])),
     }
 }
 
 impl Net {
     async fn up(device: Device, settings: &Settings, host: Arc<dyn Host>) -> Result<Arc<Net>, String> {
-        let name = device.self_node().await.map_err(|e| e.to_string())?.hostname;
-        let ip = device.ipv4_addr().await.map_err(|e| e.to_string())?;
+        let name = joining(device.self_node()).await?.hostname;
+        let ip = joining(device.ipv4_addr()).await?;
         let listener = device
             .tcp_listen(SocketAddr::new(ip.into(), config().peer_port))
             .await
