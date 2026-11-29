@@ -41,7 +41,7 @@ final class Radio: NSObject, IOBluetoothL2CAPChannelDelegate {
     // {"do":"pair","name":"iphone","descriptor":"BQEJ…"} pairs with the device
     // Go calls iphone: one paired already, or the one whose person taps this
     // Mac in its Bluetooth settings within 2 minutes, which then goes by name.
-    // {"do":"link","name":"iPhone","descriptor":"BQEJ…"} opens the keyboard
+    // {"do":"link","name":"iphone","descriptor":"BQEJ…"} opens the keyboard
     // channels to that paired device within about 30 s. send sends reports on
     // them, unlink closes them, and forget also removes the pairing.
     func run(_ op: Data) async throws {
@@ -77,8 +77,10 @@ final class Radio: NSObject, IOBluetoothL2CAPChannelDelegate {
         guard !name.isEmpty else { throw Failure("Which device? Its Bluetooth name is missing.") }
         guard powered else { throw Failure(Self.off) }
         guard published else { throw Failure(Self.unable) }
-        try forget(Self.paired(name))
-        let others = Set(Self.bonds.compactMap(\.addressString))
+        let old = Self.paired(name)
+        try forget(old)
+        // Removing a bond takes a moment, so the old one is left out by hand.
+        let others = Set(Self.bonds.compactMap(\.addressString)).subtracting([old?.addressString ?? ""])
         announce()
         var newcomer: IOBluetoothDevice? { Self.bonds.first { $0.isConnected() && !others.contains($0.addressString ?? "") } }
         guard await until(Self.pairing, { newcomer != nil }), let newcomer, let address = newcomer.addressString else {
