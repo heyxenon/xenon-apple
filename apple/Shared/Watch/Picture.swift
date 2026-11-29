@@ -228,13 +228,17 @@ final class PictureView: UIView {
     private lazy var player = Player(layer as! AVSampleBufferDisplayLayer)
     private lazy var corner = AVPictureInPictureController(contentSource: .init(sampleBufferDisplayLayer: player.layer, playbackDelegate: self))
     private var movedAt = 0.0
+    private var away = false // xenon went to the background since it was last in front
 
     init(_ device: Device) {
         self.device = device
         super.init(frame: .zero)
         device.player = player
         player.startCorner = { [weak self] in self?.corner.startPictureInPicture() }
+        corner.delegate = self
         if device.watched != nil { keepInCorner() }
+        NotificationCenter.default.addObserver(self, selector: #selector(wentAway), name: UIApplication.didEnterBackgroundNotification, object: nil)
+        NotificationCenter.default.addObserver(self, selector: #selector(backInFront), name: UIApplication.didBecomeActiveNotification, object: nil)
     }
 
     required init?(coder: NSCoder) { nil }
@@ -244,6 +248,21 @@ final class PictureView: UIView {
     private func keepInCorner() {
         AVAudioSession.playAlongside()
         corner.canStartPictureInPictureAutomaticallyFromInline = true
+    }
+
+    @objc private func wentAway() {
+        away = true
+    }
+
+    // Coming back to xenon brings the picture back from the corner, where
+    // it would leave only AVKit's placeholder over the watch view. Only after
+    // xenon was away, so Small still works inside xenon.
+    @objc private func backInFront() {
+        guard away else { return }
+        away = false
+        if corner.isPictureInPictureActive {
+            corner.stopPictureInPicture()
+        }
     }
 
     override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) { finger(touches.first!, down: true) }
@@ -258,6 +277,15 @@ final class PictureView: UIView {
         movedAt = touch.timestamp
         let spot = player.spot(touch.location(in: self), in: bounds)
         device.send(["touch": ["finger": 0, "x": spot.x, "y": spot.y, "down": down]])
+    }
+}
+
+// The watch view stays in place while its picture is in the corner, so the
+// corner's restore button can always bring it back.
+extension PictureView: AVPictureInPictureControllerDelegate {
+    func pictureInPictureController(_ controller: AVPictureInPictureController,
+                                    restoreUserInterfaceForPictureInPictureStopWithCompletionHandler completionHandler: @escaping (Bool) -> Void) {
+        completionHandler(true)
     }
 }
 
