@@ -46,16 +46,10 @@ extension Device {
     func open(_ device: String, control: Bool) {
         watched = device
         picturing = false
+        pictureSize = nil
         watchEnded = nil
         if control {
             controlled = device
-        }
-    }
-
-    // Takes control of the device being watched, found by name among the peers.
-    func takeControl(of name: String) {
-        if let peer = peers.first(where: { $0.name == name }) {
-            control(peer)
         }
     }
 
@@ -65,21 +59,19 @@ extension Device {
         controlled = nil
     }
 
-    // Stops watching, saying why, and keeps the view up until the person closes it.
-    func endWatch(_ why: String) {
+    // Stops watching; with why, the view stays up saying it until the person closes it.
+    func endWatch(_ why: String?) {
         if let watched { call("unwatch", ["device": watched]) }
         watched = nil
         watchEnded = why
     }
 
     // close lets go of the device in the remote, stops watching it, and puts
-    // the watch view away.
+    // the watch view away with what it said, which no longer applies.
     func close() {
-        if let controlled { call("release", ["target": controlled]) }
-        if let watched { call("unwatch", ["device": watched]) }
-        controlled = nil
-        watched = nil
-        watchEnded = nil
+        release()
+        endWatch(nil)
+        said = nil
     }
 
 }

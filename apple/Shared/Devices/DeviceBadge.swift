@@ -34,8 +34,4 @@ func deviceIcon(os: String, kind: String) -> String {
 }
 
 // This device's own icon.
-#if os(macOS)
-let thisDeviceIcon = "laptop"
-#else
-let thisDeviceIcon = "phone"
-#endif
+let thisDeviceIcon = thisDeviceKind

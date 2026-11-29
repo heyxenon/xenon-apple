@@ -36,7 +36,6 @@ final class Device: NSObject, BindHostProtocol {
         var kind = "" // e.g. "phone" or "watch"
         var platform = ""
         var presses = false
-        var buddy = false
         var buddyFor: [String]? // null while it is no one's keyboard
         var controlledBy = "" // the device pressing on it now, or ""
         var model = "" // the model it answers with, or "" when it can't answer
@@ -69,9 +68,9 @@ final class Device: NSObject, BindHostProtocol {
     var controlled: String? // the device this one presses on now
     var watched: String? // the device whose screen shows here now
     var picturing = false // the watched screen's first frame has come
+    var pictureSize: CGSize? // the watched screen's size in pixels, which changes as it turns
     var watchEnded: String? // why watching ended, shown until the person closes the view
     var status: Word? // what Go says about who answers: that nothing does, or that it's offline
-    var modelFailed: String? // why the last model loaded in the background isn't in place
     var welcomed: Bool // first run is over
     var accounts: [Account] = [] // subscription accounts, signed in or not
     var sources: [Source] = [] // the ways this device can answer, as Go lists them
@@ -93,6 +92,7 @@ final class Device: NSObject, BindHostProtocol {
     let gate = Gate()
     @ObservationIgnored weak var player: Player? // the remote's, for frame to feed
     @ObservationIgnored private(set) var xenon: BindXenon?
+    @ObservationIgnored private var runningTools: [String: Task<Void, Never>] = [:] // the tool calls under way, by id
     var knownModels: [Provider] = [] // read once from "models"
     private let pressing = DispatchQueue(label: "xenon-press")
     @ObservationIgnored @MainActor private lazy var signInPage = SignInPage()
@@ -102,6 +102,10 @@ final class Device: NSObject, BindHostProtocol {
     @ObservationIgnored var sharing: Sharing?
     @ObservationIgnored var encoding = false // while Go asks for frames
     #endif
+
+    // Go's folder, named after the app, so a test build keeps its own network
+    // and chats apart from the real one's on the same Mac.
+    static let folder = URL.applicationSupportDirectory.appending(path: Bundle.main.object(forInfoDictionaryKey: "CFBundleExecutable") as! String)
 
     // A device that already thinks finished first run before it existed.
     override init() {
@@ -116,10 +120,10 @@ final class Device: NSObject, BindHostProtocol {
 
     private func start() {
         var settings: [String: Any] = [
-            "dir": URL.applicationSupportDirectory.appending(path: "Xenon/network").path,
+            "dir": Device.folder.appending(path: "network").path,
             "hostname": hostname,
             "label": label,
-            "kind": kind,
+            "kind": thisDeviceKind,
             "platform": platform,
             "zone": TimeZone.current.identifier,
             "tools": Tools.names,
@@ -213,7 +217,7 @@ final class Device: NSObject, BindHostProtocol {
         done.wait()
         if let failed { throw failed }
         #else
-        throw NSError(domain: "xenon", code: 1, userInfo: [NSLocalizedDescriptionKey: "An iPhone can't be a Bluetooth keyboard."])
+        throw ToolError("An iPhone can't be a Bluetooth keyboard.")
         #endif
     }
 
@@ -221,7 +225,7 @@ final class Device: NSObject, BindHostProtocol {
         #if os(macOS)
         try presser.press(Data((input ?? "").utf8))
         #else
-        throw NSError(domain: "xenon", code: 1, userInfo: [NSLocalizedDescriptionKey: "An iPhone can't press on itself."])
+        throw ToolError("An iPhone can't press on itself.")
         #endif
     }
 
@@ -229,7 +233,7 @@ final class Device: NSObject, BindHostProtocol {
     // "account" event closes it.
     func openURL(_ url: String?) throws {
         guard let url = url.flatMap(URL.init(string:)) else {
-            throw NSError(domain: "xenon", code: 1, userInfo: [NSLocalizedDescriptionKey: "That isn't a web address."])
+            throw ToolError("That isn't a web address.")
         }
         Task { @MainActor in
             signInPage.open(url) { self.call("account.cancel", [String: String]()) }
@@ -288,14 +292,19 @@ final class Device: NSObject, BindHostProtocol {
             if !picturing {
                 picturing = true
             }
+            if let size = player?.size, size != pictureSize {
+                pictureSize = size
+            }
         }
     }
 
-    // Go also asks "allow" this way, though it isn't a tool.
+    // Go also asks "allow" this way, though it isn't a tool. Cancelling the
+    // call's task stops it.
     private func runTool(_ body: Data) {
         guard let call = try? JSONSerialization.jsonObject(with: body) as? [String: Any],
               let id = call["id"] as? String, let name = call["name"] as? String else { return }
-        Task { @MainActor in
+        runningTools[id] = Task { @MainActor in
+            defer { runningTools[id] = nil }
             var answer: [String: Any] = ["id": id]
             do {
                 if name == "allow" {
@@ -334,8 +343,6 @@ final class Device: NSObject, BindHostProtocol {
                 chats.thisDevice = name ?? ""
             case "peers":
                 peers = (try? JSONDecoder().decode([Peer].self, from: body)) ?? []
-            case "model": // a model loaded in the background is in place, or why it isn't
-                modelFailed = (try? JSONDecoder().decode([String: String].self, from: body))?["error"].map(Word.say)
             case "sources":
                 sources = (try? JSONDecoder().decode([Source].self, from: body)) ?? sources
             case "status": // {} while all is well
@@ -355,9 +362,12 @@ final class Device: NSObject, BindHostProtocol {
                     said = released?["why"].map(Word.say) ?? Words.Control.ended
                 }
             case "unwatched":
-                if let device = watched, device == (try? JSONDecoder().decode([String: String].self, from: body))?["device"] {
-                    // A watch that failed has said why already.
-                    watchEnded = said ?? Words.Watching.ended(device)
+                let ended = try? JSONDecoder().decode([String: String].self, from: body)
+                if let device = watched, device == ended?["device"] {
+                    // A watch that ends before its first frame failed, and said why;
+                    // a later note, such as about control, isn't why it ended.
+                    let failed = picturing ? nil : said
+                    watchEnded = failed ?? ended?["error"].map(Word.say) ?? Words.Watching.ended(device)
                     watched = nil
                 }
             #if os(macOS)
@@ -378,6 +388,8 @@ final class Device: NSObject, BindHostProtocol {
                 chats.onEvent(topic ?? "", body)
             case "tool":
                 runTool(body)
+            case "cancel_tool": // nothing waits for the call's result any more, as when its turn was stopped
+                if let id = (try? JSONDecoder().decode([String: String].self, from: body))?["id"] { runningTools[id]?.cancel() }
             default:
                 break
             }
@@ -393,12 +405,13 @@ private struct WatchOpened: Decodable {
 #if os(macOS)
 private let hostname = (Host.current().localizedName ?? "mac").lowercased().filter { $0.isLetter || $0.isNumber || $0 == " " }.replacingOccurrences(of: " ", with: "-")
 private let label = Host.current().localizedName ?? "Mac"
-private let kind = "laptop"
+let thisDeviceKind = "laptop"
 private let platform = "macos"
 #else
-private let hostname = "iphone"
+private let onIpad = UIDevice.current.userInterfaceIdiom == .pad
+private let hostname = onIpad ? "ipad" : "iphone"
 private let label = UIDevice.current.name
-private let kind = "phone"
+let thisDeviceKind = onIpad ? "tablet" : "phone"
 private let platform = "ios"
 #endif
 

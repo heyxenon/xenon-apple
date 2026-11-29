@@ -34,7 +34,12 @@ struct Onboarding: View {
             }
         case .permissions:
             NavigationStack {
-                PermissionsPage(onboarding: finish)
+                PermissionsPage()
+                    .toolbar {
+                        ToolbarItem(placement: .confirmationAction) {
+                            Button(Words.Common.continue, action: finish) // never waits for a permission
+                        }
+                    }
             }
         }
     }

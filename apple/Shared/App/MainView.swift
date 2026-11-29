@@ -61,6 +61,9 @@ private struct Joined: View {
     let device: Device
     @State private var page: Page?
     @State private var column = NavigationSplitViewColumn.detail
+    #if os(iOS)
+    @Environment(\.horizontalSizeClass) private var sizeClass
+    #endif
 
     var body: some View {
         NavigationSplitView(preferredCompactColumn: $column) {
@@ -81,9 +84,12 @@ private struct Joined: View {
                     #if os(iOS)
                     .navigationBarTitleDisplayMode(.inline)
                     .toolbar {
-                        // The sidebar's New chat is a screen away on iPhone.
-                        Button(action: newChat) {
-                            Label(Words.Chat.new, image: "add")
+                        // The sidebar's New chat is a screen away on iPhone,
+                        // and beside it on iPad.
+                        if sizeClass == .compact {
+                            Button(action: newChat) {
+                                Label(Words.Chat.new, image: "add")
+                            }
                         }
                     }
                     #endif

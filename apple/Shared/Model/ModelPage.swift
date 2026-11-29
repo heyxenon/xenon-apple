@@ -32,6 +32,7 @@ struct ModelPage: View {
             }
         }
         .formStyle(.grouped)
+        .readableWidth()
         .navigationTitle(Words.Model.label)
         .onAppear { tab = device.thinkOn == nil ? .here : .another }
         .task {
@@ -76,20 +77,13 @@ private struct ThisDevice: View {
 
     // A check on the one answering, only while this device answers.
     private func mark(_ source: Source) -> ChoiceRow.Mark {
-        switch source.state {
-        case "loading": return .loading
-        case "ready" where source.inUse && device.thinkOn == nil: return .chosen
-        default: return .none
-        }
+        source.state == "ready" && source.inUse && device.thinkOn == nil ? .chosen : .none
     }
 
-    // Why it failed, that it's loading, the account's email, or the model a
-    // provider answers with.
+    // Why it failed, the account's email, or the model a provider answers with.
     private func detail(_ source: Source) -> String? {
-        switch source.state {
-        case "failed": return source.why.map(Word.say)
-        case "loading": return Words.Model.loading
-        default: break
+        if source.state == "failed" {
+            return source.why.map(Word.say)
         }
         if let email = source.email {
             return email

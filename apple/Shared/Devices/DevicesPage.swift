@@ -6,12 +6,27 @@ struct DevicesPage: View {
     let device: Device
 
     private var peers: [Device.Peer] { device.peers }
+    private let saidRow = "said"
 
     var body: some View {
+        ScrollViewReader { page in
+            form
+                // What a button far down the page says shows at its top.
+                .onChange(of: device.said) { _, said in
+                    if said != nil {
+                        page.scrollTo(saidRow)
+                    }
+                }
+        }
+        .navigationTitle(Words.Devices.title)
+    }
+
+    private var form: some View {
         Form {
             if let said = device.said {
                 Section {
                     Label(said, image: "info")
+                        .id(saidRow)
                 }
             }
             Section {
@@ -39,7 +54,7 @@ struct DevicesPage: View {
             LeaveNetwork(alone: peers.isEmpty, leave: device.leave)
         }
         .formStyle(.grouped)
-        .navigationTitle(Words.Devices.title)
+        .readableWidth()
     }
 }
 
@@ -108,14 +123,15 @@ private struct PeerRow: View {
 }
 
 // Control: peer's screen opens here and this device takes control, for an
-// online device that shares its screen or can be pressed on.
+// online device that shares its screen or can be pressed on. One that can't
+// be pressed on, such as an iPhone with no keyboard paired, is only watched.
 private struct ControlButton: View {
     let device: Device
     let peer: Device.Peer
 
     var body: some View {
         if device.remote == nil && peer.online && (device.canSee(peer) || device.pressable(peer)) {
-            Button(Words.Control.take) { device.take(peer) }
+            Button(device.pressable(peer) ? Words.Control.take : Words.Control.watch) { device.take(peer) }
                 .buttonStyle(.bordered)
                 .controlSize(.small)
         }

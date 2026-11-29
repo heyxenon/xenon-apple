@@ -5,21 +5,13 @@ import ServiceManagement
 import UserNotifications
 #endif
 
-// What xenon may use here; it is also the last step of first run, where
-// Continue never waits for a permission.
+// What xenon may use here; it is also the last step of first run.
 struct PermissionsPage: View {
-    var onboarding: (() -> Void)? // set during first run, called by Continue
     @State private var granted: Set<Access> = []
     @State private var asked: Set<Access> = [] // turned on in this run, for Reopen
 
     var body: some View {
         Form {
-            if onboarding != nil {
-                Section {
-                    Text(onboardingTitle)
-                        .font(.look(.title2))
-                }
-            }
             Section {
                 ForEach(Access.allCases, id: \.self) { access in
                     let reopens = access.needsRelaunch && asked.contains(access)
@@ -38,14 +30,9 @@ struct PermissionsPage: View {
                 NotificationsRow()
                 #endif
             }
-            if let onboarding {
-                Section {
-                    Button(Words.Common.continue, action: onboarding)
-                        .buttonStyle(.primary)
-                }
-            }
         }
         .formStyle(.grouped)
+        .readableWidth()
         .navigationTitle(Words.Permissions.title)
         .onAppear(perform: refresh)
         .onReceive(NotificationCenter.default.publisher(for: appBecameActive)) { _ in refresh() }
@@ -61,14 +48,6 @@ struct PermissionsPage: View {
 
     private func refresh() {
         granted = Set(Access.allCases.filter(\.granted))
-    }
-
-    private var onboardingTitle: String {
-        #if os(macOS)
-        return Words.Permissions.mayUseMac
-        #else
-        return Words.Permissions.mayUseIphone
-        #endif
     }
 }
 

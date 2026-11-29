@@ -1,13 +1,8 @@
 import Foundation
 
-// Who answers this device's chats: a model of its own, from a provider or
-// on this device, or another device it thinks on.
+// Who answers this device's chats: a model of its own, or another device it
+// thinks on.
 extension Device {
-    // The network's devices that answer, which this one can think on.
-    var answerers: [Peer] {
-        peers.filter { !$0.state.model.isEmpty }
-    }
-
     // What New and the "model" call take; Go fills in the key it keeps.
     func who(thinkOn: String?) -> [String: String] {
         var who: [String: String] = [:]
@@ -60,22 +55,6 @@ extension Device {
     // Nothing can be sent until something answers.
     var needsModel: Bool {
         status?.word == "model.nothing_answers"
-    }
-
-    // GGUF repos on Hugging Face that match query, for a model on this device.
-    @MainActor
-    func searchModels(_ query: String) async throws -> [String] {
-        guard let xenon else { return [] }
-        let found: [String]? = try await xenon.callInBackground("search_models", ["query": query])
-        return found ?? []
-    }
-
-    // A repo's models, one per quantization, e.g. "unsloth/Qwen3.5-0.8B-GGUF:Q4_0".
-    @MainActor
-    func quants(_ repo: String) async throws -> [String] {
-        guard let xenon else { return [] }
-        let found: [String]? = try await xenon.callInBackground("quants", ["repo": repo])
-        return found ?? []
     }
 
     // A model's name as its provider lists it, or its ID when unknown.

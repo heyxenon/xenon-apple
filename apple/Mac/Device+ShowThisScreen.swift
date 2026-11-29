@@ -8,6 +8,12 @@ extension Device {
         call("stopShowing", [String: String]())
     }
 
+    // Ends every watch of this screen because it couldn't be captured, and
+    // each watcher hears why.
+    func stopShowing(why: String) {
+        call("stopShowing", ["why": why])
+    }
+
     // Ends the control of this device by the one pressing on it now.
     func stopControl() {
         call("stopControl", [String: String]())
@@ -35,6 +41,7 @@ extension Device {
                 sharing?.stop()
                 sharing = started
             } catch {
+                stopShowing(why: error.localizedDescription) // the watchers would wait for a picture that isn't coming
                 said = error.localizedDescription
             }
         }
