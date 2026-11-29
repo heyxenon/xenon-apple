@@ -62,33 +62,36 @@ async fn open(host: Arc<dyn Host>, url: String, target: String) -> io::Result<(S
     let remote = opened.remote.parse().map_err(io::Error::other)?;
     let stream = format!("{url}/streams/{}", opened.id);
     let (ours, theirs) = tokio::io::duplex(MOST_SENT);
-    let (from_tailscale, to_tailscale) = tokio::io::split(theirs);
-    tokio::spawn(send(host.clone(), stream.clone(), from_tailscale));
-    tokio::spawn(poll(host, stream, to_tailscale));
+    tokio::spawn(async move {
+        let (from_tailscale, to_tailscale) = tokio::io::split(theirs);
+        // Either way ending drops both halves, so tailscale-rs sees the stream break and connects again.
+        tokio::select! {
+            () = send(&host, &stream, from_tailscale) => {}
+            () = poll(&host, &stream, to_tailscale) => {}
+        }
+        fetch(&host, "DELETE", stream, Vec::new()).await;
+    });
     Ok((Box::new(ours), remote))
 }
 
 /// Sends what tailscale-rs writes, in order, until it closes the stream or
 /// sending fails.
-async fn send(host: Arc<dyn Host>, stream: String, mut written: ReadHalf<DuplexStream>) {
+async fn send(host: &Arc<dyn Host>, stream: &str, mut written: ReadHalf<DuplexStream>) {
     let mut piece = vec![0; MOST_SENT];
     loop {
         let n = written.read(&mut piece).await.unwrap_or(0);
-        if n == 0 {
-            break;
-        }
-        if fetch(&host, "POST", stream.clone(), piece[..n].to_vec()).await.status != 204 {
-            return; // a send that may not have arrived breaks the stream
+        // A send that may not have arrived breaks the stream.
+        if n == 0 || fetch(host, "POST", stream.into(), piece[..n].to_vec()).await.status != 204 {
+            return;
         }
     }
-    fetch(&host, "DELETE", stream, Vec::new()).await;
 }
 
 /// Hands tailscale-rs what the server sends, until the server is done or a
 /// poll fails.
-async fn poll(host: Arc<dyn Host>, stream: String, mut to_tailscale: WriteHalf<DuplexStream>) {
+async fn poll(host: &Arc<dyn Host>, stream: &str, mut to_tailscale: WriteHalf<DuplexStream>) {
     loop {
-        let answer = fetch(&host, "GET", format!("{stream}?wait={POLL_SECONDS}"), Vec::new()).await;
+        let answer = fetch(host, "GET", format!("{stream}?wait={POLL_SECONDS}"), Vec::new()).await;
         if answer.status != 200 || to_tailscale.write_all(&answer.body).await.is_err() {
             return; // 410 once the server closed; else what was polled may be lost
         }
@@ -117,6 +120,7 @@ mod tests {
     struct Echo {
         targets: Mutex<Vec<String>>,
         echoed: Mutex<Vec<u8>>,
+        polls_refused: bool,
     }
 
     impl Host for Echo {
@@ -139,6 +143,7 @@ mod tests {
                     self.echoed.lock().unwrap().extend(body);
                     answer(204, b"")
                 }
+                ("GET", "https://relay.test/streams/s1?wait=25") if self.polls_refused => answer(409, b""),
                 ("GET", "https://relay.test/streams/s1?wait=25") => {
                     std::thread::sleep(std::time::Duration::from_millis(10));
                     answer(200, &std::mem::take(&mut *self.echoed.lock().unwrap()))
@@ -174,5 +179,17 @@ mod tests {
         relay(&echo).dial("2001:db8::1", 443).await.unwrap();
         relay(&echo).dial("192.0.2.1", 443).await.unwrap();
         assert_eq!(*echo.targets.lock().unwrap(), ["[2001:db8::1]:443", "192.0.2.1:443"]);
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_failed_poll_ends_the_stream_for_tailscale() {
+        let echo = Arc::new(Echo {
+            polls_refused: true,
+            ..Echo::default()
+        });
+        let (mut stream, _) = relay(&echo).dial("heyxenon.store", 443).await.unwrap();
+        let mut read = Vec::new();
+        let ended = tokio::time::timeout(std::time::Duration::from_secs(5), stream.read_to_end(&mut read)).await;
+        assert!(matches!(ended, Ok(Ok(0))));
     }
 }
