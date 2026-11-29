@@ -32,6 +32,7 @@ struct ModelPage: View {
             }
         }
         .formStyle(.grouped)
+        .readableWidth()
         .navigationTitle(Words.Model.label)
         .onAppear { tab = device.thinkOn == nil ? .here : .another }
         .task {
