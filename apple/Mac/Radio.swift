@@ -7,10 +7,10 @@ import IOBluetooth
 final class Radio: NSObject, IOBluetoothL2CAPChannelDelegate {
     nonisolated private static let controlPSM: BluetoothL2CAPPSM = 0x11, interruptPSM: BluetoothL2CAPPSM = 0x13
     nonisolated private static let sizes: [UInt8: Int] = [1: 8, 2: 4, 3: 2, 4: 5, 5: 5]
-    private static let pairing = 120.0, connecting = 30.0, answering = 5.0, settling = 3.0, noticing = 1.0, announcing = 1800.0
+    private static let pairing = 120.0, connecting = 30.0, noticing = 1.5, announcing = 1800.0
     private static let staleKey: Set<IOReturn> = [0x05, 0x06]
     private static let off = "Bluetooth is off.", unable = "This Mac can't be a Bluetooth keyboard."
-    private static let away = "The device didn't answer over Bluetooth.", forgotten = "The device has forgotten this Mac. Pair it again."
+    private static let away = "The device didn't answer over Bluetooth. On it, tap this Mac in Settings › Bluetooth.", forgotten = "The device has forgotten this Mac. Pair it again."
 
     private struct Op: Decodable {
         let `do`: String
@@ -70,12 +70,14 @@ final class Radio: NSObject, IOBluetoothL2CAPChannelDelegate {
     }
 
     // pair waits for the device to pair from its side, as this Mac shows
-    // itself as a keyboard, so the person sees one prompt on each device.
+    // itself as a keyboard, so the person sees one prompt on each device. A
+    // bond this Mac kept for it goes first: the person pairs because it no
+    // longer works, and paging with it asks for a code again and again.
     private func pair(_ name: String, _ published: Bool) async throws {
         guard !name.isEmpty else { throw Failure("Which device? Its Bluetooth name is missing.") }
         guard powered else { throw Failure(Self.off) }
         guard published else { throw Failure(Self.unable) }
-        if Self.paired(name) != nil { return }
+        try forget(Self.paired(name))
         let before = Set(Self.bonds.compactMap(\.addressString))
         announce()
         var bonded: IOBluetoothDevice? { Self.bonds.first { !before.contains($0.addressString ?? "") } }
@@ -85,40 +87,30 @@ final class Radio: NSObject, IOBluetoothL2CAPChannelDelegate {
         Self.names[name] = address
     }
 
+    // link pages the device once, as a page while a pairing is pending asks
+    // its person again, then opens the keyboard's channels on that one link.
     private func link(_ device: IOBluetoothDevice?, _ published: Bool) async throws {
         guard powered else { throw Failure(Self.off) }
         guard published else { throw Failure(Self.unable) }
         guard let device, let address = device.addressString, device.isPaired() else { throw Failure(Self.forgotten) }
         if linked?.addressString == address { return }
-        let end = Date(timeIntervalSinceNow: Self.connecting)
-        while Date() < end {
-            if let failed = await connect(device, address) { throw Failure(failed) }
-            if await until(Self.answering, { self.linked?.addressString == address }) { return }
-            // A connection still up may be waiting on the person to confirm a
-            // pairing on both devices; paging again would ask them afresh.
-            if device.isConnected() { continue }
-            _ = await until(Self.settling) { false }
-        }
-        if link == nil { device.closeConnection() } else { drop() }
-        throw Failure(Self.away)
-    }
-
-    private func connect(_ device: IOBluetoothDevice, _ address: String) async -> String? {
         if let old = link?.addressString, old != address { drop() }
         if !device.isConnected() {
             let paged = device.openConnection()
             NSLog("radio paged %@: %#x", address, paged)
-            let seen = await until(Self.noticing) { device.isConnected() }
-            if paged != kIOReturnSuccess, stale(paged, device) { return Self.forgotten }
-            guard seen else { return nil }
+            if paged != kIOReturnSuccess, stale(paged, device) { throw Failure(Self.forgotten) }
+            _ = await until(Self.noticing) { device.isConnected() }
         }
         openChannel(Self.controlPSM, on: device)
-        return nil
+        if await until(Self.connecting, { self.linked?.addressString == address }) { return }
+        if link == nil { device.closeConnection() } else { drop() }
+        throw Failure(Self.away)
     }
 
     private func openChannel(_ psm: BluetoothL2CAPPSM, on device: IOBluetoothDevice) {
         var channel: IOBluetoothL2CAPChannel?
-        device.openL2CAPChannelAsync(&channel, withPSM: psm, delegate: self)
+        let asked = device.openL2CAPChannelAsync(&channel, withPSM: psm, delegate: self)
+        NSLog("radio channel %d asked: %#x", Int(psm), asked)
         if let channel { adopt(channel) }
     }
 
@@ -160,6 +152,7 @@ final class Radio: NSObject, IOBluetoothL2CAPChannelDelegate {
         if service != nil { return true }
         guard let descriptor, let service = IOBluetoothSDPServiceRecord.publishedServiceRecord(with: Self.record(descriptor)) else { return false }
         self.service = service
+        NSLog("radio published the keyboard's record")
         watcher = IOBluetoothL2CAPChannel.register(forChannelOpenNotifications: self, selector: #selector(opened(_:channel:)))
         announce()
         // announce's class of device lasts an hour, so it is renewed every half hour.
