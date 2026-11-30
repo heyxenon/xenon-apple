@@ -48,7 +48,7 @@ extension Device {
     @MainActor
     func signal(_ name: String, text: String?) async throws {
         guard let xenon else { throw ToolError(error ?? Words.Join.couldnt) }
-        try await xenon.runInBackground("plugin.signal", ["name": name, "text": text ?? "", "from": "Shortcuts"])
+        try await xenon.runInBackground("plugin.signal", ["name": name, "text": text ?? "", "from": "shortcut"])
     }
 
     // Tells Go what this device heard, which sets off the plugins waiting for

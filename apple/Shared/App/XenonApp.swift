@@ -15,7 +15,8 @@ struct XenonApp: App {
     init() {
         let device = Device()
         _device = State(initialValue: device)
-        AppDependencyManager.shared.add(dependency: device)
+        let held = HeldDevice(device)
+        AppDependencyManager.shared.add(dependency: held)
     }
 
     #if os(macOS)
