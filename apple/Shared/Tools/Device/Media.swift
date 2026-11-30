@@ -3,15 +3,19 @@ import AppKit
 import IOKit.hidsystem
 
 // media presses the Mac's own play, next or previous key, which reaches
-// whichever app plays. The Mac has one key for play and pause.
+// whichever app plays. The Mac has one key for play and pause, which toggles,
+// so pause is refused rather than maybe starting what was paused.
 struct Media: Tool {
     let name = "media"
     let needs = [Access.accessibility]
 
     func run(_ args: [String: Any]) throws -> [String: Any] {
-        let keys = ["play": NX_KEYTYPE_PLAY, "pause": NX_KEYTYPE_PLAY, "next": NX_KEYTYPE_NEXT, "previous": NX_KEYTYPE_PREVIOUS]
+        if args["do"] as? String == "pause" {
+            throw ToolError("A Mac can only toggle play and pause, so use play.")
+        }
+        let keys = ["play": NX_KEYTYPE_PLAY, "next": NX_KEYTYPE_NEXT, "previous": NX_KEYTYPE_PREVIOUS]
         guard let given = args["do"] as? String, let key = keys[given] else {
-            throw ToolError("do is one of play, pause, next or previous.")
+            throw ToolError("do is one of play, next or previous.")
         }
         press(key)
         return [:]
