@@ -58,7 +58,7 @@ private struct ThisDevice: View {
                     HStack(spacing: Look.Space.s) {
                         ChoiceRow(title: source.name, detail: detail(source), failed: source.state == "failed", mark: mark(source)) { use(source) }
                         // The model on this device starts or stops from its row.
-                        if source.id == device.local?.id {
+                        if source.id == device.local?.id, device.thinkOn == nil {
                             StartStop(source: source, whileRunning: true) { start in run(start) }
                                 .fixedSize()
                         }
