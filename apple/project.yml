@@ -69,6 +69,9 @@ targets:
     info:
       properties:
         NSBluetoothAlwaysUsageDescription: xenon makes this Mac a keyboard and mouse for another of your devices when you ask it to.
+        NSLocationUsageDescription: xenon runs your plugins as this Mac arrives at or leaves a place.
+        NSLocationWhenInUseUsageDescription: xenon runs your plugins as this Mac arrives at or leaves a place.
+        NSLocationAlwaysAndWhenInUseUsageDescription: xenon runs your plugins as this Mac arrives at or leaves a place.
         ATSApplicationFontsPath: .
     settings:
       base:
@@ -114,6 +117,7 @@ targets:
         NSRemindersFullAccessUsageDescription: xenon reads and adds reminders when you ask.
         NSContactsUsageDescription: xenon finds people when you ask.
         NSLocationWhenInUseUsageDescription: xenon tells you where you are when you ask.
+        NSLocationAlwaysAndWhenInUseUsageDescription: xenon tells you where you are when you ask, and runs your plugins as you arrive at or leave a place.
         ITSAppUsesNonExemptEncryption: false # only the standard encryption of TLS and WireGuard
     settings:
       base:

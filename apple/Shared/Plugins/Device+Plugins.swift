@@ -1,7 +1,7 @@
 import Foundation
 
-// The programs xenon wrote to run here, and turning one on or off or
-// removing it; Go's "plugins" event shows the change.
+// The programs xenon wrote to run here, and turning one on or off, running
+// or removing it; Go's "plugins" event shows the change.
 extension Device {
     @MainActor
     func loadPlugins() async {
@@ -19,8 +19,20 @@ extension Device {
     }
 
     @MainActor
+    func run(_ plugin: Plugin) async throws {
+        try await xenon?.runInBackground("plugin.run", ["name": plugin.name])
+    }
+
+    @MainActor
     func remove(_ plugin: Plugin) async throws {
         try await xenon?.runInBackground("plugin.remove", ["name": plugin.name])
+    }
+
+    // Tells Go what this device heard, which sets off the plugins waiting for
+    // it; a failed one only means none ran.
+    func heard(_ event: [String: Any]) {
+        let args = String(decoding: try! JSONSerialization.data(withJSONObject: event), as: UTF8.self)
+        DispatchQueue.global().async { [xenon] in _ = try? xenon?.call("plugin.event", args: args) }
     }
 }
 
