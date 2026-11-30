@@ -376,12 +376,11 @@ final class Device: NSObject, BindHostProtocol {
                 state = (try? JSONDecoder().decode(State.self, from: body)) ?? State()
             case "control":
                 control = (try? JSONDecoder().decode(ControlView.self, from: body)) ?? ControlView()
-            #if os(iOS)
-            case "bells": // the secrets of this iPhone's keyboards' doorbells, by keyboard
-                if let bells = try? JSONDecoder().decode([String: Data].self, from: body) {
-                    doorbell.keyboards = bells
+                #if os(iOS)
+                if control.controlling?.contains(where: \.paired) == true {
+                    doorbell.start() // a keyboard can wake xenon from now on
                 }
-            #endif
+                #endif
             case "watchOpened": // Go watches it already
                 if let opened = try? JSONDecoder().decode(WatchOpened.self, from: body) { open(opened.device, control: opened.control) }
             case "watchers":

@@ -19,21 +19,17 @@ final class Doorbell: NSObject {
     // Whether the person allowed Bluetooth, so starting asks nothing.
     static var allowed: Bool { CBCentralManager.authorization == .allowedAlways }
 
-    // The secrets of this iPhone's keyboards' doorbells, by keyboard, as Go
-    // tells them; kept for a relaunch for a ring, which comes before Go does.
-    var keyboards: [String: Data] {
-        get {
-            guard let kept = try? keys.string(forKey: "doorbells") else { return [:] }
-            return (try? JSONDecoder().decode([String: Data].self, from: Data(kept.utf8))) ?? [:]
-        }
-        set {
-            try? keys.setString(String(decoding: try! JSONEncoder().encode(newValue), as: UTF8.self), forKey: "doorbells")
-            if newValue.isEmpty {
-                stop()
-            } else {
-                start()
-            }
-        }
+    // What Go keeps in the keychain for the doorbell (control/bell.go): this
+    // iPhone's name and its keyboards' doorbell secrets. A relaunch for a ring
+    // reads it before Go is up.
+    private struct Kept: Decodable {
+        var device = ""
+        var keyboards: [String: Data] = [:]
+    }
+
+    private var kept: Kept {
+        guard let json = try? keys.string(forKey: "doorbells") else { return Kept() }
+        return (try? JSONDecoder().decode(Kept.self, from: Data(json.utf8))) ?? Kept()
     }
 
     private let label: (String) -> String // what people call a device
@@ -44,31 +40,26 @@ final class Doorbell: NSObject {
         self.label = label
     }
 
-    // start listens from now on, asking once for Bluetooth and for
-    // notifications.
+    // start listens for doorbells from now on, asking once for Bluetooth and
+    // for notifications.
     func start() {
-        guard central == nil else { return }
+        if let central {
+            return look(central)
+        }
         central = CBCentralManager(delegate: self, queue: nil, options: [CBCentralManagerOptionRestoreIdentifierKey: "doorbell"])
         UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { _, _ in }
     }
 
-    // stop lets go of every doorbell: this iPhone has no keyboard left.
-    private func stop() {
-        central?.stopScan()
-        for door in doors.values {
-            central?.cancelPeripheralConnection(door)
-        }
-        doors = [:]
-    }
 
-    // rang heard "<iphone> <number> <signature>" from door. A ring signed
-    // with the secret of one of this iPhone's pairings, which names this
-    // iPhone, and later than that keyboard's last, shows its notification;
-    // once it shows, xenon writes its signed answer.
+    // rang heard "<number> <signature>" from door. A ring signed for this
+    // iPhone with the secret of one of its pairings, and later than that
+    // keyboard's last, shows its notification; once it shows, xenon writes
+    // its signed answer.
     private func rang(_ value: Data, on bell: CBCharacteristic, of door: CBPeripheral) {
         let parts = String(decoding: value, as: UTF8.self).split(separator: " ").map(String.init)
-        guard parts.count == 3, let number = Int64(parts[1]),
-              let signer = keyboards.first(where: { sign($0.value, "ring", parts[0], number) == parts[2] }) else { return }
+        let kept = self.kept
+        guard parts.count == 2, let number = Int64(parts[0]), let signature = bytes(hex: parts[1]),
+              let signer = kept.keyboards.first(where: { same(sign($0.value, "ring", kept.device, number), signature) }) else { return }
         let (keyboard, secret) = (signer.key, signer.value)
         let last = "doorbellRang." + keyboard
         guard number > Int64(UserDefaults.standard.integer(forKey: last)) else { return } // a ring heard again shows nothing
@@ -78,21 +69,43 @@ final class Doorbell: NSObject {
         content.body = Words.Doorbell.body
         content.sound = .default
         content.interruptionLevel = .timeSensitive
-        let answer = Data(sign(secret, "answer", parts[0], number).utf8)
+        let answer = Data(hex(sign(secret, "answer", kept.device, number)).utf8)
         UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "doorbell", content: content, trigger: nil)) { _ in
             DispatchQueue.main.async { door.writeValue(answer, for: bell, type: .withResponse) }
         }
     }
 
-    // sign is Go's signature (control/bell.go): the first half of HMAC-SHA256
-    // of "<what> <iphone> <number>", in hex.
-    private func sign(_ secret: Data, _ what: String, _ iphone: String, _ number: Int64) -> String {
+    // sign is Go's signature (control/bell.go): the first half of
+    // HMAC-SHA256 of "<what> <iphone> <number>".
+    private func sign(_ secret: Data, _ what: String, _ iphone: String, _ number: Int64) -> Data {
         let mac = HMAC<SHA256>.authenticationCode(for: Data("\(what) \(iphone) \(number)".utf8), using: SymmetricKey(data: secret))
-        return Data(mac).prefix(16).map { String(format: "%02x", $0) }.joined()
+        return Data(Data(mac).prefix(16))
+    }
+
+    // same compares two signatures in a time that doesn't tell how much of them matched.
+    private func same(_ a: Data, _ b: Data) -> Bool {
+        a.count == b.count && zip(a, b).reduce(0) { $0 | ($1.0 ^ $1.1) } == 0
+    }
+
+    private func hex(_ data: Data) -> String {
+        data.map { String(format: "%02x", $0) }.joined()
+    }
+
+    private func bytes(hex: String) -> Data? {
+        guard hex.count % 2 == 0 else { return nil }
+        var data = Data()
+        var at = hex.startIndex
+        while at < hex.endIndex {
+            let next = hex.index(at, offsetBy: 2)
+            guard let byte = UInt8(hex[at ..< next], radix: 16) else { return nil }
+            data.append(byte)
+            at = next
+        }
+        return data
     }
 
     private func look(_ central: CBCentralManager) {
-        if !keyboards.isEmpty {
+        if central.state == .poweredOn, !kept.keyboards.isEmpty {
             central.scanForPeripherals(withServices: [Self.service])
         }
     }
