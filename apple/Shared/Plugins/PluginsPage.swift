@@ -154,11 +154,8 @@ private struct PluginRow: View {
         VStack(alignment: .leading, spacing: 2) {
             Text(plugin.title)
             Group {
-                if !notes.isEmpty {
-                    Text(notes)
-                }
+                Text(caption)
                 Text(plugin.about)
-                Text((plugin.prompt == nil ? Words.Plugins.runsCode : Words.Plugins.thinks) + " · " + triggers)
                 if let prompt = plugin.prompt {
                     Text("“" + prompt + "”")
                 } else {
@@ -180,6 +177,12 @@ private struct PluginRow: View {
                     .foregroundStyle(Look.link)
             }
         }
+    }
+
+    // The same order on every platform: Paused · On mac · Thinks · When…
+    private var caption: String {
+        let kind = plugin.prompt == nil ? Words.Plugins.runsCode : Words.Plugins.thinks
+        return ([notes, kind, triggers].filter { !$0.isEmpty }).joined(separator: " · ")
     }
 
     private var triggers: String {
