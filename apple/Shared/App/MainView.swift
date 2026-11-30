@@ -22,8 +22,8 @@ struct MainView: View {
         }
         .tint(Look.strong)
         .font(.look(.body))
-        .alert(device.question?.question.said ?? "", isPresented: Binding(get: { device.question != nil }, set: { _ in device.answer(false) }), presenting: device.question) { question in
-            Button(Words.Common.cancel, role: .cancel) {}
+        .alert(device.question?.question.said ?? "", isPresented: Binding(get: { device.question != nil }, set: { _ in }), presenting: device.question) { question in
+            Button(Words.Common.cancel, role: .cancel) { device.answer(false) }
             Button(question.yes.said, role: .destructive) { device.answer(true) }
         }
         #if os(iOS)

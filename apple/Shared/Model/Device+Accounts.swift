@@ -16,7 +16,7 @@ extension Device {
 
     @MainActor
     func loadAccounts() async {
-        if let xenon, let read: [Account] = try? await xenon.callInBackground("accounts", [:]) {
+        if let xenon, let read: [Account] = try? await xenon.callInBackground("accounts") {
             accounts = read
         }
     }
@@ -39,6 +39,6 @@ extension Device {
     // The sign-in under way fails, as when the person closes its page.
     @MainActor
     func cancelSignIn() async {
-        try? await xenon?.runInBackground("account.cancel", [:])
+        try? await xenon?.runInBackground("account.cancel")
     }
 }

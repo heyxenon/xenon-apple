@@ -5,15 +5,9 @@ import UserNotifications
 // person, or leaves a notification when xenon isn't in front, and fails at
 // once. The model tries again once the person taps Continue.
 @Observable
-final class Gate: NSObject, UNUserNotificationCenterDelegate {
+final class Gate {
     // missing is what the last tool lacked, for the Continue button.
     private(set) var missing: [Access] = []
-    @ObservationIgnored var answered: (UNNotificationResponse) -> Void = { _ in } // a plugin's notice, answered
-
-    override init() {
-        super.init()
-        UNUserNotificationCenter.current().delegate = self
-    }
 
     @MainActor
     func require(_ needs: [Access]) throws {
@@ -39,15 +33,14 @@ final class Gate: NSObject, UNUserNotificationCenterDelegate {
     func notify(_ title: String, as id: String) async {
         let content = UNMutableNotificationContent()
         content.title = title
-        await post(content, as: id)
+        await showNotification(content, as: id)
     }
 
     // Tapping the notification brings xenon to the front, which asks; a
-    // question waits in the window, which may be closed on the Mac. Any
-    // other is a plugin's notice.
+    // question waits in the window, which may be closed on the Mac.
     @MainActor
-    func userNotificationCenter(_: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
-        switch response.notification.request.identifier {
+    func tapped(_ id: String) async {
+        switch id {
         case "access":
             await missing.first?.ask()
         case "question":
@@ -55,17 +48,12 @@ final class Gate: NSObject, UNUserNotificationCenterDelegate {
             AskPanel.openMain()
             #endif
         default:
-            answered(response)
+            break
         }
-    }
-
-    // Only a plugin's notice comes while xenon is in front, and it shows too.
-    func userNotificationCenter(_: UNUserNotificationCenter, willPresent _: UNNotification) async -> UNNotificationPresentationOptions {
-        [.banner, .list]
     }
 }
 
-func post(_ content: UNNotificationContent, as id: String) async {
+func showNotification(_ content: UNNotificationContent, as id: String) async {
     let center = UNUserNotificationCenter.current()
     guard (try? await center.requestAuthorization(options: [.alert])) == true else { return }
     try? await center.add(UNNotificationRequest(identifier: id, content: content, trigger: nil))
