@@ -81,7 +81,7 @@ final class Chats {
     func loadList() async {
         guard let xenon else { return }
         do {
-            let read: [Chat] = try await xenon.callInBackground("chats", [:])
+            let read: [Chat] = try await xenon.callInBackground("chats")
             if !listHeard {
                 list = read
             }

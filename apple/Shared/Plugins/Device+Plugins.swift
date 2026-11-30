@@ -7,14 +7,14 @@ extension Device {
     // This device's own, whose places it watches.
     @MainActor
     func loadPlugins() async {
-        if let xenon, let read: [Plugin] = try? await xenon.callInBackground("plugins", [:]) {
+        if let xenon, let read: [Plugin] = try? await xenon.callInBackground("plugins") {
             plugins = read
         }
     }
 
     @MainActor
     func loadEverywhere() async throws -> Everywhere? {
-        try await xenon?.callInBackground("plugins.everywhere", [:])
+        try await xenon?.callInBackground("plugins.everywhere")
     }
 
     @MainActor
