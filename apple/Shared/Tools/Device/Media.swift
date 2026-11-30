@@ -17,13 +17,17 @@ struct Media: Tool {
         return [:]
     }
 
-    // A media key is a system-defined event, NX_SUBTYPE_AUX_CONTROL_BUTTONS,
-    // with the key and whether it's down in data1.
+    // A media key is a system-defined event of the aux control buttons
+    // subtype; data1 holds the key and whether it's down, as the flags do.
     private func press(_ key: Int32) {
-        for (flags, state) in [(0xa00, 0xa), (0xb00, 0xb)] {
-            let event = NSEvent.otherEvent(with: .systemDefined, location: .zero, modifierFlags: NSEvent.ModifierFlags(rawValue: UInt(flags)), timestamp: 0, windowNumber: 0, context: nil, subtype: 8, data1: Int(key) << 16 | state << 8, data2: -1)
+        for state in [keyDown, keyUp] {
+            let event = NSEvent.otherEvent(with: .systemDefined, location: .zero, modifierFlags: NSEvent.ModifierFlags(rawValue: UInt(state << 8)), timestamp: 0, windowNumber: 0, context: nil, subtype: auxControlButtons, data1: Int(key) << 16 | state << 8, data2: -1)
             event?.cgEvent?.post(tap: .cghidEventTap)
         }
     }
 }
+
+private let auxControlButtons: Int16 = 8 // NX_SUBTYPE_AUX_CONTROL_BUTTONS
+private let keyDown = 0xa // NX_KEYDOWN
+private let keyUp = 0xb // NX_KEYUP
 #endif
