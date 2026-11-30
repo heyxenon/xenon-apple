@@ -52,7 +52,16 @@ targets:
   XenonMac:
     platform: macOS
     templates: [App]
-    sources: [Mac]
+    sources:
+      - Mac
+      # llama-server for local models and its libraries, from shared/libxenon/build.sh apple:
+      # xenon runs it from the Frameworks folder.
+      - path: Vendor/llama-macos
+        optional: true
+        buildPhase:
+          copyFiles:
+            destination: frameworks
+        attributes: [CodeSignOnCopy]
     dependencies:
       # run_command and run_shortcut stop a program with all it started.
       - package: Subprocess
@@ -79,8 +88,17 @@ targets:
   XenonPhone:
     platform: iOS
     templates: [App]
+    sources: [Phone]
     dependencies:
       - target: XenonWatch
+      # llama-server for local models, run inside the app: shared/libxenon/build.sh apple.
+      - framework: Vendor/llama.xcframework
+    entitlements:
+      properties:
+        # Room for a local model: more memory before iOS ends the app, and
+        # more address space to map the model file into.
+        com.apple.developer.kernel.increased-memory-limit: true
+        com.apple.developer.kernel.extended-virtual-addressing: true
     info:
       properties:
         UILaunchScreen: {}

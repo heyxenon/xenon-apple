@@ -17,6 +17,17 @@ extension Device {
         return source.kind == "cloud" && !source.model.isEmpty ? Words.Model.saved(source.name, modelName(source.model)) : source.name
     }
 
+    // The model on this device in use, while there is one.
+    var local: Source? {
+        sources.first { $0.inUse && $0.kind == "local" }
+    }
+
+    // Starts or stops the model on this device.
+    @MainActor
+    func runModel(start: Bool) async throws {
+        try await xenon?.runInBackground(start ? "start_model" : "stop_model", [:])
+    }
+
     // Something answers this device's chats: one of its models, or another
     // device it thinks on.
     var answers: Bool {
