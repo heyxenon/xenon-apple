@@ -186,6 +186,7 @@ private struct PluginRow: View {
         case "place": Words.Plugins.onPlace
         case "bluetooth": Words.Plugins.onBluetooth
         case "focus": Words.Plugins.onFocus
+        case "signal": Words.Plugins.onSignal
         default: Words.Plugins.onTime
         }
     }

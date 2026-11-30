@@ -43,6 +43,14 @@ extension Device {
         try await xenon?.callInBackground("plugin.runs", ["device": device, "name": plugin.name]) ?? []
     }
 
+    // A signal from the Shortcuts action Tell xenon. Go is up as soon as
+    // xenon is, unless it failed to start.
+    @MainActor
+    func signal(_ name: String, text: String?) async throws {
+        guard let xenon else { throw ToolError(error ?? Words.Join.couldnt) }
+        try await xenon.runInBackground("plugin.signal", ["name": name, "text": text ?? "", "from": "Shortcuts"])
+    }
+
     // Tells Go what this device heard, which sets off the plugins waiting for
     // it; a failed one only means none ran.
     func heard(_ event: [String: Any]) {

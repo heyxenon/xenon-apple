@@ -5,10 +5,17 @@ import AppKit
 
 @main
 struct XenonApp: App {
-    @State private var device = Device()
+    @State private var device: Device
     #if os(macOS)
     @NSApplicationDelegateAdaptor private var delegate: Delegate
     #endif
+
+    // The Shortcuts action Tell xenon reaches Go through the same device.
+    init() {
+        let device = Device()
+        _device = State(initialValue: device)
+        TellXenon.device = device
+    }
 
     #if os(macOS)
     // On the Mac, xenon keeps running in the menu bar after its window closes.
