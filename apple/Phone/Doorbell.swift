@@ -105,9 +105,12 @@ final class Doorbell: NSObject {
     }
 
     private func look(_ central: CBCentralManager) {
-        if central.state == .poweredOn, !kept.keyboards.isEmpty {
-            central.scanForPeripherals(withServices: [Self.service])
+        guard central.state == .poweredOn, !kept.keyboards.isEmpty else { return }
+        // Doorbells known already, and ones iOS links to for itself, are listened to again too.
+        for door in Array(doors.values) + central.retrieveConnectedPeripherals(withServices: [Self.service]) {
+            listen(to: door, on: central)
         }
+        central.scanForPeripherals(withServices: [Self.service])
     }
 }
 
@@ -128,10 +131,23 @@ extension Doorbell: CBCentralManagerDelegate, CBPeripheralDelegate {
     // Every doorbell nearby is listened to: rings that don't verify are
     // ignored, so a stranger's can't keep this iPhone's keyboard's out.
     func centralManager(_ central: CBCentralManager, didDiscover peripheral: CBPeripheral, advertisementData: [String: Any], rssi: NSNumber) {
-        guard doors[peripheral.identifier] == nil else { return }
-        doors[peripheral.identifier] = peripheral
-        peripheral.delegate = self
-        central.connect(peripheral)
+        listen(to: peripheral, on: central)
+    }
+
+    // listen has door subscribe to its bell: at once when iOS links to it
+    // already, as it keeps a bonded keyboard linked and connect() never
+    // answers for one, else once connected.
+    private func listen(to door: CBPeripheral, on central: CBCentralManager) {
+        doors[door.identifier] = door
+        door.delegate = self
+        switch door.state {
+        case .connected:
+            door.discoverServices([Self.service])
+        case .disconnected:
+            central.connect(door)
+        default:
+            break // connecting
+        }
     }
 
     func centralManager(_ central: CBCentralManager, didConnect peripheral: CBPeripheral) {
