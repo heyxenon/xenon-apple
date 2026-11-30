@@ -1,7 +1,7 @@
 import SwiftUI
 
 // The ways to add a model, each its own section: a ChatGPT plan until it's
-// signed in, or a cloud service's API key.
+// signed in, a model to run on this device, or a cloud service's API key.
 struct AddSections: View {
     let device: Device
     var cancel: (() -> Void)? // closes them, when there's a model already
@@ -17,6 +17,7 @@ struct AddSections: View {
                 Or()
             }
         }
+        OnThisDevice(device: device, picked: picked)
         Section {
             KeyForm(device: device, picked: picked)
         } header: {
@@ -116,6 +117,44 @@ private struct AccountButton: View {
                 }
             }
             signingIn = false
+        }
+    }
+}
+
+// The models xenon offers to run on this device: one tap answers with it,
+// which downloads and starts it, and the chat shows how far along it is.
+private struct OnThisDevice: View {
+    let device: Device
+    let picked: () -> Void
+    @State private var models: [Provider.Model] = []
+    @State private var failure: String?
+
+    var body: some View {
+        Section {
+            ForEach(models) { model in
+                ChoiceRow(title: model.name, detail: nil, mark: .none) { Task { await use(model) } }
+            }
+            if let failure {
+                Label(failure, image: "warning")
+                    .foregroundStyle(Look.fail)
+            }
+        } header: {
+            #if os(macOS)
+            Text(Words.Model.onThisMac)
+            #else
+            Text(Words.Model.onThisPhone)
+            #endif
+        }
+        .task { models = await device.models().first { $0.id == "local" }?.models ?? [] }
+    }
+
+    private func use(_ model: Provider.Model) async {
+        do {
+            try await device.use(provider: "local", model: model.id, key: "")
+            failure = nil
+            picked()
+        } catch {
+            failure = error.said
         }
     }
 }

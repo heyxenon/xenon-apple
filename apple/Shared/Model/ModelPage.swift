@@ -58,6 +58,9 @@ private struct ThisDevice: View {
                     ChoiceRow(title: source.name, detail: detail(source), failed: source.state == "failed", mark: mark(source)) { use(source) }
                         .contextMenu { removeButton(source) }
                         .swipeActions { removeButton(source) }
+                    if source.id == device.local?.id {
+                        StartStop(source: source, whileRunning: true) { start in run(start) }
+                    }
                 }
                 if let failure {
                     Label(failure, image: "warning")
@@ -80,10 +83,18 @@ private struct ThisDevice: View {
         source.state == "ready" && source.inUse && device.thinkOn == nil ? .chosen : .none
     }
 
-    // Why it failed, the account's email, or the model a provider answers with.
+    // Why it failed, how a model on this device starts, the account's email,
+    // or the model a provider answers with.
     private func detail(_ source: Source) -> String? {
-        if source.state == "failed" {
+        switch source.state {
+        case "failed":
             return source.why.map(Word.say)
+        case "starting":
+            return source.downloaded.map { Words.Model.downloading(String($0)) } ?? Words.Model.starting
+        case "stopped":
+            return Words.Model.stopped
+        default:
+            break
         }
         if let email = source.email {
             return email
@@ -115,6 +126,17 @@ private struct ThisDevice: View {
         }
     }
 
+    private func run(_ start: Bool) {
+        Task {
+            do {
+                try await device.runModel(start: start)
+                failure = nil
+            } catch {
+                failure = error.said
+            }
+        }
+    }
+
     private func remove(_ source: Source) {
         Task {
             do {
@@ -122,6 +144,33 @@ private struct ThisDevice: View {
                 failure = nil
             } catch {
                 failure = error.said
+            }
+        }
+    }
+}
+
+// Starts the model on this device while it is stopped or failed, and stops
+// it while it starts, and while it runs too where whileRunning.
+struct StartStop: View {
+    let source: Source
+    let whileRunning: Bool
+    let run: (_ start: Bool) -> Void
+
+    var body: some View {
+        HStack {
+            Spacer()
+            switch source.state {
+            case "stopped", "failed":
+                Button(Words.Common.start) { run(true) }
+                    .buttonStyle(.primary)
+            case "starting":
+                Button(Words.Common.stop) { run(false) }
+                    .buttonStyle(.borderless)
+            default:
+                if whileRunning {
+                    Button(Words.Common.stop) { run(false) }
+                        .buttonStyle(.borderless)
+                }
             }
         }
     }
