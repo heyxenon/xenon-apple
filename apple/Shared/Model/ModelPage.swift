@@ -55,12 +55,16 @@ private struct ThisDevice: View {
         if !device.sources.isEmpty {
             Section {
                 ForEach(device.sources) { source in
-                    ChoiceRow(title: source.name, detail: detail(source), failed: source.state == "failed", mark: mark(source)) { use(source) }
-                        .contextMenu { removeButton(source) }
-                        .swipeActions { removeButton(source) }
-                    if source.id == device.local?.id {
-                        StartStop(source: source, whileRunning: true) { start in run(start) }
+                    HStack(spacing: Look.Space.s) {
+                        ChoiceRow(title: source.name, detail: detail(source), failed: source.state == "failed", mark: mark(source)) { use(source) }
+                        // The model on this device starts or stops from its row.
+                        if source.id == device.local?.id {
+                            StartStop(source: source, whileRunning: true) { start in run(start) }
+                                .fixedSize()
+                        }
                     }
+                    .contextMenu { removeButton(source) }
+                    .swipeActions { removeButton(source) }
                 }
                 if let failure {
                     Label(failure, image: "warning")
