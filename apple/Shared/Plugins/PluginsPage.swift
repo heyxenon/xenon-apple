@@ -72,7 +72,7 @@ private struct PluginRow: View {
                 Text(plugin.title)
                 Group {
                     Text(plugin.about)
-                    Text((plugin.prompt == nil ? Words.Plugins.runsCode : Words.Plugins.thinks) + " · " + trigger)
+                    Text((plugin.prompt == nil ? Words.Plugins.runsCode : Words.Plugins.thinks) + " · " + triggers)
                     if let prompt = plugin.prompt {
                         Text("“" + prompt + "”")
                     } else {
@@ -97,11 +97,17 @@ private struct PluginRow: View {
         }
     }
 
+    private var triggers: String {
+        plugin.when.map(said).joined(separator: " · ")
+    }
+
     // A schedule has no on.
-    private var trigger: String {
-        switch plugin.when.on {
+    private func said(_ trigger: Plugin.When) -> String {
+        switch trigger.on {
         case "run": Words.Plugins.onRun
+        case "reply": Words.Plugins.onReply
         case "notice": Words.Plugins.onNotice
+        case "notice_removed": Words.Plugins.onNoticeRemoved
         case "power": Words.Plugins.onPower
         case "screen": Words.Plugins.onScreen
         case "place": Words.Plugins.onPlace
@@ -113,6 +119,6 @@ private struct PluginRow: View {
 
     // Only a place needs a permission here, and it needs Always.
     private var lacking: Access? {
-        plugin.when.on == "place" && !Access.locationAlways.granted ? .locationAlways : nil
+        plugin.when.contains { $0.on == "place" } && !Access.locationAlways.granted ? .locationAlways : nil
     }
 }

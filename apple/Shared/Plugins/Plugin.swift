@@ -7,7 +7,7 @@ struct Plugin: Decodable, Identifiable {
     let name: String
     let title: String
     let about: String
-    let when: When
+    let when: [When]
     let tools: [String]?
     let prompt: String?
     let on: Bool
@@ -15,7 +15,8 @@ struct Plugin: Decodable, Identifiable {
     let problem: String?
     var id: String { name }
 
-    // What sets it off: a schedule, at, or what it is on, as plugins/README.md says.
+    // One thing that sets it off: a schedule, at, or what it is on, as
+    // plugins/README.md says.
     struct When: Decodable {
         let at: String?
         let on: String?

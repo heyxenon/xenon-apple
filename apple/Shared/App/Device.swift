@@ -119,6 +119,7 @@ final class Device: NSObject, BindHostProtocol {
         welcomed = UserDefaults.standard.bool(forKey: "welcomed") || UserDefaults.standard.string(forKey: "provider") != nil
         super.init()
         chats.gate = gate
+        gate.answered = { [weak self] in self?.answered($0) }
         #if os(macOS)
         NotificationCenter.default.addObserver(self, selector: #selector(activated), name: NSApplication.didBecomeActiveNotification, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(quitting), name: NSApplication.willTerminateNotification, object: nil)
@@ -416,6 +417,8 @@ final class Device: NSObject, BindHostProtocol {
                 sources = (try? JSONDecoder().decode([Source].self, from: body)) ?? sources
             case "plugins":
                 plugins = (try? JSONDecoder().decode([Plugin].self, from: body)) ?? plugins
+            case "notify":
+                if let notice = try? JSONDecoder().decode(Notice.self, from: body) { Task { await show(notice) } }
             case "status": // {} while all is well
                 status = try? JSONDecoder().decode(Word.self, from: body)
             case "state":

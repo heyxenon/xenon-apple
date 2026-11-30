@@ -52,10 +52,12 @@ extension Device: CLLocationManagerDelegate {
         }
     }
 
+    // A plugin has one place at most.
     private var placeCircles: [CLCircularRegion] {
-        plugins.filter { $0.on && $0.when.on == "place" }.map { plugin in
-            let middle = CLLocationCoordinate2D(latitude: plugin.when.lat ?? 0, longitude: plugin.when.lon ?? 0)
-            return CLCircularRegion(center: middle, radius: plugin.when.metres ?? 0, identifier: plugin.name)
+        plugins.filter(\.on).compactMap { plugin in
+            guard let place = plugin.when.first(where: { $0.on == "place" }) else { return nil }
+            let middle = CLLocationCoordinate2D(latitude: place.lat ?? 0, longitude: place.lon ?? 0)
+            return CLCircularRegion(center: middle, radius: place.metres ?? 0, identifier: plugin.name)
         }
     }
 
