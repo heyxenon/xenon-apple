@@ -13,12 +13,23 @@ struct TellXenon: AppIntent {
     @Parameter(title: LocalizedStringResource("plugins.signal_text", table: "Words"))
     var text: String?
 
-    @Dependency private var device: Device
+    @Dependency private var held: HeldDevice
 
     @MainActor
     func perform() async throws -> some IntentResult {
-        try await device.signal(signal, text: text)
+        try await held.device.signal(signal, text: text)
         return .result()
+    }
+}
+
+// The app's device, for the intent, which must be Sendable: a main-actor
+// class is, and the device is used only there.
+@MainActor
+final class HeldDevice: Sendable {
+    let device: Device
+
+    init(_ device: Device) {
+        self.device = device
     }
 }
 

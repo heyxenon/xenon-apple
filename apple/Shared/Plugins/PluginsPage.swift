@@ -28,7 +28,7 @@ struct PluginsPage: View {
                 }
             }
             ForEach(devices.filter { !$0.plugins.isEmpty || !$0.online || $0.problem != nil }) { listed in
-                Section(label(listed.device)) {
+                Section(listed.online ? label(listed.device) : Words.Plugins.away(label(listed.device))) {
                     plugins(listed, at: place(listed))
                 }
             }
@@ -36,8 +36,7 @@ struct PluginsPage: View {
         .formStyle(.grouped)
         .readableWidth()
         .navigationTitle(Words.Plugins.title)
-        .task { await reload() }
-        .onChange(of: device.plugins) { Task { await reload() } }
+        .task(id: device.pluginsTold) { await reload() }
     }
 
     // This device's calls take no device.
@@ -56,14 +55,11 @@ struct PluginsPage: View {
     private func plugins(_ listed: DevicePlugins, at place: String) -> some View {
         ForEach(listed.plugins) { plugin in
             PluginRow(plugin: plugin, notes: notes(place), here: place.isEmpty, openPermissions: { device.requestedPage = .permissions }, runs: { try await device.runs(plugin, device: place) }) { on in
-                act(at: place) { try await device.turn(plugin, on: on, device: place) }
+                act { try await device.turn(plugin, on: on, device: place) }
             }
             .contextMenu { actions(plugin, at: place) }
         }
-        if !listed.online {
-            Text(Words.Plugins.away(label(listed.device)))
-                .foregroundStyle(Look.quiet)
-        } else if let problem = listed.problem {
+        if let problem = listed.problem {
             Label(Word.say(problem), image: "warning")
                 .foregroundStyle(Look.fail)
         }
@@ -88,17 +84,17 @@ struct PluginsPage: View {
     @ViewBuilder
     private func actions(_ plugin: Plugin, at place: String) -> some View {
         Button(Words.Plugins.runNow) {
-            act(at: place) { try await device.run(plugin, device: place) }
+            act { try await device.run(plugin, device: place) }
         }
         Button(Words.Common.remove, role: .destructive) {
-            act(at: place) { try await device.remove(plugin, device: place) }
+            act { try await device.remove(plugin, device: place) }
         }
     }
 
     // The switch shows the change at once.
     private func pause(_ on: Bool) {
         everywhere?.paused = on
-        act(at: "") { try await device.pausePlugins(on) }
+        act { try await device.pausePlugins(on) }
     }
 
     private func reload() async {
@@ -109,17 +105,14 @@ struct PluginsPage: View {
         }
     }
 
-    // Go's "plugins" event shows a change here; another device's needs a reload.
-    private func act(at place: String, _ action: @escaping () async throws -> Void) {
+    // Go's "plugins" event shows the change, on whichever device.
+    private func act(_ action: @escaping () async throws -> Void) {
         Task {
             do {
                 try await action()
                 failure = nil
             } catch {
                 failure = error.said
-            }
-            if !place.isEmpty {
-                await reload()
             }
         }
     }
@@ -179,7 +172,6 @@ private struct PluginRow: View {
         }
     }
 
-    // The same order on every platform: Paused · On mac · Thinks · When…
     private var caption: String {
         let kind = plugin.prompt == nil ? Words.Plugins.runsCode : Words.Plugins.thinks
         return ([notes, kind, triggers].filter { !$0.isEmpty }).joined(separator: " · ")
