@@ -14,8 +14,7 @@ final class Broadcast {
     @ObservationIgnored private let audio = AVAudioEngine()
     @ObservationIgnored private let silence = AVAudioPlayerNode()
     @ObservationIgnored private let picker = RPSystemBroadcastPickerView()
-    @ObservationIgnored private var picking = false // the sheet is asked for, or shows
-    @ObservationIgnored private var pickWhenActive = false // asked for while xenon wasn't in front
+    @ObservationIgnored private var picking = false // the sheet was asked for, and hasn't closed
     // offering hears when the sheet starts and stops showing, for the keyboard to press Start Sharing.
     @ObservationIgnored var offering: (Bool) -> Void = { _ in }
 
@@ -25,7 +24,7 @@ final class Broadcast {
         audio.attach(silence)
         audio.connect(silence, to: audio.mainMixerNode, format: nil)
         silence.volume = 0
-        // The sheet takes the front from xenon while it shows, and gives it back once it closes.
+        // The sheet runs outside xenon: it takes the front from xenon while it shows, and gives it back once it closes.
         NotificationCenter.default.addObserver(forName: UIApplication.willResignActiveNotification, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.resignedActive() }
         }
@@ -57,17 +56,17 @@ final class Broadcast {
     // pick opens iOS's sheet that starts the broadcast, through the picker's
     // own button. The button presents the sheet only from a window, so the
     // picker sits in xenon's, unseen.
+    // iOS shows it only over the app in front, so one asked for behind
+    // other apps waits until xenon comes to the front.
     @MainActor
     func pick() {
-        guard UIApplication.shared.applicationState == .active else {
-            pickWhenActive = true // iOS shows the sheet only over the app in front
-            return
-        }
-        picking = true
         if picker.window == nil {
             UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.keyWindow }.first?.addSubview(picker)
         }
-        (picker.subviews.first { $0 is UIButton } as? UIButton)?.sendActions(for: .touchUpInside)
+        guard UIApplication.shared.applicationState == .active, picker.window != nil,
+              let button = picker.subviews.first(where: { $0 is UIButton }) as? UIButton else { return }
+        button.sendActions(for: .touchUpInside)
+        picking = true
     }
 
     // ask tells the extension what Go asks for, now or once it starts. The
@@ -86,6 +85,8 @@ final class Broadcast {
         }
     }
 
+    // xenon leaving the front right after asking for the sheet is the sheet
+    // showing: iOS tells nothing else about it.
     @MainActor
     private func resignedActive() {
         if picking {
@@ -93,14 +94,14 @@ final class Broadcast {
         }
     }
 
+    // Back in front, the sheet has closed; frames asked for while xenon was
+    // behind other apps get their sheet now.
     @MainActor
     private func becameActive() {
         if picking {
             picking = false
             offering(false)
-        }
-        if pickWhenActive {
-            pickWhenActive = false
+        } else if link == nil, asked?.bitrate != nil {
             pick()
         }
     }

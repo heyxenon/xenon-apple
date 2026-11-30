@@ -370,6 +370,9 @@ final class Device: NSObject, BindHostProtocol {
                 chats.thisDevice = name ?? ""
             case "peers":
                 peers = (try? JSONDecoder().decode([Peer].self, from: body)) ?? []
+                #if os(iOS)
+                tellDoorbell()
+                #endif
             case "sources":
                 sources = (try? JSONDecoder().decode([Source].self, from: body)) ?? sources
             case "status": // {} while all is well
@@ -379,11 +382,7 @@ final class Device: NSObject, BindHostProtocol {
             case "control":
                 control = (try? JSONDecoder().decode(ControlView.self, from: body)) ?? ControlView()
                 #if os(iOS)
-                let keyboards = (control.controlling ?? []).filter(\.paired).map(\.device)
-                doorbell.keyboards = Set(peers.filter { keyboards.contains($0.name) }.compactMap(\.ip))
-                if !keyboards.isEmpty {
-                    doorbell.start() // a keyboard can wake xenon from now on
-                }
+                tellDoorbell()
                 #endif
             case "watchOpened": // Go watches it already
                 if let opened = try? JSONDecoder().decode(WatchOpened.self, from: body) { open(opened.device, control: opened.control) }
