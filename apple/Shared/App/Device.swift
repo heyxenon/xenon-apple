@@ -1,4 +1,5 @@
 import SwiftUI
+import UserNotifications
 import Valet
 import Xenon
 
@@ -78,6 +79,7 @@ final class Device: NSObject, BindHostProtocol {
         didSet { watchPlaces() }
     }
     var requestedPage: Page? // a page another window asks the main window to show
+    var question: Question? // what Go asks the person now, answered yes or Cancel
 
     // Who answers, kept for the next launch: this device's own model, if any,
     // and the device it thinks on, if any.
@@ -96,6 +98,7 @@ final class Device: NSObject, BindHostProtocol {
     @ObservationIgnored weak var player: Player? // the remote's, for frame to feed
     @ObservationIgnored private(set) var xenon: BindXenon?
     @ObservationIgnored private var runningTools: [String: Task<Void, Never>] = [:] // the tool calls under way, by id
+    @ObservationIgnored private var answering: CheckedContinuation<Bool, Never>? // the "ask" call waiting for question's answer
     @ObservationIgnored var heardPower: Power? // the power as Go was last told it
     var knownModels: [Provider] = [] // read once from "models"
     private let pressing = DispatchQueue(label: "xenon-press")
@@ -335,8 +338,8 @@ final class Device: NSObject, BindHostProtocol {
     }
     #endif
 
-    // Go also asks "allow" this way, though it isn't a tool. Cancelling the
-    // call's task stops it.
+    // Go also asks "allow" and "ask" this way, though they aren't tools.
+    // Cancelling the call's task stops it.
     private func runTool(_ body: Data) {
         guard let call = try? JSONSerialization.jsonObject(with: body) as? [String: Any],
               let id = call["id"] as? String, let name = call["name"] as? String else { return }
@@ -346,6 +349,8 @@ final class Device: NSObject, BindHostProtocol {
             do {
                 if name == "allow" {
                     answer["result"] = try allowFiles()
+                } else if name == "ask" {
+                    answer["result"] = try await ask(body)
                 } else {
                     answer["result"] = try await Tools.run(name, call["arguments"] as? [String: Any] ?? [:], gate: gate)
                 }
@@ -365,6 +370,33 @@ final class Device: NSObject, BindHostProtocol {
         #else
         throw ToolError("This iPhone only lets xenon use its own folder.")
         #endif
+    }
+
+    // Go's "ask" {"question","yes"}, answered {"yes":…}; cancelling the call
+    // takes the question away.
+    @MainActor
+    private func ask(_ body: Data) async throws -> [String: Any] {
+        let asked = try JSONDecoder().decode(AskCall.self, from: body).arguments
+        let yes = await withTaskCancellationHandler {
+            await withCheckedContinuation { waiting in
+                answer(false) // one question at a time
+                answering = waiting
+                question = asked
+                if !inFront {
+                    Task { await gate.notify(asked.question.said, as: "question") }
+                }
+            }
+        } onCancel: {
+            Task { @MainActor in self.answer(false) }
+        }
+        return ["yes": yes]
+    }
+
+    func answer(_ yes: Bool) {
+        answering?.resume(returning: yes)
+        answering = nil
+        question = nil
+        UNUserNotificationCenter.current().removeDeliveredNotifications(withIdentifiers: ["question"])
     }
 
     func event(_ topic: String?, body: String?) {
@@ -442,6 +474,15 @@ final class Device: NSObject, BindHostProtocol {
             }
         }
     }
+}
+
+struct Question: Decodable {
+    let question: Word
+    let yes: Word
+}
+
+private struct AskCall: Decodable {
+    let arguments: Question
 }
 
 private struct WatchOpened: Decodable {

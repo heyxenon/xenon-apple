@@ -24,7 +24,7 @@ final class Gate: NSObject, UNUserNotificationCenterDelegate {
             if inFront {
                 await lacking[0].ask()
             } else {
-                await notify(lacking[0].needs)
+                await notify(lacking[0].needs, as: "access")
             }
         }
         throw ToolError("xenon needs \(what). Ask the person to allow it, then tap Continue.")
@@ -35,23 +35,30 @@ final class Gate: NSObject, UNUserNotificationCenterDelegate {
         UNUserNotificationCenter.current().removeAllDeliveredNotifications()
     }
 
-    private func notify(_ title: String) async {
+    func notify(_ title: String, as id: String) async {
         let center = UNUserNotificationCenter.current()
         guard (try? await center.requestAuthorization(options: [.alert])) == true else { return }
         let content = UNMutableNotificationContent()
         content.title = title
-        try? await center.add(UNNotificationRequest(identifier: "access", content: content, trigger: nil))
+        try? await center.add(UNNotificationRequest(identifier: id, content: content, trigger: nil))
     }
 
-    // Tapping the notification brings xenon to the front, which asks.
+    // Tapping the notification brings xenon to the front, which asks; a
+    // question waits in the window, which may be closed on the Mac.
     @MainActor
-    func userNotificationCenter(_: UNUserNotificationCenter, didReceive _: UNNotificationResponse) async {
-        await missing.first?.ask()
+    func userNotificationCenter(_: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
+        if response.notification.request.identifier == "question" {
+            #if os(macOS)
+            AskPanel.openMain()
+            #endif
+        } else {
+            await missing.first?.ask()
+        }
     }
 }
 
 @MainActor
-private var inFront: Bool {
+var inFront: Bool {
     #if os(macOS)
     NSApplication.shared.isActive
     #else

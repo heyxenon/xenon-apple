@@ -22,6 +22,10 @@ struct MainView: View {
         }
         .tint(Look.strong)
         .font(.look(.body))
+        .alert(device.question?.question.said ?? "", isPresented: Binding(get: { device.question != nil }, set: { _ in device.answer(false) }), presenting: device.question) { question in
+            Button(Words.Common.cancel, role: .cancel) {}
+            Button(question.yes.said, role: .destructive) { device.answer(true) }
+        }
         #if os(iOS)
         .environment(\.splashing, splashing)
         .overlayPreferenceValue(MarkSpot.self) { spot in
