@@ -76,6 +76,8 @@ private struct Joined: View {
                 ModelPage(device: device)
             case .permissions:
                 PermissionsPage()
+            case .plugins:
+                PluginsPage(device: device)
             case .chat, nil:
                 // One case for both, so a new chat stays the same view once
                 // its first message gives it an ID.
