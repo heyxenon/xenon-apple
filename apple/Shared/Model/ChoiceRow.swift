@@ -1,11 +1,12 @@
 import SwiftUI
 
-// A row to choose: a device's icon when it is one, a name with a line under
+// A row to choose: a device's badge or an icon, a name with a line under
 // it, and on the right a check on the chosen one.
 struct ChoiceRow: View {
     enum Mark { case none, chosen }
 
-    var icon: String?
+    var device: String?
+    var icon: String? // an icon's image name, such as "key", where a device's badge goes
     var online = true
     let title: String
     let detail: String?
@@ -16,8 +17,11 @@ struct ChoiceRow: View {
     var body: some View {
         Button(action: action) {
             HStack(spacing: Look.Space.m) {
-                if let icon {
-                    DeviceBadge(icon: icon, online: online)
+                if let device {
+                    DeviceBadge(icon: device, online: online)
+                } else if let icon {
+                    Image(icon)
+                        .foregroundStyle(Look.quiet)
                 }
                 VStack(alignment: .leading, spacing: 2) {
                     Text(title)
@@ -28,14 +32,12 @@ struct ChoiceRow: View {
                     }
                 }
                 Spacer(minLength: Look.Space.s)
-                switch mark {
-                case .chosen:
+                if mark == .chosen {
                     Image("check")
                         .foregroundStyle(Look.link)
-                case .none:
-                    EmptyView()
                 }
             }
+            .frame(minHeight: 44)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

@@ -12,4 +12,5 @@ struct Source: Decodable, Identifiable {
     let why: String?
     let inUse: Bool
     let downloaded: Int? // the percent of a local model downloaded, while it starts
+    let notDownloaded: Bool? // a model offered here, in use but not downloaded yet
 }

@@ -22,6 +22,19 @@ extension Device {
         sources.first { $0.inUse && $0.kind == "local" }
     }
 
+    // The models xenon offers to run on this device, once models() read them.
+    var offeredHere: [Provider.Model] {
+        knownModels.first { $0.id == "local" }?.models ?? []
+    }
+
+    // Follows text with the size of the model offered here, if it has one.
+    func withSize(_ model: String, _ text: String) -> String {
+        guard let size = offeredHere.first(where: { $0.id == model })?.size, size > 0 else { return text }
+        // A no-break space keeps "6.2 GB" on one line.
+        let shown = ByteCountFormatter.string(fromByteCount: size, countStyle: .file).replacingOccurrences(of: " ", with: "\u{00A0}")
+        return Words.Model.withSize(text, shown)
+    }
+
     // Starts or stops the model on this device.
     @MainActor
     func runModel(start: Bool) async throws {
