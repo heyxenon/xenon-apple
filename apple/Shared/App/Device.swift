@@ -78,6 +78,7 @@ final class Device: NSObject, BindHostProtocol {
     var plugins: [Plugin] = [] { // the programs xenon wrote to run here, as Go lists them
         didSet { watchPlaces() }
     }
+    var pluginsTold = 0 // counts Go's "plugins" events, each a change on some device
     var requestedPage: Page? // a page another window asks the main window to show
     var question: Question? // what Go asks the person now, answered yes or Cancel
 
@@ -98,6 +99,7 @@ final class Device: NSObject, BindHostProtocol {
     @ObservationIgnored weak var player: Player? // the remote's, for frame to feed
     @ObservationIgnored private(set) var xenon: BindXenon?
     @ObservationIgnored private var runningTools: [String: Task<Void, Never>] = [:] // the tool calls under way, by id
+    @ObservationIgnored var noticeCategories: Set<UNNotificationCategory> = [] // one per plugin notice on screen, changed on the main actor
     @ObservationIgnored private var answering: CheckedContinuation<Bool, Never>? // the "ask" call waiting for question's answer
     var knownModels: [Provider] = [] // read once from "models"
     private let pressing = DispatchQueue(label: "xenon-press")
@@ -137,6 +139,7 @@ final class Device: NSObject, BindHostProtocol {
             "zone": TimeZone.current.identifier,
             "tools": Tools.names,
             "hears": hears,
+            "noticeReply": true, // a notice here can have a reply box
         ]
         settings["model"] = who(thinkOn: thinkOn)
         #if os(macOS)
@@ -376,9 +379,12 @@ final class Device: NSObject, BindHostProtocol {
     @MainActor
     private func ask(_ body: Data) async throws -> [String: Any] {
         let asked = try JSONDecoder().decode(AskCall.self, from: body).arguments
+        let id = asked.id
         let yes = await withTaskCancellationHandler {
             await withCheckedContinuation { waiting in
-                answer(false) // one question at a time
+                if let before = question {
+                    answer(false, to: before.id) // one question at a time
+                }
                 answering = waiting
                 question = asked
                 if !inFront {
@@ -386,12 +392,14 @@ final class Device: NSObject, BindHostProtocol {
                 }
             }
         } onCancel: {
-            Task { @MainActor in self.answer(false) }
+            Task { @MainActor in self.answer(false, to: id) }
         }
         return ["yes": yes]
     }
 
-    func answer(_ yes: Bool) {
+    // A late answer to a question already gone leaves the newer one be.
+    func answer(_ yes: Bool, to id: UUID) {
+        guard question?.id == id else { return }
         answering?.resume(returning: yes)
         answering = nil
         question = nil
@@ -415,6 +423,7 @@ final class Device: NSObject, BindHostProtocol {
                 sources = (try? JSONDecoder().decode([Source].self, from: body)) ?? sources
             case "plugins":
                 plugins = (try? JSONDecoder().decode([Plugin].self, from: body)) ?? plugins
+                pluginsTold += 1
             case "notify":
                 if let notice = try? JSONDecoder().decode(Notice.self, from: body) { Task { await show(notice) } }
             case "status": // {} while all is well
@@ -477,18 +486,19 @@ final class Device: NSObject, BindHostProtocol {
     }
 }
 
-struct Question: Decodable {
+struct Question: Decodable, Identifiable {
     let question: Word
     let yes: Word
+    let id = UUID()
+
+    private enum CodingKeys: String, CodingKey {
+        case question, yes
+    }
 }
 
 private struct AskCall: Decodable {
     let arguments: Question
 }
-
-// The Shortcuts action Tell xenon holds the device, as an intent must be
-// Sendable; it calls it only on the main actor.
-extension Device: @unchecked Sendable {}
 
 private struct WatchOpened: Decodable {
     let device: String

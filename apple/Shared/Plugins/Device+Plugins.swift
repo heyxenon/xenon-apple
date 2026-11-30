@@ -19,12 +19,12 @@ extension Device {
 
     @MainActor
     func pausePlugins(_ on: Bool) async throws {
-        try await callPlugins("plugins.pause", ["on": on])
+        try await xenon?.runInBackground("plugins.pause", ["on": on])
     }
 
     @MainActor
     func turn(_ plugin: Plugin, on: Bool, device: String) async throws {
-        try await callPlugins("plugin.on", PluginArgs(device: device, name: plugin.name, on: on))
+        try await xenon?.runInBackground("plugin.on", PluginArgs(device: device, name: plugin.name, on: on))
     }
 
     @MainActor
@@ -48,24 +48,18 @@ extension Device {
     @MainActor
     func signal(_ name: String, text: String?) async throws {
         guard let xenon else { throw ToolError(error ?? Words.Join.couldnt) }
-        try await xenon.runInBackground("plugin.signal", ["name": name, "text": text ?? "", "from": "Shortcuts"])
+        try await xenon.runInBackground("plugin.signal", ["name": name, "text": text ?? "", "from": "shortcut"])
     }
 
-    // Tells Go what this device heard, which sets off the plugins waiting for
-    // it; a failed one only means none ran.
+    // Tells Go what this device heard, in order, which sets off the plugins
+    // waiting for it; a failed one only means none ran.
     func heard(_ event: [String: Any]) {
         let args = String(decoding: try! JSONSerialization.data(withJSONObject: event), as: UTF8.self)
-        DispatchQueue.global().async { [xenon] in _ = try? xenon?.call("plugin.event", args: args) }
-    }
-
-    // runInBackground takes only strings, and on is a bool.
-    @MainActor
-    private func callPlugins(_ name: String, _ args: some Encodable) async throws {
-        guard let xenon else { return }
-        let json = String(decoding: try JSONEncoder().encode(args), as: UTF8.self)
-        _ = try await Task.detached { try xenon.call(name, args: json) }.value
+        pluginEvents.async { [xenon] in _ = try? xenon?.call("plugin.event", args: args) }
     }
 }
+
+private let pluginEvents = DispatchQueue(label: "xenon-plugin-events")
 
 private struct PluginArgs: Encodable {
     let device: String
