@@ -2,9 +2,10 @@ import AVFoundation
 import ReplayKit
 
 // Broadcast is this iPhone's screen as its broadcast extension captures it.
-// Only the person can start one, from Show or Control Center. While it runs
-// xenon plays silence, since iOS would otherwise pause the app, and with it Go,
-// which sends the frames on.
+// It starts from iOS's sheet, which xenon offers once asked for frames and
+// which the person, or this iPhone's Bluetooth keyboard, answers. While it
+// runs xenon plays silence, since iOS would otherwise pause the app, and with
+// it Go, which sends the frames on.
 @Observable
 final class Broadcast {
     private(set) var on = false // the extension is capturing
@@ -13,6 +14,10 @@ final class Broadcast {
     @ObservationIgnored private let audio = AVAudioEngine()
     @ObservationIgnored private let silence = AVAudioPlayerNode()
     @ObservationIgnored private let picker = RPSystemBroadcastPickerView()
+    @ObservationIgnored private var picking = false // the sheet is asked for, or shows
+    @ObservationIgnored private var pickWhenActive = false // asked for while xenon wasn't in front
+    // offering hears when the sheet starts and stops showing, for the keyboard to press Start Sharing.
+    @ObservationIgnored var offering: (Bool) -> Void = { _ in }
 
     init() {
         picker.preferredExtension = Bundle.main.bundleIdentifier! + ".broadcast"
@@ -20,6 +25,13 @@ final class Broadcast {
         audio.attach(silence)
         audio.connect(silence, to: audio.mainMixerNode, format: nil)
         silence.volume = 0
+        // The sheet takes the front from xenon while it shows, and gives it back once it closes.
+        NotificationCenter.default.addObserver(forName: UIApplication.willResignActiveNotification, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.resignedActive() }
+        }
+        NotificationCenter.default.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.becameActive() }
+        }
     }
 
     // start waits for the extension, sending each frame it captures to sent;
@@ -47,6 +59,11 @@ final class Broadcast {
     // picker sits in xenon's, unseen.
     @MainActor
     func pick() {
+        guard UIApplication.shared.applicationState == .active else {
+            pickWhenActive = true // iOS shows the sheet only over the app in front
+            return
+        }
+        picking = true
         if picker.window == nil {
             UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.keyWindow }.first?.addSubview(picker)
         }
@@ -66,6 +83,25 @@ final class Broadcast {
         }
         if offer {
             Task { @MainActor in pick() }
+        }
+    }
+
+    @MainActor
+    private func resignedActive() {
+        if picking {
+            offering(true)
+        }
+    }
+
+    @MainActor
+    private func becameActive() {
+        if picking {
+            picking = false
+            offering(false)
+        }
+        if pickWhenActive {
+            pickWhenActive = false
+            pick()
         }
     }
 

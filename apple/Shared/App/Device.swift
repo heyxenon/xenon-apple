@@ -8,6 +8,7 @@ final class Device: NSObject, BindHostProtocol {
     struct Peer: Decodable, Identifiable {
         let name: String
         let os: String // as Tailscale names it: "macOS", "iOS", "android", "windows"…
+        let ip: String? // its address on the network
         let online: Bool
         let state: State
         var id: String { name }
@@ -24,6 +25,7 @@ final class Device: NSObject, BindHostProtocol {
         enum CodingKeys: String, CodingKey {
             case name = "Name"
             case os = "OS"
+            case ip = "IP"
             case online = "Online"
             case state = "State"
         }
@@ -125,6 +127,7 @@ final class Device: NSObject, BindHostProtocol {
         #else
         broadcast.start(sent: { [weak self] in self?.xenon?.shareFrame($0, micros: $1) },
                         ended: { [weak self] in self?.stopShowing() }) // the watchers would otherwise keep a frozen picture
+        broadcast.offering = { [weak self] in self?.offering($0) }
         if Doorbell.allowed {
             doorbell.start() // at launch, as iOS relaunches xenon for a ring after ending it
         }
@@ -376,7 +379,9 @@ final class Device: NSObject, BindHostProtocol {
             case "control":
                 control = (try? JSONDecoder().decode(ControlView.self, from: body)) ?? ControlView()
                 #if os(iOS)
-                if control.controlling?.contains(where: \.paired) == true {
+                let keyboards = (control.controlling ?? []).filter(\.paired).map(\.device)
+                doorbell.keyboards = Set(peers.filter { keyboards.contains($0.name) }.compactMap(\.ip))
+                if !keyboards.isEmpty {
                     doorbell.start() // a keyboard can wake xenon from now on
                 }
                 #endif
