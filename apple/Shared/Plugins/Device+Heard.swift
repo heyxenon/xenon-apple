@@ -30,18 +30,17 @@ extension Device: CLLocationManagerDelegate {
         #endif
     }
 
-    // Go takes the first it hears as how the power is, and works out the
-    // change from each after.
+    // Go works out the change from each, and skips one that changed nothing.
     @objc func powerChanged() {
         let now = power()
-        guard now != heardPower else { return }
-        heardPower = now
         heard(["kind": "power", "plugged": now.plugged, "percent": now.percent])
     }
 
     // Watches the circle of each place plugin that's on. Only new or moved
     // circles start, so the list changing after each run leaves the rest be.
+    // A circle can't start without Always, so none does until it's on.
     func watchPlaces() {
+        guard locations.authorizationStatus == .authorizedAlways else { return }
         let circles = placeCircles
         let watched = locations.monitoredRegions.compactMap { $0 as? CLCircularRegion }
         for region in locations.monitoredRegions where !circles.contains(where: { $0.identifier == region.identifier }) {
@@ -69,19 +68,22 @@ extension Device: CLLocationManagerDelegate {
         heard(["kind": "place", "plugin": region.identifier, "state": "exit"])
     }
 
-    // A circle can't start without Always, so each starts again once it's on.
-    func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
-        guard manager.authorizationStatus == .authorizedAlways else { return }
-        for circle in placeCircles {
-            manager.startMonitoring(for: circle)
-        }
+    func locationManagerDidChangeAuthorization(_: CLLocationManager) {
+        watchPlaces()
     }
 }
+
+// The events Go may wait for here, told to it as it starts.
+#if os(macOS)
+let hears = ["power", "screen", "place"] // macOS lets no app read another's notices
+#else
+let hears = ["power", "place"] // iOS lets no app read another's notices, nor tells a suspended one of the screen
+#endif
 
 // The one location manager, which watches places and outlives its dialogs.
 let locations = CLLocationManager()
 
-struct Power: Equatable {
+struct Power {
     let plugged: Bool
     let percent: Int
 }
