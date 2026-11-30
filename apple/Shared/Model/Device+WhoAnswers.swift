@@ -16,7 +16,7 @@ extension Device {
     // Read once, and again after an account signs in and adds its models.
     @MainActor
     func models() async -> [Provider] {
-        if knownModels.isEmpty, let xenon, let read: [Provider] = try? await xenon.callInBackground("models", [:]) {
+        if knownModels.isEmpty, let xenon, let read: [Provider] = try? await xenon.callInBackground("models") {
             knownModels = read
         }
         return knownModels

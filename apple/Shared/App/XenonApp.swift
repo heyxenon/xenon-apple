@@ -1,3 +1,4 @@
+import AppIntents
 import SwiftUI
 #if os(macOS)
 import AppKit
@@ -14,7 +15,7 @@ struct XenonApp: App {
     init() {
         let device = Device()
         _device = State(initialValue: device)
-        TellXenon.device = device
+        AppDependencyManager.shared.add(dependency: device)
     }
 
     #if os(macOS)
