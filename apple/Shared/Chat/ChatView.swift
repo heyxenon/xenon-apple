@@ -6,6 +6,8 @@ struct ChatView: View {
     let gate: Gate
     let status: String? // that nothing answers, or that the device thought on is offline
     let needsModel: Bool
+    let local: Source? // the model on this device in use, while there is one
+    let runModel: (_ start: Bool) -> Void
     let chooseModel: () -> Void
 
     private var chat: OpenChat { chats.open }
@@ -18,6 +20,9 @@ struct ChatView: View {
                 VStack(spacing: Look.Space.s) {
                     if chats.offersContinue {
                         ContinueCard(missing: gate.missing) { Task { await chats.continueTurn() } }
+                    }
+                    if let local, !isEmpty {
+                        StartStop(source: local, whileRunning: false, run: runModel)
                     }
                     if let failure = chat.failure {
                         Label(failure, image: "error")
@@ -46,7 +51,7 @@ struct ChatView: View {
                 Text(failure)
             }
         } else if isEmpty {
-            EmptyChat(status: status, chooseModel: chooseModel)
+            EmptyChat(status: status, local: local, runModel: runModel, chooseModel: chooseModel)
         } else {
             // One view per chat, so scroll position and turn state don't
             // carry over.
@@ -62,12 +67,18 @@ struct ChatView: View {
 
 private struct EmptyChat: View {
     let status: String?
+    let local: Source?
+    let runModel: (_ start: Bool) -> Void
     let chooseModel: () -> Void
 
     var body: some View {
         VStack(spacing: Look.Space.l) {
             Mark(size: 72, draws: true)
-            if let status {
+            if let status, let local {
+                Text(status)
+                    .font(.look(.title2))
+                StartStop(source: local, whileRunning: false, run: runModel)
+            } else if let status {
                 Text(status)
                     .font(.look(.title2))
                 Button(Words.Model.chooseWho, action: chooseModel)
