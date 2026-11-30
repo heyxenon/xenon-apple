@@ -119,7 +119,7 @@ final class Device: NSObject, BindHostProtocol {
         welcomed = UserDefaults.standard.bool(forKey: "welcomed") || UserDefaults.standard.string(forKey: "provider") != nil
         super.init()
         chats.gate = gate
-        gate.answered = { [weak self] in self?.answered($0) }
+        UNUserNotificationCenter.current().delegate = self
         #if os(macOS)
         NotificationCenter.default.addObserver(self, selector: #selector(activated), name: NSApplication.didBecomeActiveNotification, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(quitting), name: NSApplication.willTerminateNotification, object: nil)
