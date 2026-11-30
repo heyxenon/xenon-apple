@@ -78,6 +78,7 @@ final class Device: NSObject, BindHostProtocol {
     var plugins: [Plugin] = [] { // the programs xenon wrote to run here, as Go lists them
         didSet { watchPlaces() }
     }
+    var pluginsTold = 0 // counts Go's "plugins" events, each a change on some device
     var requestedPage: Page? // a page another window asks the main window to show
     var question: Question? // what Go asks the person now, answered yes or Cancel
 
@@ -415,6 +416,7 @@ final class Device: NSObject, BindHostProtocol {
                 sources = (try? JSONDecoder().decode([Source].self, from: body)) ?? sources
             case "plugins":
                 plugins = (try? JSONDecoder().decode([Plugin].self, from: body)) ?? plugins
+                pluginsTold += 1
             case "notify":
                 if let notice = try? JSONDecoder().decode(Notice.self, from: body) { Task { await show(notice) } }
             case "status": // {} while all is well

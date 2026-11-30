@@ -19,12 +19,12 @@ extension Device {
 
     @MainActor
     func pausePlugins(_ on: Bool) async throws {
-        try await callPlugins("plugins.pause", ["on": on])
+        try await xenon?.runInBackground("plugins.pause", ["on": on])
     }
 
     @MainActor
     func turn(_ plugin: Plugin, on: Bool, device: String) async throws {
-        try await callPlugins("plugin.on", PluginArgs(device: device, name: plugin.name, on: on))
+        try await xenon?.runInBackground("plugin.on", PluginArgs(device: device, name: plugin.name, on: on))
     }
 
     @MainActor
@@ -48,14 +48,6 @@ extension Device {
     func heard(_ event: [String: Any]) {
         let args = String(decoding: try! JSONSerialization.data(withJSONObject: event), as: UTF8.self)
         DispatchQueue.global().async { [xenon] in _ = try? xenon?.call("plugin.event", args: args) }
-    }
-
-    // runInBackground takes only strings, and on is a bool.
-    @MainActor
-    private func callPlugins(_ name: String, _ args: some Encodable) async throws {
-        guard let xenon else { return }
-        let json = String(decoding: try JSONEncoder().encode(args), as: UTF8.self)
-        _ = try await Task.detached { try xenon.call(name, args: json) }.value
     }
 }
 
