@@ -5,17 +5,14 @@ import Foundation
 extension Device {
     @MainActor
     func loadPlugins() async {
-        if let xenon, let read: [Plugin] = try? await xenon.callInBackground("plugins", [:]) {
+        if let xenon, let read: [Plugin] = try? await xenon.callInBackground("plugins") {
             plugins = read
         }
     }
 
-    // runInBackground takes only strings, and on is a bool.
     @MainActor
     func turn(_ plugin: Plugin, on: Bool) async throws {
-        guard let xenon else { return }
-        let args = String(decoding: try JSONEncoder().encode(PluginOn(name: plugin.name, on: on)), as: UTF8.self)
-        _ = try await Task.detached { try xenon.call("plugin.on", args: args) }.value
+        try await xenon?.runInBackground("plugin.on", PluginOn(name: plugin.name, on: on))
     }
 
     @MainActor
