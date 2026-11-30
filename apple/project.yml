@@ -100,6 +100,7 @@ targets:
         # more address space to map the model file into.
         com.apple.developer.kernel.increased-memory-limit: true
         com.apple.developer.kernel.extended-virtual-addressing: true
+        com.apple.developer.usernotifications.time-sensitive: true # the doorbell's notification shows through a Focus
     info:
       properties:
         UILaunchScreen: {}
@@ -109,7 +110,10 @@ targets:
           - UIInterfaceOrientationLandscapeLeft
           - UIInterfaceOrientationLandscapeRight
         UIAppFonts: [Inter.ttf]
-        UIBackgroundModes: [audio] # keeps xenon running for the picture in the corner over other apps, and while it shows this screen
+        # audio keeps xenon running for the picture in the corner over other apps, and while it shows this screen;
+        # bluetooth-central has iOS wake it when its keyboard rings the doorbell.
+        UIBackgroundModes: [audio, bluetooth-central]
+        NSBluetoothAlwaysUsageDescription: Your Bluetooth keyboard wakes xenon here when another device needs this iPhone.
         # The Shortcuts app calls back to xenon://shortcut/… with a shortcut's text.
         CFBundleURLTypes:
           - CFBundleURLSchemes: [xenon]

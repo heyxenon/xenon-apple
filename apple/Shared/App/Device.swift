@@ -102,6 +102,7 @@ final class Device: NSObject, BindHostProtocol {
     @ObservationIgnored var encoding = false // while Go asks for frames
     #else
     let broadcast = Broadcast()
+    @ObservationIgnored private(set) lazy var doorbell = Doorbell { [weak self] in self?.name }
     #endif
 
     // What people call device, as its row shows it: its label, else its name.
@@ -124,6 +125,9 @@ final class Device: NSObject, BindHostProtocol {
         #else
         broadcast.start(sent: { [weak self] in self?.xenon?.shareFrame($0, micros: $1) },
                         ended: { [weak self] in self?.stopShowing() }) // the watchers would otherwise keep a frozen picture
+        if Doorbell.allowed {
+            doorbell.start() // at launch, as iOS relaunches xenon for a ring after ending it
+        }
         #endif
         start()
     }
@@ -371,6 +375,11 @@ final class Device: NSObject, BindHostProtocol {
                 state = (try? JSONDecoder().decode(State.self, from: body)) ?? State()
             case "control":
                 control = (try? JSONDecoder().decode(ControlView.self, from: body)) ?? ControlView()
+                #if os(iOS)
+                if control.controlling?.contains(where: \.paired) == true {
+                    doorbell.start() // a keyboard can wake xenon from now on
+                }
+                #endif
             case "watchOpened": // Go watches it already
                 if let opened = try? JSONDecoder().decode(WatchOpened.self, from: body) { open(opened.device, control: opened.control) }
             case "watchers":
