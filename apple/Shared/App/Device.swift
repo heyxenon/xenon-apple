@@ -375,9 +375,12 @@ final class Device: NSObject, BindHostProtocol {
     @MainActor
     private func ask(_ body: Data) async throws -> [String: Any] {
         let asked = try JSONDecoder().decode(AskCall.self, from: body).arguments
+        let id = asked.id
         let yes = await withTaskCancellationHandler {
             await withCheckedContinuation { waiting in
-                answer(false) // one question at a time
+                if let before = question {
+                    answer(false, to: before.id) // one question at a time
+                }
                 answering = waiting
                 question = asked
                 if !inFront {
@@ -385,12 +388,14 @@ final class Device: NSObject, BindHostProtocol {
                 }
             }
         } onCancel: {
-            Task { @MainActor in self.answer(false) }
+            Task { @MainActor in self.answer(false, to: id) }
         }
         return ["yes": yes]
     }
 
-    func answer(_ yes: Bool) {
+    // A late answer to a question already gone leaves the newer one be.
+    func answer(_ yes: Bool, to id: UUID) {
+        guard question?.id == id else { return }
         answering?.resume(returning: yes)
         answering = nil
         question = nil
@@ -474,9 +479,14 @@ final class Device: NSObject, BindHostProtocol {
     }
 }
 
-struct Question: Decodable {
+struct Question: Decodable, Identifiable {
     let question: Word
     let yes: Word
+    let id = UUID()
+
+    private enum CodingKeys: String, CodingKey {
+        case question, yes
+    }
 }
 
 private struct AskCall: Decodable {
