@@ -7,12 +7,7 @@ extension Device {
         call("pair", ["device": peer, "buddy": buddy]) { ok in
             if ok { self.said = nil }
         }
-        said = Words.Pair.howIphone(shownName(buddy))
-    }
-
-    // The name a device goes by in Bluetooth settings: its own label.
-    private func shownName(_ device: String) -> String {
-        peers.first { $0.name == device }?.shownName ?? device
+        said = Words.Pair.howIphone(shownName(of: buddy))
     }
 
     func forget(_ peer: String, buddy: String) {

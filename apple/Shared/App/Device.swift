@@ -102,6 +102,11 @@ final class Device: NSObject, BindHostProtocol {
     @ObservationIgnored var encoding = false // while Go asks for frames
     #endif
 
+    // What people call device, as its row shows it: its label, else its name.
+    func shownName(of device: String) -> String {
+        peers.first { $0.name == device }?.shownName ?? device
+    }
+
     // Go's folder, named after the app, so a test build keeps its own network
     // and chats apart from the real one's on the same Mac.
     static let folder = URL.applicationSupportDirectory.appending(path: Bundle.main.object(forInfoDictionaryKey: "CFBundleExecutable") as! String)
@@ -113,6 +118,7 @@ final class Device: NSObject, BindHostProtocol {
         chats.gate = gate
         #if os(macOS)
         NotificationCenter.default.addObserver(self, selector: #selector(activated), name: NSApplication.didBecomeActiveNotification, object: nil)
+        NotificationCenter.default.addObserver(self, selector: #selector(quitting), name: NSApplication.willTerminateNotification, object: nil)
         #endif
         start()
     }
@@ -128,6 +134,9 @@ final class Device: NSObject, BindHostProtocol {
             "tools": Tools.names,
         ]
         settings["model"] = who(thinkOn: thinkOn)
+        #if os(macOS)
+        settings["libs"] = Bundle.main.privateFrameworksPath // llama-server for local models
+        #endif
         var failed: NSError?
         let json = try! JSONSerialization.data(withJSONObject: settings)
         guard let xenon = BindNew(String(decoding: json, as: UTF8.self), self, &failed) else {
@@ -176,14 +185,13 @@ final class Device: NSObject, BindHostProtocol {
         UserDefaults.standard.set(true, forKey: "welcomed")
     }
 
-    // Leaves for good, as the chats README describes, then starts afresh to
-    // sign in.
+    // Leaves for good, as the chats README describes; Go then says
+    // "removed", which starts afresh to sign in.
     @MainActor
     func leave(anyway: Bool) async throws {
         guard let xenon else { return }
         let args = anyway ? #"{"anyway":true}"# : "{}"
         _ = try await Task.detached { try xenon.call("leave", args: args) }.value
-        restart()
     }
 
     // A Mac presses on itself once Accessibility is on; an iPhone can't. Neither
@@ -199,6 +207,18 @@ final class Device: NSObject, BindHostProtocol {
     // on activation.
     @objc private func activated() {
         xenon?.setPresses(AXIsProcessTrusted())
+    }
+
+    // Stops xenon before the app quits, so a model's llama-server, a program
+    // of its own, doesn't run on without it. Stopping waits for Bluetooth on
+    // the main thread, so it runs off it, for at most a few seconds.
+    @objc private func quitting() {
+        let stopped = DispatchSemaphore(value: 0)
+        Thread { [xenon] in
+            xenon?.stop()
+            stopped.signal()
+        }.start()
+        _ = stopped.wait(timeout: .now() + 3)
     }
     #endif
 
@@ -284,6 +304,18 @@ final class Device: NSObject, BindHostProtocol {
         }
     }
 
+    #if os(iOS)
+    // Runs llama-server for Go's "serve_model" {"args":[…]}, its flags
+    // without its name, and tells Go "model_ended" {"why":…} once it returns.
+    private func serveModel(_ body: Data) {
+        guard let flags = (try? JSONDecoder().decode([String: [String]].self, from: body))?["args"] else { return }
+        ModelServer.serve(flags) { [xenon] why in
+            let ended = try! JSONEncoder().encode(["why": why])
+            _ = try? xenon?.call("model_ended", args: String(decoding: ended, as: UTF8.self))
+        }
+    }
+    #endif
+
     // Go also asks "allow" this way, though it isn't a tool. Cancelling the
     // call's task stops it.
     private func runTool(_ body: Data) {
@@ -353,7 +385,7 @@ final class Device: NSObject, BindHostProtocol {
                     // A watch that ends before its first frame failed, and said why;
                     // a later note, such as about control, isn't why it ended.
                     let failed = picturing ? nil : said
-                    watchEnded = failed ?? ended?["error"].map(Word.say) ?? Words.Watching.ended(device)
+                    watchEnded = failed ?? ended?["error"].map(Word.say) ?? Words.Watching.ended(shownName(of: device))
                     watched = nil
                 }
             #if os(macOS)
@@ -372,6 +404,14 @@ final class Device: NSObject, BindHostProtocol {
                 }
             case "chats", "history", "step", "turn", "queue":
                 chats.onEvent(topic ?? "", body)
+            #if os(iOS)
+            case "serve_model":
+                serveModel(body)
+            case "stop_model_server":
+                if let port = (try? JSONDecoder().decode([String: Int].self, from: body))?["port"] {
+                    ModelServer.stop(port: port)
+                }
+            #endif
             case "tool":
                 runTool(body)
             case "cancel_tool": // nothing waits for the call's result any more, as when its turn was stopped

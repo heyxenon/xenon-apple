@@ -23,8 +23,8 @@ struct Pairings: View {
     // so it has to be online for Forget.
     private func controlling(_ row: Device.Row) -> some View {
         let this = device.name ?? ""
-        return Pairing(row: row, canForget: row.online,
-                       busy: busyThroughThis(row.busy),
+        return Pairing(row: row, name: device.shownName(of: row.device), canForget: row.online,
+                       busy: busyThroughThis(device.shownName(of: row.busy)),
                        pair: { device.pair(this, buddy: row.device) },
                        forget: { device.forget(this, buddy: row.device) })
     }
@@ -33,6 +33,7 @@ struct Pairings: View {
 // One pairing, with Pair or Forget.
 private struct Pairing: View {
     let row: Device.Row
+    let name: String // the device's, as people call it
     let canForget: Bool
     let busy: String
     let pair: () -> Void
@@ -40,7 +41,7 @@ private struct Pairing: View {
 
     var body: some View {
         HStack {
-            Text(row.device).foregroundStyle(row.online ? Look.ink : Look.quiet)
+            Text(name).foregroundStyle(row.online ? Look.ink : Look.quiet)
             Spacer(minLength: Look.Space.s)
             if row.paired {
                 Text(Words.Control.paired).foregroundStyle(Look.quiet)
