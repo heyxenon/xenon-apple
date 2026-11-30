@@ -25,13 +25,15 @@ extension Device {
         try await xenon?.runInBackground("plugin.remove", ["name": plugin.name])
     }
 
-    // Tells Go what this device heard, which sets off the plugins waiting for
-    // it; a failed one only means none ran.
+    // Tells Go what this device heard, in order, which sets off the plugins
+    // waiting for it; a failed one only means none ran.
     func heard(_ event: [String: Any]) {
         let args = String(decoding: try! JSONSerialization.data(withJSONObject: event), as: UTF8.self)
-        DispatchQueue.global().async { [xenon] in _ = try? xenon?.call("plugin.event", args: args) }
+        pluginEvents.async { [xenon] in _ = try? xenon?.call("plugin.event", args: args) }
     }
 }
+
+private let pluginEvents = DispatchQueue(label: "xenon-plugin-events")
 
 private struct PluginOn: Encodable {
     let name: String
