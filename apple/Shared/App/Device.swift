@@ -98,6 +98,7 @@ final class Device: NSObject, BindHostProtocol {
     @ObservationIgnored weak var player: Player? // the remote's, for frame to feed
     @ObservationIgnored private(set) var xenon: BindXenon?
     @ObservationIgnored private var runningTools: [String: Task<Void, Never>] = [:] // the tool calls under way, by id
+    @ObservationIgnored var noticeCategories: Set<UNNotificationCategory> = [] // one per plugin notice on screen, changed on the main actor
     @ObservationIgnored private var answering: CheckedContinuation<Bool, Never>? // the "ask" call waiting for question's answer
     var knownModels: [Provider] = [] // read once from "models"
     private let pressing = DispatchQueue(label: "xenon-press")
@@ -137,6 +138,7 @@ final class Device: NSObject, BindHostProtocol {
             "zone": TimeZone.current.identifier,
             "tools": Tools.names,
             "hears": hears,
+            "noticeReply": true, // a notice here can have a reply box
         ]
         settings["model"] = who(thinkOn: thinkOn)
         #if os(macOS)
