@@ -99,7 +99,6 @@ final class Device: NSObject, BindHostProtocol {
     @ObservationIgnored private(set) var xenon: BindXenon?
     @ObservationIgnored private var runningTools: [String: Task<Void, Never>] = [:] // the tool calls under way, by id
     @ObservationIgnored private var answering: CheckedContinuation<Bool, Never>? // the "ask" call waiting for question's answer
-    @ObservationIgnored var heardPower: Power? // the power as Go was last told it
     var knownModels: [Provider] = [] // read once from "models"
     private let pressing = DispatchQueue(label: "xenon-press")
     @ObservationIgnored @MainActor private lazy var signInPage = SignInPage()
@@ -152,7 +151,6 @@ final class Device: NSObject, BindHostProtocol {
         announce(xenon)
         self.xenon = xenon
         chats.xenon = xenon
-        heardPower = nil // a new xenon hasn't heard it
         powerChanged()
         Task { await loadPlugins() } // the places to watch
         Thread {
@@ -498,14 +496,12 @@ private let hostname = (Host.current().localizedName ?? "mac").lowercased().filt
 private let label = Host.current().localizedName ?? "Mac"
 let thisDeviceKind = "laptop"
 private let platform = "macos"
-private let hears = ["power", "screen", "place"] // macOS lets no app read another's notices
 #else
 private let onIpad = UIDevice.current.userInterfaceIdiom == .pad
 private let hostname = onIpad ? "ipad" : "iphone"
 private let label = UIDevice.current.name
 let thisDeviceKind = onIpad ? "tablet" : "phone"
 private let platform = "ios"
-private let hears = ["power", "place"] // iOS lets no app read another's notices, nor tells a suspended one of the screen
 #endif
 
 // API keys, in the Keychain.
