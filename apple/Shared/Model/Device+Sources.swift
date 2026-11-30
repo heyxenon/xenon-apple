@@ -47,22 +47,20 @@ extension Device {
         answersHere != nil || thinkOn != nil
     }
 
-    // An account or a provider with the model it answered with here last,
-    // else its first.
+    // An account or a provider with the model Go says it used last, else the
+    // first its provider lists; with no model listed yet, nothing changes.
     @MainActor
     func use(_ source: Source) async throws {
         var chosen = source.model
-        if chosen.isEmpty, provider == source.provider, let model {
-            chosen = model
-        }
         if chosen.isEmpty, let first = await models().first(where: { $0.id == source.provider })?.models.first {
             chosen = first.id
         }
+        guard !chosen.isEmpty else { return }
         try await use(provider: source.provider, model: chosen, key: "")
     }
 
-    // Signs out of an account, or forgets a provider's key; Go refuses the
-    // one in use.
+    // Signs out of an account, forgets a provider's key, or deletes a model
+    // downloaded here; Go refuses the one in use.
     @MainActor
     func remove(_ source: Source) async throws {
         try await xenon?.runInBackground("source.remove", ["id": source.id])

@@ -6,6 +6,7 @@ import SwiftUI
 struct ModelPage: View {
     let device: Device
     @State private var tab = Tab.here
+    @State private var adding: AddSheet.Way?
 
     enum Tab { case here, another }
 
@@ -24,7 +25,7 @@ struct ModelPage: View {
             .listRowInsets(EdgeInsets())
             switch tab {
             case .here:
-                ThisDevice(device: device)
+                ThisDevice(device: device, adding: $adding)
             case .another:
                 Section {
                     AnotherDevice(device: device)
@@ -34,6 +35,9 @@ struct ModelPage: View {
         .formStyle(.grouped)
         .readableWidth()
         .navigationTitle(Words.Model.label)
+        .sheet(item: $adding) { way in
+            AddSheet(device: device, way: way) { adding = nil }
+        }
         .onAppear { tab = device.thinkOn == nil ? .here : .another }
         .task {
             _ = await device.models() // for the models' names
@@ -48,6 +52,7 @@ struct ModelPage: View {
 // a row's menu, or a swipe away on iPhone. Then the ways to add one.
 private struct ThisDevice: View {
     let device: Device
+    @Binding var adding: AddSheet.Way?
     @State private var failure: String?
 
     var body: some View {
@@ -57,8 +62,9 @@ private struct ThisDevice: View {
                     .foregroundStyle(Look.quiet)
             }
             ForEach(yours) { source in
-                HStack(spacing: Look.Space.m) {
-                    ChoiceRow(icon: icon(source), title: title(source), detail: detail(source), failed: source.state == "failed", mark: mark(source)) { use(source) }
+                ChoiceRow(icon: icon(source), title: title(source), detail: detail(source), failed: source.state == "failed", mark: mark(source)) {
+                    use(source)
+                } trailing: {
                     if source.id == device.local?.id {
                         StartStop(source: source, whileRunning: true) { start in run(start) }
                             .fixedSize()
@@ -75,7 +81,7 @@ private struct ThisDevice: View {
                     .foregroundStyle(Look.fail)
             }
         }
-        AddSection(device: device)
+        AddSections(device: device, adding: $adding)
     }
 
     // One not downloaded yet shows with the models to download.
@@ -84,7 +90,7 @@ private struct ThisDevice: View {
     }
 
     // A check on the one answering, only while this device answers.
-    private func mark(_ source: Source) -> ChoiceRow.Mark {
+    private func mark(_ source: Source) -> ChoiceMark {
         source.state == "ready" && source.inUse && device.thinkOn == nil ? .chosen : .none
     }
 

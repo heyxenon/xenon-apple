@@ -6,7 +6,7 @@ struct Provider: Decodable, Identifiable {
         let id: String
         let name: String
         let size: Int64? // the bytes a model offered here downloads
-        let about: String? // what a model offered here is good for
+        let about: Word? // what a model offered here is good for
     }
 
     let id: String
