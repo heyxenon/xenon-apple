@@ -94,6 +94,7 @@ targets:
         NSRemindersFullAccessUsageDescription: xenon reads and adds reminders when you ask.
         NSContactsUsageDescription: xenon finds people when you ask.
         NSLocationWhenInUseUsageDescription: xenon tells you where you are when you ask.
+        NSBluetoothAlwaysUsageDescription: xenon pairs this iPhone with the device that will be its keyboard.
         ITSAppUsesNonExemptEncryption: false # only the standard encryption of TLS and WireGuard
     settings:
       base:

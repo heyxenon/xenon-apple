@@ -92,6 +92,7 @@ final class Device: NSObject, BindHostProtocol {
     let gate = Gate()
     @ObservationIgnored weak var player: Player? // the remote's, for frame to feed
     @ObservationIgnored private(set) var xenon: BindXenon?
+    @ObservationIgnored let bluetoothPairing = BluetoothPairing() // pairs this iPhone with a buddy while Pair waits
     @ObservationIgnored private var runningTools: [String: Task<Void, Never>] = [:] // the tool calls under way, by id
     var knownModels: [Provider] = [] // read once from "models"
     private let pressing = DispatchQueue(label: "xenon-press")
