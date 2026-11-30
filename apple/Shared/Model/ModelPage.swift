@@ -43,8 +43,9 @@ struct ModelPage: View {
     }
 }
 
-// This device's models, a tap to answer with one; Remove is in a row's menu,
-// or a swipe away on iPhone. Add a model opens the ways to add one in place,
+// This device's models, a tap to answer with one, and Start or Stop on the
+// row of the model on this device in use; Remove is in a row's menu, or a
+// swipe away on iPhone. Add a model opens the ways to add one in place,
 // and they show from the start while there's none.
 private struct ThisDevice: View {
     let device: Device
@@ -55,12 +56,15 @@ private struct ThisDevice: View {
         if !device.sources.isEmpty {
             Section {
                 ForEach(device.sources) { source in
-                    ChoiceRow(title: source.name, detail: detail(source), failed: source.state == "failed", mark: mark(source)) { use(source) }
-                        .contextMenu { removeButton(source) }
-                        .swipeActions { removeButton(source) }
-                    if source.id == device.local?.id {
-                        StartStop(source: source, whileRunning: true) { start in run(start) }
+                    HStack {
+                        ChoiceRow(title: source.name, detail: detail(source), failed: source.state == "failed", mark: mark(source)) { use(source) }
+                        if source.id == device.local?.id {
+                            StartStop(source: source, whileRunning: true) { start in run(start) }
+                                .fixedSize() // its spacer leaves the rest of the row to the name
+                        }
                     }
+                    .contextMenu { removeButton(source) }
+                    .swipeActions { removeButton(source) }
                 }
                 if let failure {
                     Label(failure, image: "warning")
@@ -83,8 +87,8 @@ private struct ThisDevice: View {
         source.state == "ready" && source.inUse && device.thinkOn == nil ? .chosen : .none
     }
 
-    // Why it failed, how a model on this device starts, the account's email,
-    // or the model a provider answers with.
+    // Why it failed, how a model on this device starts or that it runs here,
+    // the account's email, or the model a provider answers with.
     private func detail(_ source: Source) -> String? {
         switch source.state {
         case "failed":
@@ -95,6 +99,13 @@ private struct ThisDevice: View {
             return Words.Model.stopped
         default:
             break
+        }
+        if source.kind == "local" {
+            #if os(macOS)
+            return Words.Model.onThisMac
+            #else
+            return Words.Model.onThisPhone
+            #endif
         }
         if let email = source.email {
             return email
@@ -150,7 +161,8 @@ private struct ThisDevice: View {
 }
 
 // Starts the model on this device while it is stopped or failed, and stops
-// it while it starts, and while it runs too where whileRunning.
+// it while it starts, which cancels a download, and while it runs too where
+// whileRunning.
 struct StartStop: View {
     let source: Source
     let whileRunning: Bool
@@ -164,7 +176,7 @@ struct StartStop: View {
                 Button(Words.Common.start) { run(true) }
                     .buttonStyle(.primary)
             case "starting":
-                Button(Words.Common.stop) { run(false) }
+                Button(source.downloaded == nil ? Words.Common.stop : Words.Common.cancel) { run(false) }
                     .buttonStyle(.borderless)
             default:
                 if whileRunning {

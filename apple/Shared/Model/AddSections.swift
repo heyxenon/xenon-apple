@@ -121,31 +121,33 @@ private struct AccountButton: View {
     }
 }
 
-// The models xenon offers to run on this device: one tap answers with it,
-// which downloads and starts it, and the chat shows how far along it is.
+// The models xenon offers to run on this device that aren't here yet: one tap
+// answers with it, which downloads and starts it, and its row in the list
+// above shows how far along it is.
 private struct OnThisDevice: View {
     let device: Device
     let picked: () -> Void
-    @State private var models: [Provider.Model] = []
     @State private var failure: String?
 
     var body: some View {
-        Section {
-            ForEach(models) { model in
-                ChoiceRow(title: model.name, detail: nil, mark: .none) { Task { await use(model) } }
+        // The page and the key form read the models.
+        let offered = device.knownModels.first { $0.id == "local" }?.models ?? []
+        let toDownload = offered.filter { model in !device.sources.contains { $0.kind == "local" && $0.model == model.id } }
+        if !toDownload.isEmpty {
+            Section {
+                ForEach(toDownload) { model in
+                    ChoiceRow(title: model.name, detail: nil, mark: .none) { Task { await use(model) } }
+                }
+                if let failure {
+                    Label(failure, image: "warning")
+                        .foregroundStyle(Look.fail)
+                }
+            } header: {
+                Text(Words.Model.download)
+            } footer: {
+                Text(Words.Model.localAbout)
             }
-            if let failure {
-                Label(failure, image: "warning")
-                    .foregroundStyle(Look.fail)
-            }
-        } header: {
-            #if os(macOS)
-            Text(Words.Model.onThisMac)
-            #else
-            Text(Words.Model.onThisPhone)
-            #endif
         }
-        .task { models = await device.models().first { $0.id == "local" }?.models ?? [] }
     }
 
     private func use(_ model: Provider.Model) async {
