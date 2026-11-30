@@ -27,6 +27,8 @@ enum Tools {
         FocusWindow(elements: elements),
         ListApps(),
         ListWindows(),
+        LockScreen(),
+        Media(),
         OpenApp(elements: elements),
         PressKey(elements: elements),
         ReadScreen(elements: elements),
@@ -48,6 +50,7 @@ enum Tools {
         ListEvents(),
         ListReminders(),
         RunShortcut(),
+        Vibrate(),
         WhereAmI(),
     ]
     #endif
