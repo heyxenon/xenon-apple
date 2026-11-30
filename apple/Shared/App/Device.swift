@@ -8,7 +8,6 @@ final class Device: NSObject, BindHostProtocol {
     struct Peer: Decodable, Identifiable {
         let name: String
         let os: String // as Tailscale names it: "macOS", "iOS", "android", "windows"…
-        let ip: String? // its address on the network
         let online: Bool
         let state: State
         var id: String { name }
@@ -25,7 +24,6 @@ final class Device: NSObject, BindHostProtocol {
         enum CodingKeys: String, CodingKey {
             case name = "Name"
             case os = "OS"
-            case ip = "IP"
             case online = "Online"
             case state = "State"
         }
@@ -104,7 +102,7 @@ final class Device: NSObject, BindHostProtocol {
     @ObservationIgnored var encoding = false // while Go asks for frames
     #else
     let broadcast = Broadcast()
-    @ObservationIgnored private(set) lazy var doorbell = Doorbell { [weak self] in self?.name }
+    @ObservationIgnored private(set) lazy var doorbell = Doorbell { [weak self] in self?.shownName(of: $0) ?? $0 }
     #endif
 
     // What people call device, as its row shows it: its label, else its name.
@@ -370,9 +368,6 @@ final class Device: NSObject, BindHostProtocol {
                 chats.thisDevice = name ?? ""
             case "peers":
                 peers = (try? JSONDecoder().decode([Peer].self, from: body)) ?? []
-                #if os(iOS)
-                tellDoorbell()
-                #endif
             case "sources":
                 sources = (try? JSONDecoder().decode([Source].self, from: body)) ?? sources
             case "status": // {} while all is well
@@ -381,9 +376,12 @@ final class Device: NSObject, BindHostProtocol {
                 state = (try? JSONDecoder().decode(State.self, from: body)) ?? State()
             case "control":
                 control = (try? JSONDecoder().decode(ControlView.self, from: body)) ?? ControlView()
-                #if os(iOS)
-                tellDoorbell()
-                #endif
+            #if os(iOS)
+            case "bells": // the secrets of this iPhone's keyboards' doorbells, by keyboard
+                if let bells = try? JSONDecoder().decode([String: Data].self, from: body) {
+                    doorbell.keyboards = bells
+                }
+            #endif
             case "watchOpened": // Go watches it already
                 if let opened = try? JSONDecoder().decode(WatchOpened.self, from: body) { open(opened.device, control: opened.control) }
             case "watchers":

@@ -21,8 +21,10 @@ extension Device {
 
     // Tells the network whether the sheet that starts the broadcast shows, so
     // this iPhone's Bluetooth keyboard presses Start Sharing only then.
+    // Unlike call, it leaves what the screen says as it is.
     func offering(_ showing: Bool) {
-        call("set", ["offering": showing])
+        let state = String(decoding: try! JSONEncoder().encode(["offering": showing]), as: UTF8.self)
+        Thread { [xenon] in _ = try? xenon?.call("set", args: state) }.start()
     }
 
     func stopSharing() {

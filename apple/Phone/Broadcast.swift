@@ -15,6 +15,7 @@ final class Broadcast {
     @ObservationIgnored private let silence = AVAudioPlayerNode()
     @ObservationIgnored private let picker = RPSystemBroadcastPickerView()
     @ObservationIgnored private var picking = false // the sheet was asked for, and hasn't closed
+    @ObservationIgnored private var skipped = false // a sheet asked for while xenon wasn't in front
     // offering hears when the sheet starts and stops showing, for the keyboard to press Start Sharing.
     @ObservationIgnored var offering: (Bool) -> Void = { _ in }
 
@@ -63,8 +64,11 @@ final class Broadcast {
         if picker.window == nil {
             UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.keyWindow }.first?.addSubview(picker)
         }
-        guard UIApplication.shared.applicationState == .active, picker.window != nil,
-              let button = picker.subviews.first(where: { $0 is UIButton }) as? UIButton else { return }
+        guard UIApplication.shared.applicationState == .active else {
+            skipped = true
+            return
+        }
+        guard picker.window != nil, let button = picker.subviews.first(where: { $0 is UIButton }) as? UIButton else { return }
         button.sendActions(for: .touchUpInside)
         picking = true
     }
@@ -94,14 +98,16 @@ final class Broadcast {
         }
     }
 
-    // Back in front, the sheet has closed; frames asked for while xenon was
-    // behind other apps get their sheet now.
+    // Back in front, the sheet has closed, or one asked for while xenon was
+    // behind other apps shows now.
     @MainActor
     private func becameActive() {
         if picking {
             picking = false
             offering(false)
-        } else if link == nil, asked?.bitrate != nil {
+        }
+        if skipped {
+            skipped = false
             pick()
         }
     }
