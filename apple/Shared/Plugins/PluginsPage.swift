@@ -179,7 +179,6 @@ private struct PluginRow: View {
         }
     }
 
-    // The same order on every platform: Paused · On mac · Thinks · When…
     private var caption: String {
         let kind = plugin.prompt == nil ? Words.Plugins.runsCode : Words.Plugins.thinks
         return ([notes, kind, triggers].filter { !$0.isEmpty }).joined(separator: " · ")
