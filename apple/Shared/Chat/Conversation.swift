@@ -184,6 +184,7 @@ private struct WorkRow: View {
                 }
             }
             .padding(.top, Look.Space.xs)
+            .frame(maxWidth: .infinity, alignment: .leading) // the list sits under its line, not centred
         } label: {
             summary
         }

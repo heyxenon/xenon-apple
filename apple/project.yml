@@ -22,7 +22,8 @@ targetTemplates:
     sources: [Shared]
     # common/generate rewrites only what changed, so Xcode recompiles only after a change in common/.
     preBuildScripts:
-      - name: Write the look, icons, words, logo and font
+      - &generate
+        name: Write the look, icons, words, logo and font
         script: cd "$SRCROOT/../common/generate" && PATH="$PATH:/usr/local/go/bin:/opt/homebrew/bin" go run .
         basedOnDependencyAnalysis: false
     dependencies:
@@ -53,6 +54,7 @@ targets:
     templates: [App]
     sources:
       - Mac
+      - Screen/Encoder.swift
       # llama-server for local models and its libraries, from shared/libxenon/build.sh apple:
       # xenon runs it from the Frameworks folder.
       - path: Vendor/llama-macos
@@ -86,12 +88,14 @@ targets:
   XenonPhone:
     platform: iOS
     templates: [App]
-    sources: [Phone]
+    sources: [Phone, Screen/BroadcastLink.swift]
     dependencies:
+      - target: XenonBroadcast
       # llama-server for local models, run inside the app: shared/libxenon/build.sh apple.
       - framework: Vendor/llama.xcframework
     entitlements:
       properties:
+        com.apple.security.application-groups: [group.dev.xenon.ios] # the broadcast extension's frames come through it
         # Room for a local model: more memory before iOS ends the app, and
         # more address space to map the model file into.
         com.apple.developer.kernel.increased-memory-limit: true
@@ -105,7 +109,7 @@ targets:
           - UIInterfaceOrientationLandscapeLeft
           - UIInterfaceOrientationLandscapeRight
         UIAppFonts: [Inter.ttf]
-        UIBackgroundModes: [audio] # the picture in the corner over other apps plays only with audio on
+        UIBackgroundModes: [audio] # keeps xenon running for the picture in the corner over other apps, and while it shows this screen
         # The Shortcuts app calls back to xenon://shortcut/… with a shortcut's text.
         CFBundleURLTypes:
           - CFBundleURLSchemes: [xenon]
@@ -119,4 +123,32 @@ targets:
         PRODUCT_NAME: Xenon
         APP_DISPLAY_NAME: xenon
         PRODUCT_MODULE_NAME: XenonApp
-        PRODUCT_BUNDLE_IDENTIFIER: dev.xenon.ios # dev.xenon.phone belongs to another Apple team
+        PRODUCT_BUNDLE_IDENTIFIER: dev.xenon.ios
+  # Captures this iPhone's screen once the person starts it, as iOS allows only
+  # a broadcast extension to, and hands the frames to the app.
+  XenonBroadcast:
+    type: app-extension
+    platform: iOS
+    sources:
+      - Broadcast
+      - Screen
+      # Written by common/generate on the first build.
+      - { path: Shared/Design/Words.swift, optional: true }
+      - { path: Shared/Words.xcstrings, optional: true }
+    preBuildScripts: [*generate]
+    entitlements:
+      path: build/XenonBroadcast.entitlements
+      properties:
+        com.apple.security.application-groups: [group.dev.xenon.ios]
+    info:
+      path: build/Info-XenonBroadcast.plist
+      properties:
+        CFBundleDisplayName: xenon
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.broadcast-services-upload
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).SampleHandler
+          RPBroadcastProcessMode: RPBroadcastProcessModeSampleBuffer
+    settings:
+      base:
+        PRODUCT_NAME: XenonBroadcast
+        PRODUCT_BUNDLE_IDENTIFIER: dev.xenon.ios.broadcast

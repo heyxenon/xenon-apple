@@ -100,6 +100,8 @@ final class Device: NSObject, BindHostProtocol {
     private let presser = Presser()
     @ObservationIgnored var sharing: Sharing?
     @ObservationIgnored var encoding = false // while Go asks for frames
+    #else
+    let broadcast = Broadcast()
     #endif
 
     // What people call device, as its row shows it: its label, else its name.
@@ -119,6 +121,9 @@ final class Device: NSObject, BindHostProtocol {
         #if os(macOS)
         NotificationCenter.default.addObserver(self, selector: #selector(activated), name: NSApplication.didBecomeActiveNotification, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(quitting), name: NSApplication.willTerminateNotification, object: nil)
+        #else
+        broadcast.start(sent: { [weak self] in self?.xenon?.shareFrame($0, micros: $1) },
+                        ended: { [weak self] in self?.stopShowing() }) // the watchers would otherwise keep a frozen picture
         #endif
         start()
     }
@@ -163,10 +168,7 @@ final class Device: NSObject, BindHostProtocol {
         name = nil
         controlled = nil
         watched = nil
-        #if os(macOS)
-        sharing?.stop()
-        sharing = nil
-        #endif
+        stopSharing()
         Thread { [xenon] in
             xenon?.stop()
             DispatchQueue.main.async { self.start() }
@@ -388,12 +390,10 @@ final class Device: NSObject, BindHostProtocol {
                     watchEnded = failed ?? ended?["error"].map(Word.say) ?? Words.Watching.ended(shownName(of: device))
                     watched = nil
                 }
-            #if os(macOS)
             case "encode":
                 if let asked = try? JSONDecoder().decode(Encode.self, from: body) { encode(asked) }
             case "keyframe":
-                sharing?.keyFrame()
-            #endif
+                keyFrame()
             case "removed":
                 restart() // signs in again
             case "account":
