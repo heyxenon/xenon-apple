@@ -43,9 +43,13 @@ final class Broadcast {
     }
 
     // pick opens iOS's sheet that starts the broadcast, through the picker's
-    // own button.
+    // own button. The button presents the sheet only from a window, so the
+    // picker sits in xenon's, unseen.
     @MainActor
     func pick() {
+        if picker.window == nil {
+            UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.keyWindow }.first?.addSubview(picker)
+        }
         (picker.subviews.first { $0 is UIButton } as? UIButton)?.sendActions(for: .touchUpInside)
     }
 
