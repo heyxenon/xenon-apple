@@ -488,6 +488,10 @@ private struct AskCall: Decodable {
     let arguments: Question
 }
 
+// The Shortcuts action Tell xenon holds the device, as an intent must be
+// Sendable; it calls it only on the main actor.
+extension Device: @unchecked Sendable {}
+
 private struct WatchOpened: Decodable {
     let device: String
     let control: Bool

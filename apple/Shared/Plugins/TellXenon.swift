@@ -13,12 +13,11 @@ struct TellXenon: AppIntent {
     @Parameter(title: LocalizedStringResource("plugins.signal_text", table: "Words"))
     var text: String?
 
-    // The app's one device, static since an intent is Sendable and it isn't.
-    @MainActor static weak var device: Device?
+    @Dependency private var device: Device
 
     @MainActor
     func perform() async throws -> some IntentResult {
-        try await Self.device?.signal(signal, text: text)
+        try await device.signal(signal, text: text)
         return .result()
     }
 }
