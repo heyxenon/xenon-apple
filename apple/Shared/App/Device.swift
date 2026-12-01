@@ -187,14 +187,13 @@ final class Device: NSObject, BindHostProtocol {
         UserDefaults.standard.set(true, forKey: "welcomed")
     }
 
-    // Leaves for good, as the chats README describes, then starts afresh to
-    // sign in.
+    // Leaves for good, as the chats README describes; Go then says
+    // "removed", which starts afresh to sign in.
     @MainActor
     func leave(anyway: Bool) async throws {
         guard let xenon else { return }
         let args = anyway ? #"{"anyway":true}"# : "{}"
         _ = try await Task.detached { try xenon.call("leave", args: args) }.value
-        restart()
     }
 
     // Takes another device off the network for good, such as a lost phone.
