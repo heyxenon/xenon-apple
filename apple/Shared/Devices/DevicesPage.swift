@@ -1,7 +1,6 @@
 import SwiftUI
 
-// This device, the others to control and watch, the Bluetooth pairings, and
-// leaving the network.
+// Where the person manages the devices of their network from this one.
 struct DevicesPage: View {
     let device: Device
 
@@ -32,13 +31,11 @@ struct DevicesPage: View {
             Section {
                 HStack(spacing: Look.Space.m) {
                     DeviceBadge(icon: thisDeviceIcon, online: true)
-                    Text(Words.Devices.this(device.name ?? ""))
+                    Text(Words.Devices.this(device.state.label.isEmpty ? device.name ?? "" : device.state.label))
                         .font(.look(.headline))
                 }
             }
-            #if os(macOS)
             ThisScreen(device: device)
-            #endif
             Section {
                 ForEach(peers) { peer in
                     PeerRow(device: device, peer: peer)
@@ -47,10 +44,11 @@ struct DevicesPage: View {
                     Text(Words.Devices.alone)
                         .foregroundStyle(Look.quiet)
                 }
+                AddDevice(device: device)
             } header: {
                 Text(Words.Devices.others)
             }
-            Pairings(device: device)
+            ControlsThis(device: device)
             LeaveNetwork(alone: peers.isEmpty, leave: device.leave)
         }
         .formStyle(.grouped)
@@ -58,8 +56,7 @@ struct DevicesPage: View {
     }
 }
 
-#if os(macOS)
-// Who watches this Mac's screen now, and who controls it, each with Stop.
+// Who watches this device's screen now, and who controls it, each with Stop.
 private struct ThisScreen: View {
     let device: Device
 
@@ -72,24 +69,39 @@ private struct ThisScreen: View {
     private var section: some View {
         Section {
             if !device.watchers.isEmpty {
-                LabeledContent(Words.Share.showingMac(device.watchers.formatted())) {
-                    Button(Words.Share.stopShowing, action: device.stopShowing)
-                }
+                showing
             }
             if !device.state.controlledBy.isEmpty {
-                LabeledContent(Words.Control.controlledBy(device.state.controlledBy)) {
+                LabeledContent(Words.Control.controlledBy(device.shownName(of: device.state.controlledBy))) {
                     Button(Words.Common.stop, action: device.stopControl)
                 }
             }
         }
     }
-}
-#endif
 
-// Another device, with what this one can do with it.
+    // An iPhone shows its screen only while its broadcast runs.
+    @ViewBuilder private var showing: some View {
+        let watchers = device.watchers.formatted()
+        #if os(macOS)
+        LabeledContent(Words.Share.showingMac(watchers)) {
+            Button(Words.Share.stopShowing, action: device.stopShowing)
+        }
+        #else
+        if device.broadcast.on {
+            LabeledContent(Words.Share.showingPhone(watchers)) {
+                Button(Words.Share.stopShowing, action: device.stopShowing)
+            }
+        }
+        #endif
+    }
+}
+
+// Another device, with what this one can do with it. Any device can be
+// removed, online or not, such as a lost phone.
 private struct PeerRow: View {
     let device: Device
     let peer: Device.Peer
+    @State private var asking = false
 
     var body: some View {
         HStack(spacing: Look.Space.m) {
@@ -112,7 +124,15 @@ private struct PeerRow: View {
             }
             .accessibilityElement(children: .combine)
             Spacer(minLength: Look.Space.s)
-            ControlButton(device: device, peer: peer)
+            PeerActions(device: device, peer: peer)
+            Button(Words.Common.remove, role: .destructive) { asking = true }
+                .buttonStyle(.bordered)
+                .controlSize(.small)
+        }
+        .confirmationDialog(Words.Devices.removeAsk(peer.shownName), isPresented: $asking, titleVisibility: .visible) {
+            Button(Words.Common.remove, role: .destructive) { device.remove(peer) }
+        } message: {
+            Text(Words.Devices.removeAbout)
         }
     }
 
@@ -122,18 +142,24 @@ private struct PeerRow: View {
     }
 }
 
-// Control: peer's screen opens here and this device takes control, for an
-// online device that shares its screen or can be pressed on. One that can't
-// be pressed on, such as an iPhone with no keyboard paired, is only watched.
-private struct ControlButton: View {
+// Watch opens an online device's screen here, and Control also takes control
+// of it when something can press on it.
+private struct PeerActions: View {
     let device: Device
     let peer: Device.Peer
 
     var body: some View {
-        if device.remote == nil && peer.online && (device.canSee(peer) || device.pressable(peer)) {
-            Button(device.pressable(peer) ? Words.Control.take : Words.Control.watch) { device.take(peer) }
-                .buttonStyle(.bordered)
-                .controlSize(.small)
+        if device.remote == nil && peer.online {
+            HStack(spacing: Look.Space.s) {
+                if device.canSee(peer) {
+                    Button(Words.Control.watch) { device.watch(peer.name) }
+                }
+                if device.pressable(peer) {
+                    Button(Words.Control.take) { device.take(peer) }
+                }
+            }
+            .buttonStyle(.bordered)
+            .controlSize(.small)
         }
     }
 }

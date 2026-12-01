@@ -54,6 +54,7 @@ targets:
     templates: [App]
     sources:
       - Mac
+      - Screen/Encoder.swift
       # llama-server for local models and its libraries, from shared/libxenon/build.sh apple:
       # xenon runs it from the Frameworks folder.
       - path: Vendor/llama-macos
@@ -69,8 +70,8 @@ targets:
       - package: KeyboardShortcuts
     info:
       properties:
-        NSBluetoothAlwaysUsageDescription: xenon makes this Mac a keyboard and mouse for another of your devices when you ask it to.
         ATSApplicationFontsPath: .
+        NSBluetoothAlwaysUsageDescription: xenon on this Mac wakes xenon on your iPhone and types on it over Bluetooth when it needs the iPhone.
     settings:
       base:
         PRODUCT_NAME: Xenon
@@ -88,13 +89,15 @@ targets:
   XenonPhone:
     platform: iOS
     templates: [App]
-    sources: [Phone]
+    sources: [Phone, Screen/BroadcastLink.swift]
     dependencies:
+      - target: XenonBroadcast
       - target: XenonWatch
       # llama-server for local models, run inside the app: shared/libxenon/build.sh apple.
       - framework: Vendor/llama.xcframework
     entitlements:
       properties:
+        com.apple.security.application-groups: [group.dev.xenon.ios] # the broadcast extension's frames come through it
         # Room for a local model: more memory before iOS ends the app, and
         # more address space to map the model file into.
         com.apple.developer.kernel.increased-memory-limit: true
@@ -108,7 +111,10 @@ targets:
           - UIInterfaceOrientationLandscapeLeft
           - UIInterfaceOrientationLandscapeRight
         UIAppFonts: [Inter.ttf]
-        UIBackgroundModes: [audio] # the picture in the corner over other apps plays only with audio on
+        # audio keeps xenon running for the picture in the corner over other apps, and while it shows this screen;
+        # bluetooth-central has iOS wake it when another device rings its doorbell.
+        UIBackgroundModes: [audio, bluetooth-central]
+        NSBluetoothAlwaysUsageDescription: Your other devices wake xenon here over Bluetooth when one needs this iPhone.
         # The Shortcuts app calls back to xenon://shortcut/… with a shortcut's text.
         CFBundleURLTypes:
           - CFBundleURLSchemes: [xenon]
@@ -162,3 +168,31 @@ targets:
       base:
         PRODUCT_NAME: XenonWatch
         PRODUCT_BUNDLE_IDENTIFIER: dev.xenon.ios.watchkitapp
+  # Captures this iPhone's screen once the person starts it, as iOS allows only
+  # a broadcast extension to, and hands the frames to the app.
+  XenonBroadcast:
+    type: app-extension
+    platform: iOS
+    sources:
+      - Broadcast
+      - Screen
+      # Written by common/generate on the first build.
+      - { path: Shared/Design/Words.swift, optional: true }
+      - { path: Shared/Words.xcstrings, optional: true }
+    preBuildScripts: [*generate]
+    entitlements:
+      path: build/XenonBroadcast.entitlements
+      properties:
+        com.apple.security.application-groups: [group.dev.xenon.ios]
+    info:
+      path: build/Info-XenonBroadcast.plist
+      properties:
+        CFBundleDisplayName: xenon
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.broadcast-services-upload
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).SampleHandler
+          RPBroadcastProcessMode: RPBroadcastProcessModeSampleBuffer
+    settings:
+      base:
+        PRODUCT_NAME: XenonBroadcast
+        PRODUCT_BUNDLE_IDENTIFIER: dev.xenon.ios.broadcast
