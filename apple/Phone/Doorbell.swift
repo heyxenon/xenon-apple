@@ -70,8 +70,13 @@ final class Doorbell: NSObject {
         content.sound = .default
         content.interruptionLevel = .timeSensitive
         let answer = Data(hex(sign(secret, "answer", kept.device, number)).utf8)
-        UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "doorbell", content: content, trigger: nil)) { _ in
-            DispatchQueue.main.async { door.writeValue(answer, for: bell, type: .withResponse) }
+        let center = UNUserNotificationCenter.current()
+        center.add(UNNotificationRequest(identifier: "doorbell", content: content, trigger: nil)) { _ in
+            // The keyboard taps the notification blind, so it hears back only once Notification Center holds it.
+            center.getDeliveredNotifications { shown in
+                guard shown.contains(where: { $0.request.identifier == "doorbell" }) else { return }
+                DispatchQueue.main.async { door.writeValue(answer, for: bell, type: .withResponse) }
+            }
         }
     }
 
