@@ -27,7 +27,7 @@ extension Device {
 
     // Tells the network whether xenon is the app in front, where iOS lets it
     // offer the broadcast: behind other apps, its keyboard brings it forward first.
-    func inFront(_ front: Bool) {
+    func tellFront(_ front: Bool) {
         tell(["front": front])
     }
 

@@ -1,30 +1,68 @@
 import Foundation
 
-// The programs xenon wrote to run here, and turning one on or off or
-// removing it; Go's "plugins" event shows the change.
+// The programs xenon wrote to run on each device, and turning one on or off,
+// running or removing it; device is "" for this one. Go's "plugins" event
+// shows a change here.
 extension Device {
+    // This device's own, whose places it watches.
     @MainActor
     func loadPlugins() async {
-        if let xenon, let read: [Plugin] = try? await xenon.callInBackground("plugins", [:]) {
+        if let xenon, let read: [Plugin] = try? await xenon.callInBackground("plugins") {
             plugins = read
         }
     }
 
-    // runInBackground takes only strings, and on is a bool.
     @MainActor
-    func turn(_ plugin: Plugin, on: Bool) async throws {
-        guard let xenon else { return }
-        let args = String(decoding: try JSONEncoder().encode(PluginOn(name: plugin.name, on: on)), as: UTF8.self)
-        _ = try await Task.detached { try xenon.call("plugin.on", args: args) }.value
+    func loadEverywhere() async throws -> Everywhere? {
+        try await xenon?.callInBackground("plugins.everywhere")
     }
 
     @MainActor
-    func remove(_ plugin: Plugin) async throws {
-        try await xenon?.runInBackground("plugin.remove", ["name": plugin.name])
+    func pausePlugins(_ on: Bool) async throws {
+        try await xenon?.runInBackground("plugins.pause", ["on": on])
+    }
+
+    @MainActor
+    func turn(_ plugin: Plugin, on: Bool, device: String) async throws {
+        try await xenon?.runInBackground("plugin.on", PluginArgs(device: device, name: plugin.name, on: on))
+    }
+
+    @MainActor
+    func run(_ plugin: Plugin, device: String) async throws {
+        try await xenon?.runInBackground("plugin.run", ["device": device, "name": plugin.name])
+    }
+
+    @MainActor
+    func remove(_ plugin: Plugin, device: String) async throws {
+        try await xenon?.runInBackground("plugin.remove", ["device": device, "name": plugin.name])
+    }
+
+    // Newest first.
+    @MainActor
+    func runs(_ plugin: Plugin, device: String) async throws -> [Ran] {
+        try await xenon?.callInBackground("plugin.runs", ["device": device, "name": plugin.name]) ?? []
+    }
+
+    // A signal from the Shortcuts action Tell xenon. Go is up as soon as
+    // xenon is, unless it failed to start.
+    @MainActor
+    func signal(_ name: String, text: String?) async throws {
+        guard let xenon else { throw ToolError(error ?? Words.Join.couldnt) }
+        try await xenon.runInBackground("plugin.signal", ["name": name, "text": text ?? "", "from": "shortcut"])
+    }
+
+    // Tells Go what this device heard, in order, which sets off the plugins
+    // waiting for it; a failed one only means none ran.
+    func heard(_ event: [String: Any]) {
+        let args = String(decoding: try! JSONSerialization.data(withJSONObject: event), as: UTF8.self)
+        pluginEvents.async { [xenon] in _ = try? xenon?.call("plugin.event", args: args) }
     }
 }
 
-private struct PluginOn: Encodable {
+private let pluginEvents = DispatchQueue(label: "xenon-plugin-events")
+
+private struct PluginArgs: Encodable {
+    let device: String
     let name: String
     let on: Bool
 }

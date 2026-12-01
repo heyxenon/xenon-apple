@@ -70,6 +70,9 @@ targets:
       - package: KeyboardShortcuts
     info:
       properties:
+        NSLocationUsageDescription: xenon runs your plugins as this Mac arrives at or leaves a place.
+        NSLocationWhenInUseUsageDescription: xenon runs your plugins as this Mac arrives at or leaves a place.
+        NSLocationAlwaysAndWhenInUseUsageDescription: xenon runs your plugins as this Mac arrives at or leaves a place.
         ATSApplicationFontsPath: .
         NSBluetoothAlwaysUsageDescription: xenon on this Mac wakes xenon on your iPhone and types on it over Bluetooth when it needs the iPhone.
     settings:
@@ -122,6 +125,7 @@ targets:
         NSRemindersFullAccessUsageDescription: xenon reads and adds reminders when you ask.
         NSContactsUsageDescription: xenon finds people when you ask.
         NSLocationWhenInUseUsageDescription: xenon tells you where you are when you ask.
+        NSLocationAlwaysAndWhenInUseUsageDescription: xenon tells you where you are when you ask, and runs your plugins as you arrive at or leave a place.
         ITSAppUsesNonExemptEncryption: false # only the standard encryption of TLS and WireGuard
     settings:
       base:

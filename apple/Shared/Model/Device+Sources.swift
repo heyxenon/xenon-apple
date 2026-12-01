@@ -5,7 +5,7 @@ import Foundation
 extension Device {
     @MainActor
     func loadSources() async {
-        if let xenon, let read: [Source] = try? await xenon.callInBackground("sources", [:]) {
+        if let xenon, let read: [Source] = try? await xenon.callInBackground("sources") {
             sources = read
         }
     }
@@ -38,7 +38,7 @@ extension Device {
     // Starts or stops the model on this device.
     @MainActor
     func runModel(start: Bool) async throws {
-        try await xenon?.runInBackground(start ? "start_model" : "stop_model", [:])
+        try await xenon?.runInBackground(start ? "start_model" : "stop_model")
     }
 
     // Something answers this device's chats: one of its models, or another
