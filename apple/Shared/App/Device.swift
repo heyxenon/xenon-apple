@@ -137,10 +137,10 @@ final class Device: NSObject, BindHostProtocol {
                         ended: { [weak self] in self?.stopShowing() }) // the watchers would otherwise keep a frozen picture
         broadcast.offering = { [weak self] in self?.offering($0) }
         NotificationCenter.default.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
-            self?.inFront(true)
+            self?.tellFront(true)
         }
         NotificationCenter.default.addObserver(forName: UIApplication.willResignActiveNotification, object: nil, queue: .main) { [weak self] _ in
-            self?.inFront(false)
+            self?.tellFront(false)
         }
         if Doorbell.allowed {
             doorbell.start() // at launch, as iOS relaunches xenon for a ring after ending it
