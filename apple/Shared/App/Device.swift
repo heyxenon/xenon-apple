@@ -197,6 +197,11 @@ final class Device: NSObject, BindHostProtocol {
         restart()
     }
 
+    // Takes another device off the network for good, such as a lost phone.
+    func remove(_ peer: Peer) {
+        call("devices.remove", ["device": peer.name])
+    }
+
     // A Mac can be a buddy, and press on itself once Accessibility is on; an
     // iPhone can't.
     private func announce(_ xenon: BindXenon) {
