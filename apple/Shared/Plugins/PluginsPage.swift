@@ -249,10 +249,12 @@ private struct Runs: View {
     private func ended(_ run: Ran) -> String {
         let when = run.when?.formatted(date: .numeric, time: .shortened) ?? run.at
         switch run.outcome {
+        case "ran": return Words.Plugins.runRan(when)
+        case "late": return Words.Plugins.runLate(when)
         case "skipped": return Words.Plugins.runSkipped(when)
         case "failed": return Words.Plugins.runFailed(when)
         case "refused": return Words.Plugins.runRefused(when)
-        default: return Words.Plugins.runRan(when)
+        default: return Words.Plugins.runRan(when) // an outcome newer than this app, with its why below
         }
     }
 }
