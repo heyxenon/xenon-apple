@@ -316,10 +316,15 @@ final class Device: NSObject, BindHostProtocol {
         }
     }
 
-    // Go's Host.Played: how far the person heard what xenon said since the
-    // last hush.
+    // Go's Host.Speech and Host.Played: the natural voice's sound, and how
+    // far the person heard what xenon said since the last hush, in both
+    // voices.
+    func speech(_ pcm: Data?) {
+        if let pcm { voice.sound.play(pcm) }
+    }
+
     func played() -> Int64 {
-        voice.speaker.played()
+        voice.sound.played() + voice.speaker.played()
     }
 
     #if os(iOS)
@@ -368,11 +373,12 @@ final class Device: NSObject, BindHostProtocol {
 
     func event(_ topic: String?, body: String?) {
         let body = Data((body ?? "").utf8)
-        // What xenon says keeps Go's order, so these are taken on Go's thread.
+        // What xenon says keeps Go's order: its sound comes on Go's thread, so these do too.
         switch topic {
         case "speak":
             return voice.speaker.say((try? JSONDecoder().decode([String: String].self, from: body))?["text"] ?? "")
         case "hush":
+            voice.sound.hush()
             return voice.speaker.hush()
         default:
             break

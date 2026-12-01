@@ -3,8 +3,9 @@ import SwiftUI
 import Xenon
 
 // Voice is talking with xenon on this device. Go hears and answers; this
-// opens the mic while talking is on, says what Go says through Speaker, and
-// holds what the screens show of it.
+// opens the mic while talking is on, says what Go says through Speaker and
+// plays its natural voice through Sound, and holds what the screens show of
+// it.
 @Observable
 final class Voice {
     private(set) var talking = false
