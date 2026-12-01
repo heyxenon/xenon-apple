@@ -30,6 +30,9 @@ struct ModelPage: View {
                     AnotherDevice(device: device)
                 }
             }
+            if device.welcomed {
+                VoiceSection(voice: device.voice)
+            }
         }
         .formStyle(.grouped)
         .readableWidth()

@@ -3,41 +3,72 @@ import SwiftUI
 import Xenon
 
 // Voice is talking with xenon on this device. Go hears and answers; this
-// opens the mic while talking is on, says what Go says through Sound, and
-// holds what the screens show of it.
+// opens the mic while the wake word or talking is on, says what Go says
+// through Sound, and holds what the screens show of it. On an iPhone
+// "Hey xenon" listens only while xenon is open.
 @Observable
 final class Voice {
+    private(set) var wake = UserDefaults.standard.bool(forKey: "wake")
     private(set) var talking = false
     private(set) var words = "" // what the person is saying, as Go hears it
     private(set) var line: String? // how hearing gets ready, or why xenon can't hear
     @ObservationIgnored let sound = Sound()
-    @ObservationIgnored weak var chats: Chats? // the chat on screen is the one talking talks in
+    @ObservationIgnored weak var chats: Chats? // the chat on screen is the one talking and a wake talk in
     @ObservationIgnored var xenon: BindXenon? {
         didSet { sound.heard = { [xenon] in xenon?.hear($0) } }
     }
+    @ObservationIgnored private var away = false
 
     init() {
+        // Each time the mic opens, Go starts the wake word over.
         sound.reopened = { [weak self] cantHear in
             DispatchQueue.main.async {
                 if let cantHear { self?.line = cantHear }
                 self?.tellHearing()
             }
         }
+        #if os(iOS)
+        let center = NotificationCenter.default
+        center.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main) { [weak self] _ in
+            self?.away = true
+            self?.listen()
+        }
+        center.addObserver(forName: UIApplication.willEnterForegroundNotification, object: nil, queue: .main) { [weak self] _ in
+            self?.away = false
+            self?.listen()
+        }
+        #endif
     }
 
-    // joined shows talking off for a new Go, which starts with it off.
+    // joined shows talking off for a new Go, which starts with it off, and
+    // tells it the wake word as the person left it.
     func joined() {
         talked(false)
+        tellHearing()
+        listen()
+    }
+
+    // inChat tells Go the chat on screen changed, which a wake talks in now.
+    func inChat() {
+        if wake { tellHearing() }
+    }
+
+    func setWake(_ on: Bool) {
+        wake = on
+        UserDefaults.standard.set(on, forKey: "wake")
+        tellHearing()
+        listen()
     }
 
     func talk(_ on: Bool) {
         call("talk", ["chat": chats?.open.id ?? "", "on": on]) { self.talked(on) }
     }
 
-    // tellHearing tells Go, each time the mic opens, whether it cancels the
-    // echo of xenon's voice.
+    // tellHearing tells Go whether the wake word is on, the chat it talks
+    // in, and whether the mic cancels the echo of xenon's voice; each time,
+    // Go also starts the wake word over.
     private func tellHearing() {
-        call("hearing", ["cancelsEcho": sound.cancelsEcho]) {}
+        call("hearing", ["wake": wake, "chat": chats?.open.id ?? "", "cancelsEcho": sound.cancelsEcho]) {}
     }
 
     // Go's voice events, on the main thread.
@@ -52,14 +83,17 @@ final class Voice {
             }
         case "heard":
             words = json["words"] as? String ?? ""
-        case "talk":
+        case "woke", "talk":
             if let why = json["why"] as? String { line = Word.say(why) } // the turn heard didn't go
             MainActor.assumeIsolated {
                 if let chat = json["chat"] as? String, !chat.isEmpty, chat != chats?.open.id {
                     chats?.show(chat)
                 }
+                #if os(macOS)
+                if topic == "woke" { AskPanel.show() }
+                #endif
             }
-            talked(json["on"] as? Bool == true)
+            talked(topic == "woke" || json["on"] as? Bool == true)
         default:
             break
         }
@@ -73,13 +107,19 @@ final class Voice {
         listen()
     }
 
-    // listen opens the mic while talking, once the person allows it, and
-    // closes it after.
+    // listen opens the mic while the wake word or talking is on, once the
+    // person allows it, and closes it after.
     private func listen() {
-        guard talking else { return sound.listen(false) }
+        #if os(iOS)
+        let wanted = talking || (wake && !away)
+        #else
+        let wanted = wake || talking
+        #endif
+        guard wanted else { return sound.listen(false) }
         Task { @MainActor in
             guard await AVAudioApplication.requestRecordPermission() else {
                 line = Words.Voice.noMic
+                if wake { setWake(false) }
                 if talking { talk(false) }
                 return
             }
@@ -134,6 +174,26 @@ struct HeardLine: View {
                 .foregroundStyle(Look.quiet)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .accessibilityAddTraits(.updatesFrequently)
+        }
+    }
+}
+
+// The Model page's Voice: the wake word.
+struct VoiceSection: View {
+    let voice: Voice
+
+    var body: some View {
+        Section {
+            Toggle(isOn: Binding(get: { voice.wake }, set: voice.setWake)) {
+                Text(Words.Voice.wake)
+                #if os(iOS)
+                Text(voice.line ?? Words.Voice.wakeWhileOpen)
+                #else
+                if let line = voice.line { Text(line) }
+                #endif
+            }
+        } header: {
+            Text(Words.Voice.title)
         }
     }
 }

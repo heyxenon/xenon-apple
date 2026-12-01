@@ -47,7 +47,7 @@ targetTemplates:
         CFBundleVersion: $(CURRENT_PROJECT_VERSION) # each TestFlight upload needs a higher one
         # macOS and iOS show this when xenon first reaches a device on the local network.
         NSLocalNetworkUsageDescription: xenon connects straight to your other devices on this network, so their screens and control stay quick.
-        NSMicrophoneUsageDescription: xenon hears you when you talk to it.
+        NSMicrophoneUsageDescription: xenon hears you when you talk to it or say “Hey xenon”.
 targets:
   XenonMac:
     platform: macOS

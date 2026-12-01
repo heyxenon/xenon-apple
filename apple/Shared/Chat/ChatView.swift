@@ -41,6 +41,7 @@ struct ChatView: View {
                 .frame(maxWidth: .infinity)
                 .background(Look.canvas)
             }
+            .onChange(of: chat.id) { voice.inChat() } // a wake talks in the chat on screen
     }
 
     @ViewBuilder private var content: some View {
