@@ -6,6 +6,7 @@ import SwiftUI
 struct ModelPage: View {
     let device: Device
     @State private var tab = Tab.here
+    @State private var adding: AddSheet.Way?
 
     enum Tab { case here, another }
 
@@ -24,7 +25,7 @@ struct ModelPage: View {
             .listRowInsets(EdgeInsets())
             switch tab {
             case .here:
-                ThisDevice(device: device)
+                ThisDevice(device: device, adding: $adding)
             case .another:
                 Section {
                     AnotherDevice(device: device)
@@ -34,6 +35,9 @@ struct ModelPage: View {
         .formStyle(.grouped)
         .readableWidth()
         .navigationTitle(Words.Model.label)
+        .sheet(item: $adding) { way in
+            AddSheet(device: device, way: way) { adding = nil }
+        }
         .onAppear { tab = device.thinkOn == nil ? .here : .another }
         .task {
             _ = await device.models() // for the models' names
@@ -43,63 +47,89 @@ struct ModelPage: View {
     }
 }
 
-// This device's models, a tap to answer with one; Remove is in a row's menu,
-// or a swipe away on iPhone. Add a model opens the ways to add one in place,
-// and they show from the start while there's none.
+// This device's models under Your models, a tap to answer with one, and
+// Start or Stop on the row of the model on this device in use; Remove is in
+// a row's menu, or a swipe away on iPhone. Then the ways to add one.
 private struct ThisDevice: View {
     let device: Device
-    @State private var adding = false
+    @Binding var adding: AddSheet.Way?
     @State private var failure: String?
 
     var body: some View {
-        if !device.sources.isEmpty {
-            Section {
-                ForEach(device.sources) { source in
-                    ChoiceRow(title: source.name, detail: detail(source), failed: source.state == "failed", mark: mark(source)) { use(source) }
-                        .contextMenu { removeButton(source) }
-                        .swipeActions { removeButton(source) }
+        Section {
+            if yours.isEmpty {
+                Text(Words.Model.noneYet)
+                    .foregroundStyle(Look.quiet)
+            }
+            ForEach(yours) { source in
+                ChoiceRow(icon: icon(source), title: title(source), detail: detail(source), failed: source.state == "failed", mark: mark(source)) {
+                    use(source)
+                } trailing: {
                     if source.id == device.local?.id {
                         StartStop(source: source, whileRunning: true) { start in run(start) }
+                            .fixedSize()
                     }
                 }
-                if let failure {
-                    Label(failure, image: "warning")
-                        .foregroundStyle(Look.fail)
-                }
-                if !adding {
-                    Button(Words.Model.addModel) { adding = true }
-                        .buttonStyle(.borderless)
-                        .foregroundStyle(Look.link)
-                }
+                .contextMenu { removeButton(source) }
+                .swipeActions { removeButton(source) }
+            }
+        } header: {
+            Text(Words.Model.yourModels)
+        } footer: {
+            if let failure {
+                Label(failure, image: "warning")
+                    .foregroundStyle(Look.fail)
             }
         }
-        if adding || device.sources.isEmpty {
-            AddSections(device: device, cancel: device.sources.isEmpty ? nil : { adding = false }) { adding = false }
-        }
+        AddSections(device: device, adding: $adding)
+    }
+
+    // One not downloaded yet shows with the models to download.
+    private var yours: [Source] {
+        device.sources.filter { $0.notDownloaded != true }
     }
 
     // A check on the one answering, only while this device answers.
-    private func mark(_ source: Source) -> ChoiceRow.Mark {
+    private func mark(_ source: Source) -> ChoiceMark {
         source.state == "ready" && source.inUse && device.thinkOn == nil ? .chosen : .none
     }
 
-    // Why it failed, how a model on this device starts, the account's email,
-    // or the model a provider answers with.
+    private func icon(_ source: Source) -> String {
+        switch source.kind {
+        case "account": "person"
+        case "cloud": "key"
+        default: "chip"
+        }
+    }
+
+    // The model an account or a provider answers with, else its name.
+    private func title(_ source: Source) -> String {
+        source.kind != "local" && !source.model.isEmpty ? device.modelName(source.model) : source.name
+    }
+
+    // Why it failed, that a model on this device starts, where it runs and
+    // its size, or whose account or key answers.
     private func detail(_ source: Source) -> String? {
         switch source.state {
         case "failed":
             return source.why.map(Word.say)
         case "starting":
-            return source.downloaded.map { Words.Model.downloading(String($0)) } ?? Words.Model.starting
-        case "stopped":
-            return Words.Model.stopped
+            return Words.Model.starting
         default:
             break
         }
-        if let email = source.email {
-            return email
+        switch source.kind {
+        case "local":
+            #if os(macOS)
+            return device.withSize(source.model, Words.Model.onThisMac)
+            #else
+            return device.withSize(source.model, Words.Model.onThisPhone)
+            #endif
+        case "account":
+            return source.model.isEmpty ? source.email : Words.Model.accountOf(source.name)
+        default:
+            return source.model.isEmpty ? Words.Model.key : Words.Model.keyOf(source.name)
         }
-        return source.kind == "cloud" && !source.model.isEmpty ? device.modelName(source.model) : nil
     }
 
     // Go refuses to remove the one in use.
@@ -150,27 +180,25 @@ private struct ThisDevice: View {
 }
 
 // Starts the model on this device while it is stopped or failed, and stops
-// it while it starts, and while it runs too where whileRunning.
+// it while it starts, which cancels a download, and while it runs too where
+// whileRunning.
 struct StartStop: View {
     let source: Source
     let whileRunning: Bool
     let run: (_ start: Bool) -> Void
 
     var body: some View {
-        HStack {
-            Spacer()
-            switch source.state {
-            case "stopped", "failed":
-                Button(Words.Common.start) { run(true) }
-                    .buttonStyle(.primary)
-            case "starting":
+        switch source.state {
+        case "stopped", "failed":
+            Button(Words.Common.start) { run(true) }
+                .buttonStyle(.borderedProminent)
+        case "starting":
+            Button(source.downloaded == nil ? Words.Common.stop : Words.Common.cancel) { run(false) }
+                .buttonStyle(.bordered)
+        default:
+            if whileRunning {
                 Button(Words.Common.stop) { run(false) }
-                    .buttonStyle(.borderless)
-            default:
-                if whileRunning {
-                    Button(Words.Common.stop) { run(false) }
-                        .buttonStyle(.borderless)
-                }
+                    .buttonStyle(.bordered)
             }
         }
     }
