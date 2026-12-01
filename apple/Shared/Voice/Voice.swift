@@ -2,14 +2,16 @@ import AVFoundation
 import SwiftUI
 import Xenon
 
-// Voice is talking with xenon on this device. Go hears and asks; this opens
-// the mic while talking is on, and holds what the screens show of it.
+// Voice is talking with xenon on this device. Go hears and answers; this
+// opens the mic while talking is on, says what Go says through Speaker, and
+// holds what the screens show of it.
 @Observable
 final class Voice {
     private(set) var talking = false
     private(set) var words = "" // what the person is saying, as Go hears it
     private(set) var line: String? // how hearing gets ready, or why xenon can't hear
     @ObservationIgnored let sound = Sound()
+    @ObservationIgnored let speaker = Speaker()
     @ObservationIgnored weak var chats: Chats? // the chat on screen is the one talking talks in
     @ObservationIgnored var xenon: BindXenon? {
         didSet { sound.heard = { [xenon] in xenon?.hear($0) } }

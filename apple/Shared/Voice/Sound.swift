@@ -63,7 +63,8 @@ final class Sound: NSObject, @unchecked Sendable {
         engine = AVAudioEngine()
         #if os(iOS)
         if listening {
-            try? AVAudioSession.sharedInstance().setCategory(.record, options: .allowBluetoothHFP)
+            // Playing too, for the device voice: out loud, not the earpiece, with other sound lowered.
+            try? AVAudioSession.sharedInstance().setCategory(.playAndRecord, options: [.defaultToSpeaker, .allowBluetoothHFP, .duckOthers])
             try? AVAudioSession.sharedInstance().setActive(true)
         } else {
             try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)

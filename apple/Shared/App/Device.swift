@@ -316,6 +316,12 @@ final class Device: NSObject, BindHostProtocol {
         }
     }
 
+    // Go's Host.Played: how far the person heard what xenon said since the
+    // last hush.
+    func played() -> Int64 {
+        voice.speaker.played()
+    }
+
     #if os(iOS)
     // Runs llama-server for Go's "serve_model" {"args":[…]}, its flags
     // without its name, and tells Go "model_ended" {"why":…} once it returns.
@@ -362,6 +368,15 @@ final class Device: NSObject, BindHostProtocol {
 
     func event(_ topic: String?, body: String?) {
         let body = Data((body ?? "").utf8)
+        // What xenon says keeps Go's order, so these are taken on Go's thread.
+        switch topic {
+        case "speak":
+            return voice.speaker.say((try? JSONDecoder().decode([String: String].self, from: body))?["text"] ?? "")
+        case "hush":
+            return voice.speaker.hush()
+        default:
+            break
+        }
         DispatchQueue.main.async { [self] in
             switch topic {
             case "link":
