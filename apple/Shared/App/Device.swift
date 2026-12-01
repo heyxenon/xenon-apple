@@ -78,6 +78,7 @@ final class Device: NSObject, BindHostProtocol {
     var plugins: [Plugin] = [] { // the programs xenon wrote to run here, as Go lists them
         didSet { watchPlaces() }
     }
+    var pluginsTold = 0 // counts Go's "plugins" events, each a change on some device
     var requestedPage: Page? // a page another window asks the main window to show
     var question: Question? // what Go asks the person now, answered yes or Cancel
 
@@ -98,6 +99,7 @@ final class Device: NSObject, BindHostProtocol {
     @ObservationIgnored weak var player: Player? // the remote's, for frame to feed
     @ObservationIgnored private(set) var xenon: BindXenon?
     @ObservationIgnored private var runningTools: [String: Task<Void, Never>] = [:] // the tool calls under way, by id
+    @ObservationIgnored var noticeCategories: Set<UNNotificationCategory> = [] // one per plugin notice on screen, changed on the main actor
     @ObservationIgnored private var answering: CheckedContinuation<Bool, Never>? // the "ask" call waiting for question's answer
     var knownModels: [Provider] = [] // read once from "models"
     private let pressing = DispatchQueue(label: "xenon-press")
@@ -118,6 +120,7 @@ final class Device: NSObject, BindHostProtocol {
         welcomed = UserDefaults.standard.bool(forKey: "welcomed") || UserDefaults.standard.string(forKey: "provider") != nil
         super.init()
         chats.gate = gate
+        UNUserNotificationCenter.current().delegate = self
         #if os(macOS)
         NotificationCenter.default.addObserver(self, selector: #selector(activated), name: NSApplication.didBecomeActiveNotification, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(quitting), name: NSApplication.willTerminateNotification, object: nil)
@@ -136,6 +139,7 @@ final class Device: NSObject, BindHostProtocol {
             "zone": TimeZone.current.identifier,
             "tools": Tools.names,
             "hears": hears,
+            "noticeReply": true, // a notice here can have a reply box
         ]
         settings["model"] = who(thinkOn: thinkOn)
         #if os(macOS)
@@ -419,6 +423,9 @@ final class Device: NSObject, BindHostProtocol {
                 sources = (try? JSONDecoder().decode([Source].self, from: body)) ?? sources
             case "plugins":
                 plugins = (try? JSONDecoder().decode([Plugin].self, from: body)) ?? plugins
+                pluginsTold += 1
+            case "notify":
+                if let notice = try? JSONDecoder().decode(Notice.self, from: body) { Task { await show(notice) } }
             case "status": // {} while all is well
                 status = try? JSONDecoder().decode(Word.self, from: body)
             case "state":
