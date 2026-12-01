@@ -42,7 +42,7 @@ final class Keyboard: NSObject {
     private var control: IOBluetoothL2CAPChannel?
     private var interrupt: IOBluetoothL2CAPChannel?
     private var open = Set<BluetoothL2CAPPSM>()
-    private var caller: IOBluetoothDevice? // the last device that opened a HID channel to this Mac
+    private var callers: [String: IOBluetoothDevice] = [:] // the devices that opened a HID channel to this Mac, by address
 
     private var link: IOBluetoothDevice? { interrupt?.device ?? control?.device }
 
@@ -57,14 +57,18 @@ final class Keyboard: NSObject {
         DispatchQueue.main.sync { publish(descriptor) }
     }
 
-    // know takes as device the paired iPhone that last opened a HID channel
-    // here, as the doorbell that just answered can't tell which bond it is.
-    // ponytail: several iPhones paired with this Mac can be taken for one
-    // another; ask the iPhone's xenon for its Bluetooth address if that bites.
+    // know takes as device the one paired iPhone that opened a HID channel
+    // here and isn't known yet, as the doorbell that just answered can't tell
+    // which bond it is; with several, it takes none rather than a wrong one.
+    // ponytail: one unknown iPhone at a time; ask the iPhone's xenon for its
+    // Bluetooth address if several pair with one Mac.
     func know(_ device: String) throws {
-        let address: String? = DispatchQueue.main.sync { caller?.isPaired() == true ? caller?.addressString : nil }
-        guard let address else { throw ToolError(word: "bluetooth.not_paired", ["device": device]) }
-        names[device] = address
+        let known = Set(names.filter { $0.key != device }.values)
+        let unknown: [String] = DispatchQueue.main.sync {
+            callers.filter { $0.value.isPaired() && !known.contains($0.key) }.map(\.key)
+        }
+        guard unknown.count == 1 else { throw ToolError(word: "bluetooth.not_paired", ["device": device]) }
+        names[device] = unknown[0]
     }
 
     // link opens the keyboard's channels to device, or takes those it opens itself, within linkWait.
@@ -211,7 +215,7 @@ final class Keyboard: NSObject {
               let device = channel.device, (device.classOfDevice >> 8) & 0x1F != 0x05 else { return }
         adopt(channel)
         if channel.isIncoming() {
-            caller = device
+            callers[device.addressString ?? ""] = device
             open.insert(channel.psm)
         }
     }

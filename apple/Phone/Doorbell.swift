@@ -32,6 +32,11 @@ final class Doorbell: NSObject {
 
     private var central: CBCentralManager?
     private var doors: [UUID: CBPeripheral] = [:] // the doorbells nearby, connected or connecting
+    private var subscribed: Set<UUID> = []
+    // Doors whose link dropped before xenon subscribed, as one that also serves
+    // an encrypted keyboard asks to pair: never connected to again, so the
+    // person isn't asked over and over.
+    private var refused: Set<UUID> = []
 
     // start listens for doorbells from now on, asking once for Bluetooth.
     func start() {
@@ -112,7 +117,9 @@ extension Doorbell: CBCentralManagerDelegate, CBPeripheralDelegate {
     // Every doorbell nearby is listened to: rings that don't verify are
     // ignored, so a stranger's can't keep this network's out.
     func centralManager(_ central: CBCentralManager, didDiscover peripheral: CBPeripheral, advertisementData: [String: Any], rssi: NSNumber) {
-        listen(to: peripheral, on: central)
+        if !refused.contains(peripheral.identifier) {
+            listen(to: peripheral, on: central)
+        }
     }
 
     // listen has door subscribe to its bell: at once when iOS links to it
@@ -137,8 +144,17 @@ extension Doorbell: CBCentralManagerDelegate, CBPeripheralDelegate {
 
     // A doorbell's address changes while it is away, so it is looked for again rather than reconnected.
     func centralManager(_ central: CBCentralManager, didDisconnectPeripheral peripheral: CBPeripheral, error: Error?) {
+        if subscribed.remove(peripheral.identifier) == nil {
+            refused.insert(peripheral.identifier)
+        }
         doors[peripheral.identifier] = nil
         look(central)
+    }
+
+    func peripheral(_ peripheral: CBPeripheral, didUpdateNotificationStateFor characteristic: CBCharacteristic, error: Error?) {
+        if characteristic.isNotifying {
+            subscribed.insert(peripheral.identifier)
+        }
     }
 
     func centralManager(_ central: CBCentralManager, didFailToConnect peripheral: CBPeripheral, error: Error?) {
