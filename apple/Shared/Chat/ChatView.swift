@@ -24,6 +24,7 @@ struct ChatView: View {
                     }
                     if let local, !isEmpty {
                         StartStop(source: local, whileRunning: false, run: runModel)
+                            .frame(maxWidth: .infinity, alignment: .trailing)
                     }
                     if let failure = chat.failure {
                         Label(failure, image: "error")
