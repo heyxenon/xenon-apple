@@ -1,0 +1,428 @@
+diff --git a/crates/control_plane/ts_control/src/control_dialer.rs b/crates/control_plane/ts_control/src/control_dialer.rs
+index 13a2b44..ffc38ad 100644
+--- a/crates/control_plane/ts_control/src/control_dialer.rs
++++ b/crates/control_plane/ts_control/src/control_dialer.rs
+@@ -1,14 +1,11 @@
+ use core::fmt::{Debug, Formatter};
+ use std::time::Instant;
+ 
+-use tokio::{
+-    io::{AsyncRead, AsyncWrite},
+-    net::TcpStream,
+-};
++use tokio::io::{AsyncRead, AsyncWrite};
+ use tokio_util::future::FutureExt;
+ use ts_bitset::BitsetDyn;
+ use ts_capabilityversion::CapabilityVersion;
+-use ts_http_util::{BytesBody, Http2};
++use ts_http_util::{BytesBody, Http2, Stream};
+ use url::Url;
+ 
+ use crate::{DialCandidate, DialMode, DialPlan, Error, InternalErrorKind, Operation};
+@@ -32,7 +29,8 @@ impl Default for ControlDialer {
+     }
+ }
+ 
+-/// Creates a TCP connection on the basis of a specific [`DialCandidate`].
++/// Creates a connection on the basis of a specific [`DialCandidate`], over TCP or with the
++/// dialer given to [`ts_http_util::set_dialer`].
+ ///
+ /// Produced by [`ControlDialer::next_dialer`].
+ pub trait TcpDialer {
+@@ -44,11 +42,7 @@ pub trait TcpDialer {
+     ///
+     /// Calling this function marks the current candidate as "attempted": the next call to
+     /// [`ControlDialer::next_dialer`] will use the next available candidate.
+-    fn dial(
+-        self,
+-        host: &str,
+-        port: u16,
+-    ) -> impl Future<Output = tokio::io::Result<TcpStream>> + Send;
++    fn dial(self, host: &str, port: u16) -> impl Future<Output = tokio::io::Result<Stream>> + Send;
+ }
+ 
+ enum ControlTcpDialer<'a> {
+@@ -78,9 +72,9 @@ impl Debug for ControlTcpDialer<'_> {
+ }
+ 
+ impl TcpDialer for ControlTcpDialer<'_> {
+-    async fn dial(self, host: &str, port: u16) -> tokio::io::Result<TcpStream> {
++    async fn dial(self, host: &str, port: u16) -> tokio::io::Result<Stream> {
+         match self {
+-            ControlTcpDialer::UseDns => TcpStream::connect(format!("{host}:{port}")).await,
++            ControlTcpDialer::UseDns => Ok(ts_http_util::dial(host, port).await?.0),
+             ControlTcpDialer::Planned {
+                 candidate,
+                 attempted: used,
+@@ -89,11 +83,10 @@ impl TcpDialer for ControlTcpDialer<'_> {
+                 used.set(index);
+ 
+                 match candidate.mode {
+-                    DialMode::Ip(ip) => {
+-                        TcpStream::connect((ip, port))
+-                            .timeout(candidate.timeout)
+-                            .await?
+-                    }
++                    DialMode::Ip(ip) => Ok(ts_http_util::dial(&ip.to_string(), port)
++                        .timeout(candidate.timeout)
++                        .await??
++                        .0),
+                     DialMode::Ace { .. } => {
+                         unimplemented!()
+                     }
+@@ -203,10 +196,7 @@ impl ControlDialer {
+             Error::Internal(InternalErrorKind::Io, Operation::ConnectToControlServer)
+         })?;
+ 
+-        tracing::debug!(
+-            remote_endpoint = ?conn.peer_addr(),
+-            "tcp connection to control"
+-        );
++        tracing::debug!("tcp connection to control");
+ 
+         let client = complete_connection(url, machine_keys, conn).await?;
+ 
+diff --git a/crates/net/underlay/ts_derp/src/client.rs b/crates/net/underlay/ts_derp/src/client.rs
+index 726ddb6..7ab7ad6 100644
+--- a/crates/net/underlay/ts_derp/src/client.rs
++++ b/crates/net/underlay/ts_derp/src/client.rs
+@@ -34,11 +34,13 @@ pub struct Client<Io> {
+ pub async fn connect<'c>(
+     region: impl IntoIterator<Item = &'c ServerConnInfo>,
+ ) -> Result<Option<DefaultIo>, Error> {
+-    let Some((conn, _, addr)) = crate::dial::dial_region_tls(region).await.unwrap() else {
++    let Some((conn, server, _)) = crate::dial::dial_region_tls(region).await.unwrap() else {
+         return Ok(None);
+     };
+ 
+-    let url = Url::parse(&format!("https://{addr}/derp"))?;
++    // The server's name, not its address: a server behind a proxy that hosts several sites
++    // finds the DERP server by the Host header.
++    let url = Url::parse(&format!("https://{}/derp", server.hostname))?;
+ 
+     let client = ts_http_util::http1::connect(conn).await?;
+ 
+diff --git a/crates/net/underlay/ts_derp/src/dial.rs b/crates/net/underlay/ts_derp/src/dial.rs
+index 94ff2f8..97a4ae1 100644
+--- a/crates/net/underlay/ts_derp/src/dial.rs
++++ b/crates/net/underlay/ts_derp/src/dial.rs
+@@ -5,9 +5,9 @@ use std::io;
+ 
+ use tokio::{
+     io::{AsyncRead, AsyncWrite},
+-    net::TcpStream,
+     task::JoinSet,
+ };
++use ts_http_util::Stream;
+ use ts_tls_util::ServerName;
+ 
+ use crate::{IpUsage, ServerConnInfo, TlsValidationConfig};
+@@ -49,10 +49,9 @@ pub async fn dial_region_tls<'c>(
+     )>,
+     Error,
+ > {
+-    let Some((conn, server)) = dial_region_tcp(servers).await else {
++    let Some((conn, remote_addr, server)) = dial_region_tcp(servers).await else {
+         return Ok(None);
+     };
+-    let remote_addr = conn.peer_addr()?;
+ 
+     let tls_conn = match &server.tls_validation_config {
+         TlsValidationConfig::CommonName { common_name } => {
+@@ -98,7 +97,7 @@ pub async fn dial_region_tls<'c>(
+ /// disablement, as this is unsupported.
+ pub async fn dial_region_tcp<'c>(
+     servers: impl IntoIterator<Item = &'c ServerConnInfo>,
+-) -> Option<(TcpStream, &'c ServerConnInfo)> {
++) -> Option<(Stream, SocketAddr, &'c ServerConnInfo)> {
+     for server in servers {
+         if server.stun_only {
+             tracing::trace!(%server.hostname, "server is stun only, skip");
+@@ -120,13 +119,9 @@ pub async fn dial_region_tcp<'c>(
+         // InsecureForTests is allowed through -- TLS verification is skipped in dial_region_tls.
+ 
+         match dial_server(server).await {
+-            Ok(Some(conn)) => {
+-                tracing::trace!(
+-                    remote_addr = %conn.peer_addr().unwrap_or((core::net::Ipv4Addr::UNSPECIFIED, 0).into()),
+-                    %server.hostname,
+-                    "derp tcp dial ok",
+-                );
+-                return Some((conn, server));
++            Ok(Some((conn, remote_addr))) => {
++                tracing::trace!(%remote_addr, %server.hostname, "derp tcp dial ok");
++                return Some((conn, remote_addr, server));
+             }
+             Ok(None) => {
+                 continue;
+@@ -147,7 +142,7 @@ pub async fn dial_region_tcp<'c>(
+ /// used.
+ ///
+ /// Returns `None` iff the server has both IPv4 and IPv6 configured as [`IpUsage::Disable`].
+-pub async fn dial_server(server: &ServerConnInfo) -> Result<Option<TcpStream>, Error> {
++pub async fn dial_server(server: &ServerConnInfo) -> Result<Option<(Stream, SocketAddr)>, Error> {
+     let mut js = JoinSet::new();
+ 
+     // TODO(npry): respect ipv6 preference. The go client just adds a flat 200ms sleep to
+@@ -193,14 +188,12 @@ async fn dial_by_ipusage(
+     ip: IpUsage<impl Into<IpAddr>>,
+     hostname: String,
+     port: u16,
+-) -> io::Result<Option<TcpStream>> {
++) -> io::Result<Option<(Stream, SocketAddr)>> {
+     match ip {
+         IpUsage::Disable => Ok(None),
+-        IpUsage::FixedAddr(ip) => {
+-            let ip = ip.into();
+-
+-            TcpStream::connect((ip, port)).await.map(Some)
+-        }
+-        IpUsage::UseDns => TcpStream::connect((hostname, port)).await.map(Some),
++        IpUsage::FixedAddr(ip) => ts_http_util::dial(&ip.into().to_string(), port)
++            .await
++            .map(Some),
++        IpUsage::UseDns => ts_http_util::dial(&hostname, port).await.map(Some),
+     }
+ }
+diff --git a/crates/ts_runtime/src/lib.rs b/crates/ts_runtime/src/lib.rs
+index d483a66..e90ed08 100644
+--- a/crates/ts_runtime/src/lib.rs
++++ b/crates/ts_runtime/src/lib.rs
+@@ -53,6 +53,9 @@ pub struct Config {
+     pub auth_key: Option<String>,
+     /// The keys to use.
+     pub keys: ts_keys::NodeState,
++    /// Whether to reach peers directly over UDP, finding this node's addresses with STUN.
++    /// Without, peers are reached only through DERP.
++    pub direct_connections: bool,
+ }
+ 
+ impl kameo::Actor for Runtime {
+@@ -85,9 +88,11 @@ impl kameo::Actor for Runtime {
+         disco::Disco::supervise(&slf, env.clone()).spawn().await;
+ 
+         Multiderp::supervise(&slf, env.clone()).spawn().await;
+-        direct::DirectActor::supervise(&slf, env.clone())
+-            .spawn()
+-            .await;
++        if config.direct_connections {
++            direct::DirectActor::supervise(&slf, env.clone())
++                .spawn()
++                .await;
++        }
+ 
+         route_updater::RouteUpdater::supervise(&slf, (env.clone(), netstack_id))
+             .spawn()
+@@ -98,7 +103,9 @@ impl kameo::Actor for Runtime {
+         src_filter::SourceFilterUpdater::supervise(&slf, env.clone())
+             .spawn()
+             .await;
+-        stunner::Stunner::supervise(&slf, env.clone()).spawn().await;
++        if config.direct_connections {
++            stunner::Stunner::supervise(&slf, env.clone()).spawn().await;
++        }
+         path_discoverer::PathDiscoverer::supervise(&slf, env.clone())
+             .spawn()
+             .await;
+@@ -184,5 +191,6 @@ forward!(
+     PeerTracker,
+     peer_tracker::PeerByName,
+     peer_tracker::PeerByTailnetIp,
+-    peer_tracker::PeerByAcceptedRoute
++    peer_tracker::PeerByAcceptedRoute,
++    peer_tracker::Peers,
+ );
+diff --git a/crates/ts_runtime/src/peer_tracker/mod.rs b/crates/ts_runtime/src/peer_tracker/mod.rs
+index b2ff18e..308e6d4 100644
+--- a/crates/ts_runtime/src/peer_tracker/mod.rs
++++ b/crates/ts_runtime/src/peer_tracker/mod.rs
+@@ -56,6 +56,7 @@ enum Pending {
+     PeerByName(PeerByName, ReplySender<Option<Node>>),
+     AcceptedRoute(PeerByAcceptedRoute, ReplySender<Vec<Node>>),
+     TailnetIp(PeerByTailnetIp, ReplySender<Option<Node>>),
++    All(Peers, ReplySender<Vec<Node>>),
+ }
+ 
+ // For messages with arguments, a struct is generated with the args as fields. They aren't
+@@ -139,6 +140,30 @@ mod msg_impl {
+             deleg
+         }
+ 
++        /// List every peer.
++        ///
++        /// Waits until we've received at least one peer update from control.
++        #[message(ctx)]
++        pub fn peers(
++            &mut self,
++            ctx: &mut Context<Self, DelegatedReply<Vec<Node>>>,
++        ) -> DelegatedReply<Vec<Node>> {
++            let (deleg, sender) = ctx.reply_sender();
++            let Some(sender) = sender else { return deleg };
++
++            if !self.seen_state_update {
++                tracing::debug!("no peer state seen yet, queueing request");
++
++                self.pending_requests.push(Pending::All(Peers, sender));
++
++                return deleg;
++            }
++
++            sender.send(self.peer_db.peers().values().cloned().collect());
++
++            deleg
++        }
++
+         /// Lookup the peer that has the given tailnet IP address.
+         #[message(ctx)]
+         pub fn peer_by_tailnet_ip(
+@@ -294,6 +319,9 @@ impl PeerTracker {
+                 Pending::TailnetIp(PeerByTailnetIp { ip }, reply) => {
+                     reply.send(self.peer_by_tailnet_ip_opt(ip).cloned());
+                 }
++                Pending::All(Peers, reply) => {
++                    reply.send(self.peer_db.peers().values().cloned().collect());
++                }
+                 Pending::AcceptedRoute(PeerByAcceptedRoute { ip }, reply) => {
+                     reply.send(
+                         self.peer_db
+diff --git a/crates/utils/ts_http_util/src/lib.rs b/crates/utils/ts_http_util/src/lib.rs
+index 7945f12..506c326 100644
+--- a/crates/utils/ts_http_util/src/lib.rs
++++ b/crates/utils/ts_http_util/src/lib.rs
+@@ -7,7 +7,10 @@ pub use http::{
+ };
+ use http_body_util::{Empty, Full};
+ use hyper::body::Incoming;
+-use tokio::net::TcpStream;
++use tokio::{
++    io::{AsyncRead, AsyncWrite},
++    net::TcpStream,
++};
+ 
+ mod client;
+ mod error;
+@@ -122,15 +125,54 @@ pub fn host_header(u: &url::Url) -> Option<(HeaderName, HeaderValue)> {
+     Some((HOST, HeaderValue::from_str(u.host_str()?).ok()?))
+ }
+ 
+-async fn dial_tcp(url: &url::Url) -> Result<TcpStream, Error> {
+-    let conn = TcpStream::connect((
+-        url.host_str().ok_or(Error::InvalidInput)?,
+-        url.port_or_known_default()
+-            .ok_or(Error::InvalidInput)
+-            .inspect_err(|_err| tracing::error!("unknown url port"))?,
+-    ))
+-    .await
+-    .map_err(|e| {
++/// A byte stream to a server, such as a TCP connection.
++pub trait Io: AsyncRead + AsyncWrite + Send + Unpin {}
++
++impl<T: AsyncRead + AsyncWrite + Send + Unpin> Io for T {}
++
++/// A connection made by [`dial`].
++pub type Stream = Box<dyn Io>;
++
++/// Opens the connections to control and DERP servers in place of TCP, e.g. through a relay
++/// on a platform that doesn't let apps open sockets. See [`set_dialer`].
++pub trait Dialer: Send + Sync + 'static {
++    /// Connects to `host`, a name or an IP address, at `port`, returning the stream and the
++    /// address of the server reached.
++    fn dial(
++        &self,
++        host: &str,
++        port: u16,
++    ) -> core::pin::Pin<
++        Box<dyn Future<Output = std::io::Result<(Stream, core::net::SocketAddr)>> + Send>,
++    >;
++}
++
++static DIALER: std::sync::OnceLock<Box<dyn Dialer>> = std::sync::OnceLock::new();
++
++/// Makes [`dial`] use `dialer` for every connection to control and DERP servers in this
++/// process. It can be set once, before the first connection; it returns `false` after that.
++pub fn set_dialer(dialer: impl Dialer) -> bool {
++    DIALER.set(Box::new(dialer)).is_ok()
++}
++
++/// Connects to `host` at `port`: over TCP, or with the dialer given to [`set_dialer`].
++/// Returns the stream and the address of the server reached.
++pub async fn dial(host: &str, port: u16) -> std::io::Result<(Stream, core::net::SocketAddr)> {
++    if let Some(dialer) = DIALER.get() {
++        return dialer.dial(host, port).await;
++    }
++    let conn = TcpStream::connect((host, port)).await?;
++    let remote = conn.peer_addr()?;
++    Ok((Box::new(conn), remote))
++}
++
++async fn dial_tcp(url: &url::Url) -> Result<Stream, Error> {
++    let host = url.host_str().ok_or(Error::InvalidInput)?;
++    let port = url
++        .port_or_known_default()
++        .ok_or(Error::InvalidInput)
++        .inspect_err(|_err| tracing::error!("unknown url port"))?;
++    let (conn, _) = dial(host, port).await.map_err(|e| {
+         tracing::error!(error = %e, %url, "dialing tcp");
+         Error::Io
+     })?;
+@@ -141,7 +183,7 @@ async fn dial_tcp(url: &url::Url) -> Result<TcpStream, Error> {
+ async fn dial_tls(
+     url: &url::Url,
+     alpn: impl IntoIterator<Item = Vec<u8>>,
+-) -> Result<ts_tls_util::TlsStream<TcpStream>, Error> {
++) -> Result<ts_tls_util::TlsStream<Stream>, Error> {
+     let server_name = ts_tls_util::server_name(url)
+         .ok_or_else(|| {
+             tracing::error!(%url, "parsing server name");
+diff --git a/src/config.rs b/src/config.rs
+index 2d7eaca..1cfff77 100644
+--- a/src/config.rs
++++ b/src/config.rs
+@@ -41,6 +41,11 @@ pub struct Config {
+     ///
+     /// [KB article on ephemeral nodes]: https://tailscale.com/docs/features/ephemeral-nodes
+     pub ephemeral: bool,
++
++    /// Whether to reach peers directly over UDP. Without, peers are reached only through DERP,
++    /// as on a platform that lets apps open no sockets, with a dialer set by
++    /// `ts_http_util::set_dialer`.
++    pub direct_connections: bool,
+ }
+ 
+ impl Config {
+@@ -140,6 +145,7 @@ impl Default for Config {
+             requested_hostname: None,
+             requested_tags: vec![],
+             ephemeral: false,
++            direct_connections: true,
+         }
+     }
+ }
+diff --git a/src/lib.rs b/src/lib.rs
+index 4a2f7b7..451b920 100644
+--- a/src/lib.rs
++++ b/src/lib.rs
+@@ -206,6 +206,7 @@ impl Device {
+             control_config: config.into(),
+             auth_key,
+             keys,
++            direct_connections: config.direct_connections,
+         });
+ 
+         rt.wait_for_startup_result()
+@@ -317,6 +318,15 @@ impl Device {
+             .map_err(Into::into)
+     }
+ 
++    /// List every peer of the tailnet that this node can see.
++    pub async fn peers(&self) -> Result<Vec<NodeInfo>, Error> {
++        self.runtime
++            .ask(ts_runtime::peer_tracker::Peers)
++            .await
++            .map_err(ts_runtime::Error::from)
++            .map_err(Into::into)
++    }
++
+     /// Look up the peer(s) with the most-specific route matches for `ip`.
+     pub async fn peers_with_route(&self, ip: IpAddr) -> Result<Vec<NodeInfo>, Error> {
+         self.runtime
