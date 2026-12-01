@@ -1,6 +1,6 @@
 import SwiftUI
 
-// Devices, Model and Permissions, pinned under the chats, and the version.
+// Devices, Model, Permissions and Plugins, pinned under the chats, and the version.
 struct SidebarFoot: View {
     let page: Page?
     let open: (Page) -> Void
@@ -17,6 +17,9 @@ struct SidebarFoot: View {
             }
             FootRow(icon: "permissions", title: Words.Permissions.title, selected: page == .permissions) {
                 open(.permissions)
+            }
+            FootRow(icon: "plugins", title: Words.Plugins.title, selected: page == .plugins) {
+                open(.plugins)
             }
             Text(Words.App.version(version))
                 .font(.look(.caption))

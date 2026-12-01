@@ -8,7 +8,7 @@ struct AnotherDevice: View {
     var body: some View {
         ForEach(devices) { peer in
             let answers = !peer.state.model.isEmpty
-            ChoiceRow(icon: peer.icon, online: peer.online, title: peer.shownName,
+            ChoiceRow(device: peer.icon, online: peer.online, title: peer.shownName,
                       detail: !peer.online ? Words.Devices.statusOffline : answers ? device.modelName(peer.state.model) : Words.Model.none,
                       mark: device.thinkOn == peer.name ? .chosen : .none) { use(peer.name) }
                 .disabled(!peer.online || !answers)
