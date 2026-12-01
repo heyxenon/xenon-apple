@@ -76,10 +76,12 @@ private struct Joined: View {
                 ModelPage(device: device)
             case .permissions:
                 PermissionsPage()
+            case .plugins:
+                PluginsPage(device: device)
             case .chat, nil:
                 // One case for both, so a new chat stays the same view once
                 // its first message gives it an ID.
-                ChatView(chats: device.chats, gate: device.gate, status: device.status?.said, needsModel: device.needsModel, local: device.local, runModel: { start in Task { try? await device.runModel(start: start) } }) { page = .model }
+                ChatView(chats: device.chats, gate: device.gate, status: device.status?.said, needsModel: device.needsModel, shownName: device.shownName(of:), local: device.local, runModel: { start in Task { try? await device.runModel(start: start) } }) { page = .model }
                     .navigationTitle(chatTitle)
                     #if os(iOS)
                     .navigationBarTitleDisplayMode(.inline)

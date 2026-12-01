@@ -2,7 +2,7 @@ import SwiftUI
 
 // What the window shows beside the sidebar; nil is a new chat.
 enum Page: Hashable {
-    case devices, model, permissions
+    case devices, model, permissions, plugins
     case chat(String)
 }
 
