@@ -70,8 +70,8 @@ targets:
       - package: KeyboardShortcuts
     info:
       properties:
-        NSBluetoothAlwaysUsageDescription: xenon makes this Mac a keyboard and mouse for another of your devices when you ask it to.
         ATSApplicationFontsPath: .
+        NSBluetoothAlwaysUsageDescription: xenon on this Mac wakes xenon on your iPhone and types on it over Bluetooth when it needs the iPhone.
     settings:
       base:
         PRODUCT_NAME: Xenon
@@ -110,7 +110,10 @@ targets:
           - UIInterfaceOrientationLandscapeLeft
           - UIInterfaceOrientationLandscapeRight
         UIAppFonts: [Inter.ttf]
-        UIBackgroundModes: [audio] # keeps xenon running for the picture in the corner over other apps, and while it shows this screen
+        # audio keeps xenon running for the picture in the corner over other apps, and while it shows this screen;
+        # bluetooth-central has iOS wake it when another device rings its doorbell.
+        UIBackgroundModes: [audio, bluetooth-central]
+        NSBluetoothAlwaysUsageDescription: Your other devices wake xenon here over Bluetooth when one needs this iPhone.
         # The Shortcuts app calls back to xenon://shortcut/… with a shortcut's text.
         CFBundleURLTypes:
           - CFBundleURLSchemes: [xenon]

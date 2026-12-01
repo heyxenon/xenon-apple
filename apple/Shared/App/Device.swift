@@ -39,21 +39,20 @@ final class Device: NSObject, BindHostProtocol {
         var buddyFor: [String]? // null while it is no one's keyboard
         var controlledBy = "" // the device pressing on it now, or ""
         var model = "" // the model it answers with, or "" when it can't answer
+        var doorbell = false // it serves a doorbell that wakes an iPhone's paused xenon
     }
 
-    // Who controls this device and what it controls, each through a pairing;
-    // a list is null while empty.
+    // Who controls this device and what it controls, each through a Bluetooth
+    // keyboard; a list is null while empty.
     struct ControlView: Decodable {
         var controlling: [Row]?
         var controlled: [Row]?
-        var hint = ""
     }
 
     struct Row: Decodable, Identifiable {
         let device: String
         let online: Bool
-        let paired: Bool
-        let busy: String // the device controlling through this pairing now, or ""
+        let busy: String // the device controlling through this keyboard now, or ""
         var id: String { device }
     }
 
@@ -98,12 +97,14 @@ final class Device: NSObject, BindHostProtocol {
     private let pressing = DispatchQueue(label: "xenon-press")
     @ObservationIgnored @MainActor private lazy var signInPage = SignInPage()
     #if os(macOS)
-    @ObservationIgnored @MainActor private lazy var bluetooth = Radio()
     private let presser = Presser()
+    private let bell = Bell()
+    private let keyboard = Keyboard()
     @ObservationIgnored var sharing: Sharing?
     @ObservationIgnored var encoding = false // while Go asks for frames
     #else
     let broadcast = Broadcast()
+    @ObservationIgnored private(set) lazy var doorbell = Doorbell()
     #endif
 
     // What people call device, as its row shows it: its label, else its name.
@@ -126,6 +127,16 @@ final class Device: NSObject, BindHostProtocol {
         #else
         broadcast.start(sent: { [weak self] in self?.xenon?.shareFrame($0, micros: $1) },
                         ended: { [weak self] in self?.stopShowing() }) // the watchers would otherwise keep a frozen picture
+        broadcast.offering = { [weak self] in self?.offering($0) }
+        NotificationCenter.default.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
+            self?.inFront(true)
+        }
+        NotificationCenter.default.addObserver(forName: UIApplication.willResignActiveNotification, object: nil, queue: .main) { [weak self] _ in
+            self?.inFront(false)
+        }
+        if Doorbell.allowed {
+            doorbell.start() // at launch, as iOS relaunches xenon for a ring after ending it
+        }
         #endif
         start()
     }
@@ -143,6 +154,11 @@ final class Device: NSObject, BindHostProtocol {
         settings["model"] = who(thinkOn: thinkOn)
         #if os(macOS)
         settings["libs"] = Bundle.main.privateFrameworksPath // llama-server for local models
+        settings["doorbell"] = true // it serves one for an iPhone's xenon (Bell)
+        settings["buddy"] = true // an iPhone's Bluetooth keyboard and mouse (Keyboard)
+        settings["touch"] = false // a keyboard and mouse, not a touchscreen
+        #else
+        settings["listens"] = true // it listens for doorbells, which wake its paused xenon
         #endif
         var failed: NSError?
         let json = try! JSONSerialization.data(withJSONObject: settings)
@@ -203,11 +219,10 @@ final class Device: NSObject, BindHostProtocol {
         call("devices.remove", ["device": peer.name])
     }
 
-    // A Mac can be a buddy, and press on itself once Accessibility is on; an
-    // iPhone can't.
+    // A Mac presses on itself once Accessibility is on; an iPhone can't.
+
     private func announce(_ xenon: BindXenon) {
         #if os(macOS)
-        xenon.setBuddy(true)
         xenon.setPresses(AXIsProcessTrusted())
         #endif
     }
@@ -232,20 +247,32 @@ final class Device: NSObject, BindHostProtocol {
     }
     #endif
 
-    // IOBluetooth wants the main thread, and Go's thread waits for the
-    // answer.
+    // A Mac is an iPhone's Bluetooth keyboard, with a doorbell for the
+    // iPhone's xenon beside it; an iPhone is neither.
     func radio(_ op: String?) throws {
         #if os(macOS)
-        let done = DispatchSemaphore(value: 0)
-        nonisolated(unsafe) var failed: Error?
-        Task { @MainActor in
-            do { try await bluetooth.run(Data((op ?? "").utf8)) } catch { failed = error }
-            done.signal()
+        let op = try JSONDecoder().decode(RadioOp.self, from: Data((op ?? "").utf8))
+        let device = op.device ?? ""
+        switch op.action {
+        case "show":
+            bell.serve()
+            keyboard.show(op.descriptor ?? Data())
+        case "ring":
+            try bell.ring(op.bell ?? "", answer: op.answer ?? "", device: device)
+        case "know":
+            try bell.ring(op.bell ?? "", answer: op.answer ?? "", device: device)
+            try keyboard.know(device)
+        case "link":
+            try keyboard.link(device, op.descriptor ?? Data())
+        case "send":
+            try keyboard.send(op.reports ?? [], to: device)
+        case "unlink":
+            keyboard.unlink(device)
+        default:
+            throw ToolError(word: "bluetooth.cant_be_keyboard")
         }
-        done.wait()
-        if let failed { throw failed }
         #else
-        throw ToolError("An iPhone can't be a Bluetooth keyboard.")
+        throw ToolError("This device can't be a Bluetooth keyboard.")
         #endif
     }
 
@@ -383,6 +410,11 @@ final class Device: NSObject, BindHostProtocol {
                 chats.thisDevice = name ?? ""
             case "peers":
                 peers = (try? JSONDecoder().decode([Peer].self, from: body)) ?? []
+                #if os(iOS)
+                if peers.contains(where: \.state.doorbell) {
+                    doorbell.start() // the network's doorbells can wake xenon from now on
+                }
+                #endif
             case "sources":
                 sources = (try? JSONDecoder().decode([Source].self, from: body)) ?? sources
             case "plugins":

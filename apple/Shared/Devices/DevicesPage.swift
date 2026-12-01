@@ -48,7 +48,7 @@ struct DevicesPage: View {
             } header: {
                 Text(Words.Devices.others)
             }
-            Pairings(device: device)
+            ControlsThis(device: device)
             LeaveNetwork(alone: peers.isEmpty, leave: device.leave)
         }
         .formStyle(.grouped)
