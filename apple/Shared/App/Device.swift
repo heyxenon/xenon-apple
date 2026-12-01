@@ -437,7 +437,7 @@ final class Device: NSObject, BindHostProtocol {
                 }
             case "chats", "history", "step", "turn", "queue":
                 chats.onEvent(topic ?? "", body)
-            case "hearing", "heard", "woke", "talk":
+            case "hearing", "heard", "woke", "talk", "taught":
                 voice.onEvent(topic ?? "", body)
             #if os(iOS)
             case "serve_model":
