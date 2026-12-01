@@ -66,9 +66,9 @@ struct WatchView: View {
             return said
         }
         if device.watched == nil, let controlled = device.controlled {
-            return Words.Control.noPicture(controlled)
+            return Words.Control.noPicture(device.shownName(of: controlled))
         }
-        return device.picturing ? nil : Words.Watching.asking(name)
+        return device.picturing ? nil : Words.Watching.asking(device.shownName(of: name))
     }
 
     private func poke() {
@@ -89,7 +89,7 @@ struct WatchView: View {
         guard let watched = device.watched else { return }
         try? await Task.sleep(for: .seconds(120))
         guard !Task.isCancelled, device.watched == watched, !device.picturing else { return }
-        device.endWatch(Words.Watching.didntArrive(watched))
+        device.endWatch(Words.Watching.didntArrive(device.shownName(of: watched)))
     }
 }
 
@@ -103,7 +103,7 @@ private struct WatchBar: View {
 
     var body: some View {
         HStack(spacing: Look.Space.m) {
-            Text(name)
+            Text(device.shownName(of: name))
                 .font(.look(.caption))
                 .lineLimit(1)
                 #if os(macOS)
@@ -182,7 +182,7 @@ private struct Typing: View {
 
     var body: some View {
         VStack {
-            TextField(Words.Control.typeOn(controlled), text: $typed)
+            TextField(Words.Control.typeOn(device.shownName(of: controlled)), text: $typed)
                 .textFieldStyle(.roundedBorder)
                 .onChange(of: typed) { was, now in
                     let same = zip(was, now).prefix { $0 == $1 }.count

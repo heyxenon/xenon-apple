@@ -8,8 +8,8 @@ extension Device {
             if ok { self.said = nil }
         }
         said = buddy.isEmpty
-            ? Words.Pair.howMac(peer)
-            : Words.Pair.howIphone(buddy)
+            ? Words.Pair.howMac(shownName(of: peer))
+            : Words.Pair.howIphone(shownName(of: buddy))
     }
 
     func forget(_ peer: String, buddy: String = "") {
