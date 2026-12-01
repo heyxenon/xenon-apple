@@ -1,4 +1,5 @@
 import SwiftUI
+import UserNotifications
 import Valet
 import Xenon
 
@@ -73,8 +74,12 @@ final class Device: NSObject, BindHostProtocol {
     var welcomed: Bool // first run is over
     var accounts: [Account] = [] // subscription accounts, signed in or not
     var sources: [Source] = [] // the ways this device can answer, as Go lists them
-    var plugins: [Plugin] = [] // the programs xenon wrote to run here, as Go lists them
+    var plugins: [Plugin] = [] { // the programs xenon wrote to run here, as Go lists them
+        didSet { watchPlaces() }
+    }
+    var pluginsTold = 0 // counts Go's "plugins" events, each a change on some device
     var requestedPage: Page? // a page another window asks the main window to show
+    var question: Question? // what Go asks the person now, answered yes or Cancel
 
     // Who answers, kept for the next launch: this device's own model, if any,
     // and the device it thinks on, if any.
@@ -93,6 +98,8 @@ final class Device: NSObject, BindHostProtocol {
     @ObservationIgnored weak var player: Player? // the remote's, for frame to feed
     @ObservationIgnored private(set) var xenon: BindXenon?
     @ObservationIgnored private var runningTools: [String: Task<Void, Never>] = [:] // the tool calls under way, by id
+    @ObservationIgnored var noticeCategories: Set<UNNotificationCategory> = [] // one per plugin notice on screen, changed on the main actor
+    @ObservationIgnored private var answering: CheckedContinuation<Bool, Never>? // the "ask" call waiting for question's answer
     var knownModels: [Provider] = [] // read once from "models"
     private let pressing = DispatchQueue(label: "xenon-press")
     @ObservationIgnored @MainActor private lazy var signInPage = SignInPage()
@@ -121,6 +128,7 @@ final class Device: NSObject, BindHostProtocol {
         welcomed = UserDefaults.standard.bool(forKey: "welcomed") || UserDefaults.standard.string(forKey: "provider") != nil
         super.init()
         chats.gate = gate
+        UNUserNotificationCenter.current().delegate = self
         #if os(macOS)
         NotificationCenter.default.addObserver(self, selector: #selector(activated), name: NSApplication.didBecomeActiveNotification, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(quitting), name: NSApplication.willTerminateNotification, object: nil)
@@ -129,15 +137,16 @@ final class Device: NSObject, BindHostProtocol {
                         ended: { [weak self] in self?.stopShowing() }) // the watchers would otherwise keep a frozen picture
         broadcast.offering = { [weak self] in self?.offering($0) }
         NotificationCenter.default.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
-            self?.inFront(true)
+            self?.tellFront(true)
         }
         NotificationCenter.default.addObserver(forName: UIApplication.willResignActiveNotification, object: nil, queue: .main) { [weak self] _ in
-            self?.inFront(false)
+            self?.tellFront(false)
         }
         if Doorbell.allowed {
             doorbell.start() // at launch, as iOS relaunches xenon for a ring after ending it
         }
         #endif
+        listen()
         start()
     }
 
@@ -150,6 +159,8 @@ final class Device: NSObject, BindHostProtocol {
             "platform": platform,
             "zone": TimeZone.current.identifier,
             "tools": Tools.names,
+            "hears": hears,
+            "noticeReply": true, // a notice here can have a reply box
         ]
         settings["model"] = who(thinkOn: thinkOn)
         #if os(macOS)
@@ -169,6 +180,8 @@ final class Device: NSObject, BindHostProtocol {
         announce(xenon)
         self.xenon = xenon
         chats.xenon = xenon
+        powerChanged()
+        Task { await loadPlugins() } // the places to watch
         Thread {
             do {
                 try xenon.start()
@@ -365,8 +378,8 @@ final class Device: NSObject, BindHostProtocol {
     }
     #endif
 
-    // Go also asks "allow" this way, though it isn't a tool. Cancelling the
-    // call's task stops it.
+    // Go also asks "allow" and "ask" this way, though they aren't tools.
+    // Cancelling the call's task stops it.
     private func runTool(_ body: Data) {
         guard let call = try? JSONSerialization.jsonObject(with: body) as? [String: Any],
               let id = call["id"] as? String, let name = call["name"] as? String else { return }
@@ -376,6 +389,8 @@ final class Device: NSObject, BindHostProtocol {
             do {
                 if name == "allow" {
                     answer["result"] = try allowFiles()
+                } else if name == "ask" {
+                    answer["result"] = try await ask(body)
                 } else {
                     answer["result"] = try await Tools.run(name, call["arguments"] as? [String: Any] ?? [:], gate: gate)
                 }
@@ -395,6 +410,38 @@ final class Device: NSObject, BindHostProtocol {
         #else
         throw ToolError("This iPhone only lets xenon use its own folder.")
         #endif
+    }
+
+    // Go's "ask" {"question","yes"}, answered {"yes":…}; cancelling the call
+    // takes the question away.
+    @MainActor
+    private func ask(_ body: Data) async throws -> [String: Any] {
+        let asked = try JSONDecoder().decode(AskCall.self, from: body).arguments
+        let id = asked.id
+        let yes = await withTaskCancellationHandler {
+            await withCheckedContinuation { waiting in
+                if let before = question {
+                    answer(false, to: before.id) // one question at a time
+                }
+                answering = waiting
+                question = asked
+                if !inFront {
+                    Task { await gate.notify(asked.question.said, as: "question") }
+                }
+            }
+        } onCancel: {
+            Task { @MainActor in self.answer(false, to: id) }
+        }
+        return ["yes": yes]
+    }
+
+    // A late answer to a question already gone leaves the newer one be.
+    func answer(_ yes: Bool, to id: UUID) {
+        guard question?.id == id else { return }
+        answering?.resume(returning: yes)
+        answering = nil
+        question = nil
+        UNUserNotificationCenter.current().removeDeliveredNotifications(withIdentifiers: ["question"])
     }
 
     func event(_ topic: String?, body: String?) {
@@ -419,6 +466,9 @@ final class Device: NSObject, BindHostProtocol {
                 sources = (try? JSONDecoder().decode([Source].self, from: body)) ?? sources
             case "plugins":
                 plugins = (try? JSONDecoder().decode([Plugin].self, from: body)) ?? plugins
+                pluginsTold += 1
+            case "notify":
+                if let notice = try? JSONDecoder().decode(Notice.self, from: body) { Task { await show(notice) } }
             case "status": // {} while all is well
                 status = try? JSONDecoder().decode(Word.self, from: body)
             case "state":
@@ -475,6 +525,20 @@ final class Device: NSObject, BindHostProtocol {
             }
         }
     }
+}
+
+struct Question: Decodable, Identifiable {
+    let question: Word
+    let yes: Word
+    let id = UUID()
+
+    private enum CodingKeys: String, CodingKey {
+        case question, yes
+    }
+}
+
+private struct AskCall: Decodable {
+    let arguments: Question
 }
 
 private struct WatchOpened: Decodable {
