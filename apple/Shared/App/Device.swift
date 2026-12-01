@@ -324,7 +324,7 @@ final class Device: NSObject, BindHostProtocol {
     }
 
     func played() -> Int64 {
-        voice.sound.played() + voice.speaker.played()
+        voice.sound.played()
     }
 
     #if os(iOS)
@@ -376,10 +376,9 @@ final class Device: NSObject, BindHostProtocol {
         // What xenon says keeps Go's order: its sound comes on Go's thread, so these do too.
         switch topic {
         case "speak":
-            return voice.speaker.say((try? JSONDecoder().decode([String: String].self, from: body))?["text"] ?? "")
+            return voice.sound.say((try? JSONDecoder().decode([String: String].self, from: body))?["text"] ?? "")
         case "hush":
-            voice.sound.hush()
-            return voice.speaker.hush()
+            return voice.sound.hush()
         default:
             break
         }

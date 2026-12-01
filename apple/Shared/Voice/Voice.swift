@@ -3,16 +3,14 @@ import SwiftUI
 import Xenon
 
 // Voice is talking with xenon on this device. Go hears and answers; this
-// opens the mic while talking is on, says what Go says through Speaker and
-// plays its natural voice through Sound, and holds what the screens show of
-// it.
+// opens the mic while talking is on, says what Go says through Sound, and
+// holds what the screens show of it.
 @Observable
 final class Voice {
     private(set) var talking = false
     private(set) var words = "" // what the person is saying, as Go hears it
     private(set) var line: String? // how hearing gets ready, or why xenon can't hear
     @ObservationIgnored let sound = Sound()
-    @ObservationIgnored let speaker = Speaker()
     @ObservationIgnored weak var chats: Chats? // the chat on screen is the one talking talks in
     @ObservationIgnored var xenon: BindXenon? {
         didSet { sound.heard = { [xenon] in xenon?.hear($0) } }
@@ -22,6 +20,7 @@ final class Voice {
         sound.reopened = { [weak self] cantHear in
             DispatchQueue.main.async {
                 if let cantHear { self?.line = cantHear }
+                self?.tellHearing()
             }
         }
     }
@@ -33,6 +32,12 @@ final class Voice {
 
     func talk(_ on: Bool) {
         call("talk", ["chat": chats?.open.id ?? "", "on": on]) { self.talked(on) }
+    }
+
+    // tellHearing tells Go, each time the mic opens, whether it cancels the
+    // echo of xenon's voice.
+    private func tellHearing() {
+        call("hearing", ["cancelsEcho": sound.cancelsEcho]) {}
     }
 
     // Go's voice events, on the main thread.
