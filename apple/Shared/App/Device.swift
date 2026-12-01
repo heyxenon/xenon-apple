@@ -39,21 +39,20 @@ final class Device: NSObject, BindHostProtocol {
         var buddyFor: [String]? // null while it is no one's keyboard
         var controlledBy = "" // the device pressing on it now, or ""
         var model = "" // the model it answers with, or "" when it can't answer
+        var doorbell = false // it serves a doorbell that wakes an iPhone's paused xenon
     }
 
-    // Who controls this device and what it controls, each through a pairing;
-    // a list is null while empty.
+    // Who controls this device and what it controls, each through a Bluetooth
+    // keyboard; a list is null while empty.
     struct ControlView: Decodable {
         var controlling: [Row]?
         var controlled: [Row]?
-        var hint = ""
     }
 
     struct Row: Decodable, Identifiable {
         let device: String
         let online: Bool
-        let paired: Bool
-        let busy: String // the device controlling through this pairing now, or ""
+        let busy: String // the device controlling through this keyboard now, or ""
         var id: String { device }
     }
 
@@ -98,6 +97,8 @@ final class Device: NSObject, BindHostProtocol {
     @ObservationIgnored @MainActor private lazy var signInPage = SignInPage()
     #if os(macOS)
     private let presser = Presser()
+    private let bell = Bell()
+    private let keyboard = Keyboard()
     @ObservationIgnored var sharing: Sharing?
     @ObservationIgnored var encoding = false // while Go asks for frames
     #else
@@ -152,6 +153,11 @@ final class Device: NSObject, BindHostProtocol {
         settings["model"] = who(thinkOn: thinkOn)
         #if os(macOS)
         settings["libs"] = Bundle.main.privateFrameworksPath // llama-server for local models
+        settings["doorbell"] = true // it serves one for an iPhone's xenon (Bell)
+        settings["buddy"] = true // an iPhone's Bluetooth keyboard and mouse (Keyboard)
+        settings["touch"] = false // a keyboard and mouse, not a touchscreen
+        #else
+        settings["listens"] = true // it listens for doorbells, which wake its paused xenon
         #endif
         var failed: NSError?
         let json = try! JSONSerialization.data(withJSONObject: settings)
@@ -207,8 +213,7 @@ final class Device: NSObject, BindHostProtocol {
         _ = try await Task.detached { try xenon.call("leave", args: args) }.value
     }
 
-    // A Mac presses on itself once Accessibility is on; an iPhone can't. Neither
-    // can be a Bluetooth keyboard for an iPhone (see control's README).
+    // A Mac presses on itself once Accessibility is on; an iPhone can't.
     private func announce(_ xenon: BindXenon) {
         #if os(macOS)
         xenon.setPresses(AXIsProcessTrusted())
@@ -235,9 +240,33 @@ final class Device: NSObject, BindHostProtocol {
     }
     #endif
 
-    // Go asks this only of a buddy, and an Apple device is none.
+    // A Mac is an iPhone's Bluetooth keyboard, with a doorbell for the
+    // iPhone's xenon beside it; an iPhone is neither.
     func radio(_ op: String?) throws {
+        #if os(macOS)
+        let op = try JSONDecoder().decode(RadioOp.self, from: Data((op ?? "").utf8))
+        let device = op.device ?? ""
+        switch op.action {
+        case "show":
+            bell.serve()
+            keyboard.show(op.descriptor ?? Data())
+        case "ring":
+            try bell.ring(op.bell ?? "", answer: op.answer ?? "", device: device)
+        case "know":
+            try bell.ring(op.bell ?? "", answer: op.answer ?? "", device: device)
+            try keyboard.know(device)
+        case "link":
+            try keyboard.link(device, op.descriptor ?? Data())
+        case "send":
+            try keyboard.send(op.reports ?? [], to: device)
+        case "unlink":
+            keyboard.unlink(device)
+        default:
+            throw ToolError(word: "bluetooth.cant_be_keyboard")
+        }
+        #else
         throw ToolError("This device can't be a Bluetooth keyboard.")
+        #endif
     }
 
     func press(_ input: String?) throws {
@@ -374,6 +403,11 @@ final class Device: NSObject, BindHostProtocol {
                 chats.thisDevice = name ?? ""
             case "peers":
                 peers = (try? JSONDecoder().decode([Peer].self, from: body)) ?? []
+                #if os(iOS)
+                if peers.contains(where: \.state.doorbell) {
+                    doorbell.start() // the network's doorbells can wake xenon from now on
+                }
+                #endif
             case "sources":
                 sources = (try? JSONDecoder().decode([Source].self, from: body)) ?? sources
             case "status": // {} while all is well
@@ -382,11 +416,6 @@ final class Device: NSObject, BindHostProtocol {
                 state = (try? JSONDecoder().decode(State.self, from: body)) ?? State()
             case "control":
                 control = (try? JSONDecoder().decode(ControlView.self, from: body)) ?? ControlView()
-                #if os(iOS)
-                if control.controlling?.contains(where: \.paired) == true {
-                    doorbell.start() // a keyboard can wake xenon from now on
-                }
-                #endif
             case "watchOpened": // Go watches it already
                 if let opened = try? JSONDecoder().decode(WatchOpened.self, from: body) { open(opened.device, control: opened.control) }
             case "watchers":

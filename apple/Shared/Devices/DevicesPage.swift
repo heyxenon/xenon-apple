@@ -1,7 +1,7 @@
 import SwiftUI
 
-// This device, the others to control and watch, the Bluetooth pairings, and
-// leaving the network.
+// This device, the others to control and watch, the devices that control it,
+// and leaving the network.
 struct DevicesPage: View {
     let device: Device
 
@@ -48,7 +48,7 @@ struct DevicesPage: View {
             } header: {
                 Text(Words.Devices.others)
             }
-            Pairings(device: device)
+            ControlsThis(device: device)
             LeaveNetwork(alone: peers.isEmpty, leave: device.leave)
         }
         .formStyle(.grouped)

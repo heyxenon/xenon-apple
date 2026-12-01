@@ -71,6 +71,7 @@ targets:
     info:
       properties:
         ATSApplicationFontsPath: .
+        NSBluetoothAlwaysUsageDescription: xenon on this Mac wakes xenon on your iPhone and types on it over Bluetooth when it needs the iPhone.
     settings:
       base:
         PRODUCT_NAME: Xenon
@@ -110,9 +111,9 @@ targets:
           - UIInterfaceOrientationLandscapeRight
         UIAppFonts: [Inter.ttf]
         # audio keeps xenon running for the picture in the corner over other apps, and while it shows this screen;
-        # bluetooth-central has iOS wake it when its keyboard rings the doorbell.
+        # bluetooth-central has iOS wake it when another device rings its doorbell.
         UIBackgroundModes: [audio, bluetooth-central]
-        NSBluetoothAlwaysUsageDescription: Your Bluetooth keyboard wakes xenon here when another device needs this iPhone.
+        NSBluetoothAlwaysUsageDescription: Your other devices wake xenon here over Bluetooth when one needs this iPhone.
         # The Shortcuts app calls back to xenon://shortcut/… with a shortcut's text.
         CFBundleURLTypes:
           - CFBundleURLSchemes: [xenon]
