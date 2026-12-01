@@ -8,6 +8,7 @@ struct ChatView: View {
     let needsModel: Bool
     let local: Source? // the model on this device in use, while there is one
     let runModel: (_ start: Bool) -> Void
+    let voice: Voice
     let chooseModel: () -> Void
 
     private var chat: OpenChat { chats.open }
@@ -30,7 +31,8 @@ struct ChatView: View {
                             .foregroundStyle(Look.fail)
                             .frame(maxWidth: .infinity, alignment: .leading)
                     }
-                    Composer(chat: chat, needsModel: needsModel) {
+                    HeardLine(voice: voice)
+                    Composer(chat: chat, needsModel: needsModel, voice: voice) {
                         Task { await chats.sendDraft() }
                     }
                 }
@@ -120,10 +122,12 @@ private struct ContinueCard: View {
     }
 }
 
-// The message box, with Stop beside Send while a turn runs.
+// The message box, with Stop beside Send while a turn runs, and the mic in
+// Send's place while there's nothing to send.
 private struct Composer: View {
     @Bindable var chat: OpenChat
     let needsModel: Bool // nothing answers, so nothing can be sent
+    let voice: Voice
     let send: () -> Void
     @FocusState private var focused: Bool
 
@@ -156,6 +160,8 @@ private struct Composer: View {
                 ProgressView()
                     .controlSize(.small)
                     .accessibilityLabel(Words.Chat.sending)
+            } else if blank && !needsModel {
+                MicButton(voice: voice)
             } else {
                 Button(action: send) {
                     Label(Words.Chat.send, image: "send")

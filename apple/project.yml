@@ -47,6 +47,7 @@ targetTemplates:
         CFBundleVersion: $(CURRENT_PROJECT_VERSION) # each TestFlight upload needs a higher one
         # macOS and iOS show this when xenon first reaches a device on the local network.
         NSLocalNetworkUsageDescription: xenon connects straight to your other devices on this network, so their screens and control stay quick.
+        NSMicrophoneUsageDescription: xenon hears you when you talk to it.
 targets:
   XenonMac:
     platform: macOS
@@ -61,6 +62,16 @@ targets:
           copyFiles:
             destination: frameworks
         attributes: [CodeSignOnCopy]
+      # Hearing's libraries, which Go opens from the Frameworks folder too.
+      - path: Vendor/hearing-macos
+        optional: true
+        buildPhase:
+          copyFiles:
+            destination: frameworks
+        attributes: [CodeSignOnCopy]
+    entitlements:
+      properties:
+        com.apple.security.device.audio-input: true # the mic, under the hardened runtime
     dependencies:
       # run_command and run_shortcut stop a program with all it started.
       - package: Subprocess
@@ -91,6 +102,11 @@ targets:
     dependencies:
       # llama-server for local models, run inside the app: shared/libxenon/build.sh apple.
       - framework: Vendor/llama.xcframework
+      # Hearing's libraries, which Go opens at run time: shared/libxenon/build.sh apple.
+      - framework: Vendor/SherpaOnnxC.xcframework
+        link: false
+      - framework: Vendor/onnxruntime.xcframework
+        link: false
     entitlements:
       properties:
         # Room for a local model: more memory before iOS ends the app, and

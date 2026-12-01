@@ -90,6 +90,7 @@ final class Device: NSObject, BindHostProtocol {
 
     let chats = Chats()
     let gate = Gate()
+    let voice = Voice()
     @ObservationIgnored weak var player: Player? // the remote's, for frame to feed
     @ObservationIgnored private(set) var xenon: BindXenon?
     @ObservationIgnored private var runningTools: [String: Task<Void, Never>] = [:] // the tool calls under way, by id
@@ -112,6 +113,7 @@ final class Device: NSObject, BindHostProtocol {
         welcomed = UserDefaults.standard.bool(forKey: "welcomed") || UserDefaults.standard.string(forKey: "provider") != nil
         super.init()
         chats.gate = gate
+        voice.chats = chats
         #if os(macOS)
         NotificationCenter.default.addObserver(self, selector: #selector(activated), name: NSApplication.didBecomeActiveNotification, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(quitting), name: NSApplication.willTerminateNotification, object: nil)
@@ -130,9 +132,8 @@ final class Device: NSObject, BindHostProtocol {
             "tools": Tools.names,
         ]
         settings["model"] = who(thinkOn: thinkOn)
-        #if os(macOS)
-        settings["libs"] = Bundle.main.privateFrameworksPath // llama-server for local models
-        #endif
+        // Hearing's libraries, and on the Mac llama-server for local models.
+        settings["libs"] = Bundle.main.privateFrameworksPath
         var failed: NSError?
         let json = try! JSONSerialization.data(withJSONObject: settings)
         guard let xenon = BindNew(String(decoding: json, as: UTF8.self), self, &failed) else {
@@ -142,6 +143,7 @@ final class Device: NSObject, BindHostProtocol {
         announce(xenon)
         self.xenon = xenon
         chats.xenon = xenon
+        voice.xenon = xenon
         Thread {
             do {
                 try xenon.start()
@@ -369,6 +371,7 @@ final class Device: NSObject, BindHostProtocol {
                 link = nil
                 name = (try? JSONSerialization.jsonObject(with: body) as? [String: Any])?["Name"] as? String
                 chats.thisDevice = name ?? ""
+                voice.joined()
             case "peers":
                 peers = (try? JSONDecoder().decode([Peer].self, from: body)) ?? []
             case "sources":
@@ -414,6 +417,8 @@ final class Device: NSObject, BindHostProtocol {
                 }
             case "chats", "history", "step", "turn", "queue":
                 chats.onEvent(topic ?? "", body)
+            case "hearing", "heard", "talk":
+                voice.onEvent(topic ?? "", body)
             #if os(iOS)
             case "serve_model":
                 serveModel(body)

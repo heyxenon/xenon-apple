@@ -153,6 +153,8 @@ private struct PanelRow: View {
         } else if let problem = chat.failure ?? chat.turn?.error.map(Word.say) {
             Text(problem)
                 .foregroundStyle(Look.fail)
+        } else if device.voice.talking {
+            Text(device.voice.words.isEmpty ? Words.Voice.listening : device.voice.words)
         } else {
             Text(device.needsModel ? Words.Model.chooseWho : Words.Chat.ask)
                 .foregroundStyle(Look.quiet)
