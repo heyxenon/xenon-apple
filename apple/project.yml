@@ -100,7 +100,6 @@ targets:
         # more address space to map the model file into.
         com.apple.developer.kernel.increased-memory-limit: true
         com.apple.developer.kernel.extended-virtual-addressing: true
-        com.apple.developer.usernotifications.time-sensitive: true # the doorbell's notification shows through a Focus
     info:
       properties:
         UILaunchScreen: {}

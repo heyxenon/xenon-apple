@@ -102,7 +102,7 @@ final class Device: NSObject, BindHostProtocol {
     @ObservationIgnored var encoding = false // while Go asks for frames
     #else
     let broadcast = Broadcast()
-    @ObservationIgnored private(set) lazy var doorbell = Doorbell { [weak self] in self?.shownName(of: $0) ?? $0 }
+    @ObservationIgnored private(set) lazy var doorbell = Doorbell()
     #endif
 
     // What people call device, as its row shows it: its label, else its name.

@@ -1,6 +1,5 @@
 import CoreBluetooth
 import CryptoKit
-import UserNotifications
 import Valet
 
 // Doorbell lets this iPhone's Bluetooth keyboard wake xenon here. iOS pauses
@@ -9,9 +8,8 @@ import Valet
 // keys, and xenon stays subscribed to the bell of every one nearby: iOS wakes
 // a paused xenon for each ring (bluetooth-central), and relaunches one it
 // ended to free memory (state restoration). Anyone can ring a bell, so xenon
-// shows only a ring signed with the secret of one of its keyboards' pairings:
-// a notification that opens it, since iOS lets no app come to the front by
-// itself. It then signs its answer, for the keyboard to tap the notification.
+// answers only a ring signed with the secret of one of its keyboards'
+// pairings; awake, it comes back on the network, and the keyboard opens it.
 final class Doorbell: NSObject {
     static let service = CBUUID(string: "C7971390-1DA0-4F59-9690-138E1A4FACC4")
     static let bell = CBUUID(string: "369E7DCB-08B1-42DE-B212-8A8842BBE7BB")
@@ -32,52 +30,30 @@ final class Doorbell: NSObject {
         return (try? JSONDecoder().decode(Kept.self, from: Data(json.utf8))) ?? Kept()
     }
 
-    private let label: (String) -> String // what people call a device
     private var central: CBCentralManager?
     private var doors: [UUID: CBPeripheral] = [:] // the doorbells nearby, connected or connecting
 
-    init(label: @escaping (String) -> String) {
-        self.label = label
-    }
-
-    // start listens for doorbells from now on, asking once for Bluetooth and
-    // for notifications.
+    // start listens for doorbells from now on, asking once for Bluetooth.
     func start() {
         if let central {
             return look(central)
         }
         central = CBCentralManager(delegate: self, queue: nil, options: [CBCentralManagerOptionRestoreIdentifierKey: "doorbell"])
-        UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { _, _ in }
     }
 
 
     // rang heard "<number> <signature>" from door. A ring signed for this
     // iPhone with the secret of one of its pairings, and later than that
-    // keyboard's last, shows its notification; once it shows, xenon writes
-    // its signed answer.
+    // keyboard's last, gets its signed answer: iOS woke xenon to hear it.
     private func rang(_ value: Data, on bell: CBCharacteristic, of door: CBPeripheral) {
         let parts = String(decoding: value, as: UTF8.self).split(separator: " ").map(String.init)
         let kept = self.kept
         guard parts.count == 2, let number = Int64(parts[0]), let signature = bytes(hex: parts[1]),
               let signer = kept.keyboards.first(where: { same(sign($0.value, "ring", kept.device, number), signature) }) else { return }
-        let (keyboard, secret) = (signer.key, signer.value)
-        let last = "doorbellRang." + keyboard
-        guard number > Int64(UserDefaults.standard.integer(forKey: last)) else { return } // a ring heard again shows nothing
+        let last = "doorbellRang." + signer.key
+        guard number > Int64(UserDefaults.standard.integer(forKey: last)) else { return } // a ring heard again gets no answer
         UserDefaults.standard.set(number, forKey: last)
-        let content = UNMutableNotificationContent()
-        content.title = Words.Doorbell.title(label(keyboard))
-        content.body = Words.Doorbell.body
-        content.sound = .default
-        content.interruptionLevel = .timeSensitive
-        let answer = Data(hex(sign(secret, "answer", kept.device, number)).utf8)
-        let center = UNUserNotificationCenter.current()
-        center.add(UNNotificationRequest(identifier: "doorbell", content: content, trigger: nil)) { _ in
-            // The keyboard taps the notification blind, so it hears back only once Notification Center holds it.
-            center.getDeliveredNotifications { shown in
-                guard shown.contains(where: { $0.request.identifier == "doorbell" }) else { return }
-                DispatchQueue.main.async { door.writeValue(answer, for: bell, type: .withResponse) }
-            }
-        }
+        door.writeValue(Data(hex(sign(signer.value, "answer", kept.device, number)).utf8), for: bell, type: .withResponse)
     }
 
     // sign is Go's signature (control/bell.go): the first half of
