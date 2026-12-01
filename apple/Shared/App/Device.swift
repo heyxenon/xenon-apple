@@ -74,6 +74,7 @@ final class Device: NSObject, BindHostProtocol {
     var welcomed: Bool // first run is over
     var accounts: [Account] = [] // subscription accounts, signed in or not
     var sources: [Source] = [] // the ways this device can answer, as Go lists them
+    var plugins: [Plugin] = [] // the programs xenon wrote to run here, as Go lists them
     var requestedPage: Page? // a page another window asks the main window to show
 
     // Who answers, kept for the next launch: this device's own model, if any,
@@ -104,6 +105,11 @@ final class Device: NSObject, BindHostProtocol {
     #else
     let broadcast = Broadcast()
     #endif
+
+    // What people call device, as its row shows it: its label, else its name.
+    func shownName(of device: String) -> String {
+        peers.first { $0.name == device }?.shownName ?? device
+    }
 
     // Go's folder, named after the app, so a test build keeps its own network
     // and chats apart from the real one's on the same Mac.
@@ -183,14 +189,18 @@ final class Device: NSObject, BindHostProtocol {
         UserDefaults.standard.set(true, forKey: "welcomed")
     }
 
-    // Leaves for good, as the chats README describes, then starts afresh to
-    // sign in.
+    // Leaves for good, as the chats README describes; Go then says
+    // "removed", which starts afresh to sign in.
     @MainActor
     func leave(anyway: Bool) async throws {
         guard let xenon else { return }
         let args = anyway ? #"{"anyway":true}"# : "{}"
         _ = try await Task.detached { try xenon.call("leave", args: args) }.value
-        restart()
+    }
+
+    // Takes another device off the network for good, such as a lost phone.
+    func remove(_ peer: Peer) {
+        call("devices.remove", ["device": peer.name])
     }
 
     // A Mac can be a buddy, and press on itself once Accessibility is on; an
@@ -375,6 +385,8 @@ final class Device: NSObject, BindHostProtocol {
                 peers = (try? JSONDecoder().decode([Peer].self, from: body)) ?? []
             case "sources":
                 sources = (try? JSONDecoder().decode([Source].self, from: body)) ?? sources
+            case "plugins":
+                plugins = (try? JSONDecoder().decode([Plugin].self, from: body)) ?? plugins
             case "status": // {} while all is well
                 status = try? JSONDecoder().decode(Word.self, from: body)
             case "state":
@@ -397,7 +409,7 @@ final class Device: NSObject, BindHostProtocol {
                     // A watch that ends before its first frame failed, and said why;
                     // a later note, such as about control, isn't why it ended.
                     let failed = picturing ? nil : said
-                    watchEnded = failed ?? ended?["error"].map(Word.say) ?? Words.Watching.ended(device)
+                    watchEnded = failed ?? ended?["error"].map(Word.say) ?? Words.Watching.ended(shownName(of: device))
                     watched = nil
                 }
             case "encode":

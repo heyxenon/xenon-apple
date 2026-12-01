@@ -36,7 +36,7 @@ struct MenuBarItems: View {
             Text(Words.Join.joiningShort)
         }
         if !device.state.controlledBy.isEmpty {
-            Text(Words.Control.controlledBy(device.state.controlledBy))
+            Text(Words.Control.controlledBy(device.shownName(of: device.state.controlledBy)))
             Button(Words.Common.stop, action: device.stopControl)
         }
         if !device.watchers.isEmpty {
