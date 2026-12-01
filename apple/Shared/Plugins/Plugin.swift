@@ -46,8 +46,8 @@ struct DevicePlugins: Decodable, Identifiable {
     var id: String { device }
 }
 
-// One run of a plugin, from "plugin.runs": outcome is ran, skipped, failed
-// or refused, and why says why it didn't run.
+// One run of a plugin, from "plugin.runs": outcome is ran, late, skipped,
+// failed or refused, and why says why it wasn't on time or didn't run.
 struct Ran: Decodable {
     let at: String
     let outcome: String

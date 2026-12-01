@@ -147,11 +147,8 @@ private struct PluginRow: View {
         VStack(alignment: .leading, spacing: 2) {
             Text(plugin.title)
             Group {
-                if !notes.isEmpty {
-                    Text(notes)
-                }
+                Text(caption)
                 Text(plugin.about)
-                Text((plugin.prompt == nil ? Words.Plugins.runsCode : Words.Plugins.thinks) + " · " + triggers)
                 if let prompt = plugin.prompt {
                     Text("“" + prompt + "”")
                 } else {
@@ -175,6 +172,11 @@ private struct PluginRow: View {
         }
     }
 
+    private var caption: String {
+        let kind = plugin.prompt == nil ? Words.Plugins.runsCode : Words.Plugins.thinks
+        return ([notes, kind, triggers].filter { !$0.isEmpty }).joined(separator: " · ")
+    }
+
     private var triggers: String {
         plugin.when.map(said).joined(separator: " · ")
     }
@@ -191,6 +193,9 @@ private struct PluginRow: View {
         case "place": Words.Plugins.onPlace
         case "bluetooth": Words.Plugins.onBluetooth
         case "focus": Words.Plugins.onFocus
+        case "signal": Words.Plugins.onSignal
+        case "presence": Words.Plugins.onPresence
+        case "motion": Words.Plugins.onMotion
         default: Words.Plugins.onTime
         }
     }
@@ -244,10 +249,12 @@ private struct Runs: View {
     private func ended(_ run: Ran) -> String {
         let when = run.when?.formatted(date: .numeric, time: .shortened) ?? run.at
         switch run.outcome {
+        case "ran": return Words.Plugins.runRan(when)
+        case "late": return Words.Plugins.runLate(when)
         case "skipped": return Words.Plugins.runSkipped(when)
         case "failed": return Words.Plugins.runFailed(when)
         case "refused": return Words.Plugins.runRefused(when)
-        default: return Words.Plugins.runRan(when)
+        default: return Words.Plugins.runRan(when) // an outcome newer than this app, with its why below
         }
     }
 }
