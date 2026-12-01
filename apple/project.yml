@@ -1,7 +1,7 @@
 name: Xenon
 options:
   bundleIdPrefix: dev.xenon
-  deploymentTarget: { iOS: "17.0", macOS: "15.0" }
+  deploymentTarget: { iOS: "17.0", macOS: "15.0", watchOS: "10.0" }
 configs:
   Debug: debug
   Release: release
@@ -22,7 +22,8 @@ targetTemplates:
     sources: [Shared]
     # common/generate rewrites only what changed, so Xcode recompiles only after a change in common/.
     preBuildScripts:
-      - name: Write the look, icons, words, logo and font
+      - &generate
+        name: Write the look, icons, words, logo and font
         script: cd "$SRCROOT/../common/generate" && PATH="$PATH:/usr/local/go/bin:/opt/homebrew/bin" go run .
         basedOnDependencyAnalysis: false
     dependencies:
@@ -53,6 +54,7 @@ targets:
     templates: [App]
     sources:
       - Mac
+      - Screen/Encoder.swift
       # llama-server for local models and its libraries, from shared/libxenon/build.sh apple:
       # xenon runs it from the Frameworks folder.
       - path: Vendor/llama-macos
@@ -68,11 +70,11 @@ targets:
       - package: KeyboardShortcuts
     info:
       properties:
-        NSBluetoothAlwaysUsageDescription: xenon makes this Mac a keyboard and mouse for another of your devices when you ask it to.
         NSLocationUsageDescription: xenon runs your plugins as this Mac arrives at or leaves a place.
         NSLocationWhenInUseUsageDescription: xenon runs your plugins as this Mac arrives at or leaves a place.
         NSLocationAlwaysAndWhenInUseUsageDescription: xenon runs your plugins as this Mac arrives at or leaves a place.
         ATSApplicationFontsPath: .
+        NSBluetoothAlwaysUsageDescription: xenon on this Mac wakes xenon on your iPhone and types on it over Bluetooth when it needs the iPhone.
     settings:
       base:
         PRODUCT_NAME: Xenon
@@ -90,12 +92,15 @@ targets:
   XenonPhone:
     platform: iOS
     templates: [App]
-    sources: [Phone]
+    sources: [Phone, Screen/BroadcastLink.swift]
     dependencies:
+      - target: XenonBroadcast
+      - target: XenonWatch
       # llama-server for local models, run inside the app: shared/libxenon/build.sh apple.
       - framework: Vendor/llama.xcframework
     entitlements:
       properties:
+        com.apple.security.application-groups: [group.dev.xenon.ios] # the broadcast extension's frames come through it
         # Room for a local model: more memory before iOS ends the app, and
         # more address space to map the model file into.
         com.apple.developer.kernel.increased-memory-limit: true
@@ -109,7 +114,10 @@ targets:
           - UIInterfaceOrientationLandscapeLeft
           - UIInterfaceOrientationLandscapeRight
         UIAppFonts: [Inter.ttf]
-        UIBackgroundModes: [audio] # the picture in the corner over other apps plays only with audio on
+        # audio keeps xenon running for the picture in the corner over other apps, and while it shows this screen;
+        # bluetooth-central has iOS wake it when another device rings its doorbell.
+        UIBackgroundModes: [audio, bluetooth-central]
+        NSBluetoothAlwaysUsageDescription: Your other devices wake xenon here over Bluetooth when one needs this iPhone.
         # The Shortcuts app calls back to xenon://shortcut/… with a shortcut's text.
         CFBundleURLTypes:
           - CFBundleURLSchemes: [xenon]
@@ -125,3 +133,70 @@ targets:
         APP_DISPLAY_NAME: xenon
         PRODUCT_MODULE_NAME: XenonApp
         PRODUCT_BUNDLE_IDENTIFIER: dev.xenon.ios # dev.xenon.phone belongs to another Apple team
+  # The Apple Watch's app, the iPhone app's companion. Go can't build for
+  # watchOS, so it runs a small Rust core of its own; build-watch-core.sh
+  # builds it into Vendor.
+  XenonWatch:
+    type: application
+    platform: watchOS
+    sources:
+      - Watch
+      - Shared/App/Word.swift
+      - Shared/FirstRun/Mark.swift
+      - Shared/FirstRun/Splash.swift
+      # Written by common/generate on the first build.
+      - { path: Shared/Design/Look.swift, optional: true }
+      - { path: Shared/Design/Words.swift, optional: true }
+      - { path: Shared/Words.xcstrings, optional: true }
+      - { path: Shared/Assets.xcassets, optional: true }
+      # Written by build-watch-core.sh, with the core it calls.
+      - { path: Vendor/xenon_watch.swift, optional: true }
+    preBuildScripts: [*generate]
+    dependencies:
+      - framework: Vendor/XenonWatch.xcframework
+        embed: false
+      - package: Valet
+    entitlements:
+      path: build/XenonWatch.entitlements
+      properties:
+        keychain-access-groups: [$(AppIdentifierPrefix)dev.xenon]
+    info:
+      path: build/Info-XenonWatch.plist
+      properties:
+        CFBundleDisplayName: xenon
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        WKApplication: true
+        WKCompanionAppBundleIdentifier: dev.xenon.ios
+        WKRunsIndependentlyOfCompanionApp: true # it joins the network itself
+    settings:
+      base:
+        PRODUCT_NAME: XenonWatch
+        PRODUCT_BUNDLE_IDENTIFIER: dev.xenon.ios.watchkitapp
+  # Captures this iPhone's screen once the person starts it, as iOS allows only
+  # a broadcast extension to, and hands the frames to the app.
+  XenonBroadcast:
+    type: app-extension
+    platform: iOS
+    sources:
+      - Broadcast
+      - Screen
+      # Written by common/generate on the first build.
+      - { path: Shared/Design/Words.swift, optional: true }
+      - { path: Shared/Words.xcstrings, optional: true }
+    preBuildScripts: [*generate]
+    entitlements:
+      path: build/XenonBroadcast.entitlements
+      properties:
+        com.apple.security.application-groups: [group.dev.xenon.ios]
+    info:
+      path: build/Info-XenonBroadcast.plist
+      properties:
+        CFBundleDisplayName: xenon
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.broadcast-services-upload
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).SampleHandler
+          RPBroadcastProcessMode: RPBroadcastProcessModeSampleBuffer
+    settings:
+      base:
+        PRODUCT_NAME: XenonBroadcast
+        PRODUCT_BUNDLE_IDENTIFIER: dev.xenon.ios.broadcast
