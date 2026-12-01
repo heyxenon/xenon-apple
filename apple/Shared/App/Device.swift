@@ -74,6 +74,7 @@ final class Device: NSObject, BindHostProtocol {
     var welcomed: Bool // first run is over
     var accounts: [Account] = [] // subscription accounts, signed in or not
     var sources: [Source] = [] // the ways this device can answer, as Go lists them
+    var plugins: [Plugin] = [] // the programs xenon wrote to run here, as Go lists them
     var requestedPage: Page? // a page another window asks the main window to show
 
     // Who answers, kept for the next launch: this device's own model, if any,
@@ -194,6 +195,11 @@ final class Device: NSObject, BindHostProtocol {
         let args = anyway ? #"{"anyway":true}"# : "{}"
         _ = try await Task.detached { try xenon.call("leave", args: args) }.value
         restart()
+    }
+
+    // Takes another device off the network for good, such as a lost phone.
+    func remove(_ peer: Peer) {
+        call("devices.remove", ["device": peer.name])
     }
 
     // A Mac can be a buddy, and press on itself once Accessibility is on; an
@@ -378,6 +384,8 @@ final class Device: NSObject, BindHostProtocol {
                 peers = (try? JSONDecoder().decode([Peer].self, from: body)) ?? []
             case "sources":
                 sources = (try? JSONDecoder().decode([Source].self, from: body)) ?? sources
+            case "plugins":
+                plugins = (try? JSONDecoder().decode([Plugin].self, from: body)) ?? plugins
             case "status": // {} while all is well
                 status = try? JSONDecoder().decode(Word.self, from: body)
             case "state":

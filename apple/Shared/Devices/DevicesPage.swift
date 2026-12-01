@@ -1,7 +1,6 @@
 import SwiftUI
 
-// This device, the others to control and watch, the Bluetooth pairings, and
-// leaving the network.
+// Where the person manages the devices of their network from this one.
 struct DevicesPage: View {
     let device: Device
 
@@ -47,6 +46,7 @@ struct DevicesPage: View {
                     Text(Words.Devices.alone)
                         .foregroundStyle(Look.quiet)
                 }
+                AddDevice(device: device)
             } header: {
                 Text(Words.Devices.others)
             }
@@ -86,10 +86,12 @@ private struct ThisScreen: View {
 }
 #endif
 
-// Another device, with what this one can do with it.
+// Another device, with what this one can do with it. Any device can be
+// removed, online or not, such as a lost phone.
 private struct PeerRow: View {
     let device: Device
     let peer: Device.Peer
+    @State private var asking = false
 
     var body: some View {
         HStack(spacing: Look.Space.m) {
@@ -113,6 +115,14 @@ private struct PeerRow: View {
             .accessibilityElement(children: .combine)
             Spacer(minLength: Look.Space.s)
             PeerActions(device: device, peer: peer)
+            Button(Words.Common.remove, role: .destructive) { asking = true }
+                .buttonStyle(.bordered)
+                .controlSize(.small)
+        }
+        .confirmationDialog(Words.Devices.removeAsk(peer.shownName), isPresented: $asking, titleVisibility: .visible) {
+            Button(Words.Common.remove, role: .destructive) { device.remove(peer) }
+        } message: {
+            Text(Words.Devices.removeAbout)
         }
     }
 
