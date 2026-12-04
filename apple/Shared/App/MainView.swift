@@ -106,6 +106,7 @@ private struct Joined: View {
             await device.loadAccounts()
         }
         .focusedSceneValue(\.newChat, newChat)
+        .teaches(device.voice)
         .onChange(of: device.requestedPage) { _, wanted in
             guard let wanted else { return }
             open(wanted)

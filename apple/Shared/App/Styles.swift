@@ -38,16 +38,18 @@ extension ButtonStyle where Self == PrimaryButtonStyle {
     static var primary: PrimaryButtonStyle { PrimaryButtonStyle() }
 }
 
-// A round ink button holding one icon, as the message box's Send and Stop.
+// A round ink button holding one icon, as the message box's Send and Stop;
+// unlit, a quiet one, as the mic while it's off.
 struct RoundButtonStyle: ButtonStyle {
+    var lit = true
     @Environment(\.isEnabled) private var isEnabled
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .labelStyle(.iconOnly)
-            .foregroundStyle(Look.onStrong)
+            .foregroundStyle(lit ? Look.onStrong : Look.ink)
             .frame(width: roundSize, height: roundSize)
-            .background(isEnabled ? Look.strong : Look.disabled, in: Circle())
+            .background(!isEnabled ? Look.disabled : lit ? Look.strong : Look.round, in: Circle())
             .opacity(configuration.isPressed ? 0.8 : 1)
             .contentShape(Circle())
     }
@@ -55,6 +57,8 @@ struct RoundButtonStyle: ButtonStyle {
 
 extension ButtonStyle where Self == RoundButtonStyle {
     static var round: RoundButtonStyle { RoundButtonStyle() }
+
+    static func round(lit: Bool) -> RoundButtonStyle { RoundButtonStyle(lit: lit) }
 }
 
 #if os(macOS)

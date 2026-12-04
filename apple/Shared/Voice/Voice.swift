@@ -13,9 +13,13 @@ final class Voice {
     private(set) var onlyMine = UserDefaults.standard.object(forKey: "onlyMine") as? Bool ?? true
     private(set) var natural = UserDefaults.standard.bool(forKey: "natural")
     private(set) var talking = false
+    private(set) var speaking = false // until the person heard all xenon said
+    private(set) var level: Float = 0 // how loud the mic is, 0 to 1, while open
     private(set) var teaching = false
-    private(set) var taught: String? // how teaching xenon the person's voice goes
+    private(set) var lesson = Lesson() // how far teaching xenon the person's voice is
+    var showsTeaching = false // the teaching screen is up
     private(set) var words = "" // what the person is saying, as Go hears it
+    private(set) var notYou = false // the last wake or turn wasn't the person's voice
     private(set) var line: String? // how hearing gets ready, or why xenon can't hear
     @ObservationIgnored let sound = Sound()
     @ObservationIgnored weak var chats: Chats? // the chat on screen is the one talking and a wake talk in
@@ -38,6 +42,8 @@ final class Voice {
                 self?.tellHearing()
             }
         }
+        sound.speaking = { [weak self] on in DispatchQueue.main.async { self?.spoke(on) } }
+        sound.loudness = { [weak self] level in DispatchQueue.main.async { self?.level = level } }
         #if os(iOS)
         let center = NotificationCenter.default
         center.addObserver(forName: Self.talkAsked, object: nil, queue: .main) { [weak self] _ in self?.talk(true) }
@@ -66,16 +72,20 @@ final class Voice {
     }
 
     func setWake(_ on: Bool) {
+        keepWake(on)
+        tellHearing(asked: on)
+    }
+
+    private func keepWake(_ on: Bool) {
         wake = on
         UserDefaults.standard.set(on, forKey: "wake")
-        tellHearing()
         listen()
     }
 
     func setOnlyMine(_ on: Bool) {
         onlyMine = on
         UserDefaults.standard.set(on, forKey: "onlyMine")
-        tellHearing()
+        tellHearing(asked: on)
     }
 
     func setNatural(_ on: Bool) {
@@ -85,15 +95,25 @@ final class Voice {
     }
 
     func talk(_ on: Bool) {
-        call("talk", ["chat": chats?.open.id ?? "", "on": on]) { self.talked(on) }
+        call("talk", ["chat": chats?.open.id ?? "", "on": on]) { _ in self.talked(on) }
     }
 
-    // teach starts teaching xenon the person's voice over, or stops, then
-    // saying after.
-    func teach(_ on: Bool, after: String? = nil) {
-        call("teach", ["on": on]) {
+    // openTeaching shows the teaching screen from its start.
+    func openTeaching() {
+        lesson = Lesson()
+        notYou = false
+        showsTeaching = true
+    }
+
+    // teach starts teaching xenon the person's voice over, or stops.
+    func teach(_ on: Bool) {
+        call("teach", ["on": on]) { answer in
             self.teaching = on
-            self.taught = on ? Words.Voice.teachSay : after
+            if on {
+                self.lesson = (try? JSONDecoder().decode(Lesson.self, from: Data(answer.utf8))) ?? Lesson()
+                self.notYou = false
+                self.line = nil // Go says again if hearing isn't ready
+            }
             self.listen()
         }
     }
@@ -101,17 +121,17 @@ final class Voice {
     // tellHearing tells Go whether the wake word is on, the chat it talks
     // in, whether the mic cancels the echo of xenon's voice, whether
     // anyone's voice is answered, and whether xenon speaks in the natural
-    // voice; each time, Go also starts the wake word over. With only the person's voice answered, Go waits to wake until it
-    // knows their voice, so the wake switch teaches it first.
-    private func tellHearing() {
+    // voice; each time, Go also starts the wake word over. With only the
+    // person's voice answered, Go won't wake until it knows their voice: the
+    // wake stays off, and the teaching screen opens if the person asked.
+    private func tellHearing(asked: Bool = false) {
         let args: [String: Any] = ["wake": wake, "chat": chats?.open.id ?? "", "cancelsEcho": sound.cancelsEcho, "anyone": !onlyMine, "natural": natural]
         call("hearing", args, failed: { why in
-            if !why.contains("voice.teach_first") {
-                self.line = Word.say(why)
-            } else if !self.teaching {
-                self.teach(true)
-            }
-        }) {}
+            self.line = Word.say(why)
+            guard why.contains("voice.teach_first") else { return }
+            self.keepWake(false)
+            if asked { self.openTeaching() }
+        }) { _ in }
     }
 
     // Go's voice events, on the main thread.
@@ -126,6 +146,10 @@ final class Voice {
             }
         case "heard":
             words = json["words"] as? String ?? ""
+            notYou = false
+        case "not_owner": // dropped, so what it heard goes too
+            words = ""
+            notYou = true
         case "woke", "talk":
             if let why = json["why"] as? String { line = Word.say(why) } // the turn heard didn't go
             MainActor.assumeIsolated {
@@ -138,20 +162,24 @@ final class Voice {
             }
             talked(topic == "woke" || json["on"] as? Bool == true)
         case "taught":
-            let takes = json["takes"] as? Int ?? 0
-            let of = json["of"] as? Int ?? 0
+            lesson.takes = json["takes"] as? Int ?? lesson.takes
+            if let read = said(json["read"]) { lesson.lines.append(read) }
             if let why = json["why"] { line = said(why) } // the take wasn't kept
-            if let read = said(json["read"]) {
-                taught = Words.Voice.teachRead + "\n" + read
-            } else if takes < of {
-                taught = Words.Voice.teachAgain(String(takes), String(of))
-            } else {
-                teach(false, after: Words.Voice.taught)
-                if wake { tellHearing() } // the wake word waited for the person's voice
+            if lesson.done {
+                line = nil
+                teach(false)
+                setWake(true) // so the person can try it at once
             }
         default:
             break
         }
+    }
+
+    // spoke shows xenon speaking, or done; what the person said before is
+    // answered by then.
+    private func spoke(_ on: Bool) {
+        speaking = on
+        if on { words = "" }
     }
 
     // talked shows talking on or off, whoever turned it.
@@ -186,6 +214,7 @@ final class Voice {
     // hear opens or closes the mic; on a Mac it keeps xenon awake while open.
     private func hear(_ on: Bool) {
         sound.listen(on)
+        if !on { level = 0 }
         #if os(macOS)
         if on, listening == nil {
             listening = ProcessInfo.processInfo.beginActivity(options: .userInitiated, reason: Words.Voice.listeningForWake)
@@ -202,76 +231,32 @@ final class Voice {
         return Word.say(String(decoding: json, as: UTF8.self))
     }
 
-    // call runs a Go call off the main thread, then done on it, or failed
-    // with Go's why.
-    private func call(_ name: String, _ args: [String: Any], failed: ((String) -> Void)? = nil, done: @escaping () -> Void) {
+    // call runs a Go call off the main thread, then done on it with Go's
+    // answer, or failed with Go's why.
+    private func call(_ name: String, _ args: [String: Any], failed: ((String) -> Void)? = nil, done: @escaping (_ answer: String) -> Void) {
         let json = String(decoding: try! JSONSerialization.data(withJSONObject: args), as: UTF8.self)
         Thread { [xenon] in
             var error: NSError?
-            _ = xenon?.call(name, args: json, error: &error)
+            let answer = xenon?.call(name, args: json, error: &error) ?? ""
             DispatchQueue.main.async {
-                guard let error else { return done() }
+                guard let error else { return done(answer) }
                 if let failed { failed(error.localizedDescription) } else { self.line = error.said }
             }
         }.start()
     }
 }
 
-// The message box's mic: it talks with xenon in the chat, and stops.
-struct MicButton: View {
-    let voice: Voice
+// How far teaching xenon the person's voice is: "Hey xenon" phrases times,
+// then sentences read out, as Go's teach answered.
+struct Lesson: Decodable {
+    var phrases = 0, sentences = 0
+    var takes = 0 // kept so far
+    var lines: [String] = [] // the sentences to read out, as Go names each
 
-    var body: some View {
-        Button {
-            voice.talk(!voice.talking)
-        } label: {
-            Label(voice.talking ? Words.Voice.stopTalking : Words.Voice.talk, image: "mic")
-        }
-        .buttonStyle(.round)
-    }
-}
+    var of: Int { phrases + sentences }
+    var done: Bool { of > 0 && takes >= of }
 
-// Above the message box: what the person says as xenon hears it, or how
-// hearing is.
-struct HeardLine: View {
-    let voice: Voice
-
-    var body: some View {
-        if let said = voice.line ?? (voice.words.isEmpty ? nil : voice.words) ?? (voice.talking ? Words.Voice.listening : nil) {
-            Text(said)
-                .font(.look(.callout))
-                .foregroundStyle(Look.quiet)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .accessibilityAddTraits(.updatesFrequently)
-        }
-    }
-}
-
-// The Model page's Voice: the wake word, teaching xenon the person's
-// voice, and on the Mac the natural voice; the iPhone speaks in its own.
-struct VoiceSection: View {
-    let voice: Voice
-
-    var body: some View {
-        Section {
-            Toggle(isOn: Binding(get: { voice.wake }, set: voice.setWake)) {
-                Text(Words.Voice.wake)
-                #if os(iOS)
-                Text(voice.line ?? Words.Voice.wakeWhileOpen)
-                #else
-                if let line = voice.line { Text(line) }
-                #endif
-            }
-            Toggle(Words.Voice.onlyMine, isOn: Binding(get: { voice.onlyMine }, set: voice.setOnlyMine))
-            Toggle(isOn: Binding(get: { voice.teaching }, set: { voice.teach($0) })) {
-                Text(Words.Voice.teach)
-                if let taught = voice.taught { Text(taught) }
-            }
-            #if os(macOS)
-            Toggle(Words.Voice.natural, isOn: Binding(get: { voice.natural }, set: voice.setNatural))
-            #endif
-        } header: {
-            Text(Words.Voice.title)
-        }
+    private enum CodingKeys: CodingKey {
+        case phrases, sentences
     }
 }
