@@ -40,6 +40,10 @@ targetTemplates:
     settings:
       base:
         KEYCHAIN_GROUP: dev.xenon
+      configs:
+        # Debug and Test builds hear recordings for tests: Voice.hearFile.
+        Debug: { SWIFT_ACTIVE_COMPILATION_CONDITIONS: $(inherited) HEARS_FILES }
+        Test: { SWIFT_ACTIVE_COMPILATION_CONDITIONS: $(inherited) HEARS_FILES }
     info:
       path: build/Info-${target_name}.plist
       properties:

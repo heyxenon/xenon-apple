@@ -242,6 +242,23 @@ final class Voice {
         #endif
     }
 
+    #if HEARS_FILES
+    // hearFile is for tests, as Android's HearFile, one ask a link:
+    // xenon://hear?talk=true turns talking on or off, as the mic button does;
+    // xenon://hear?path=Documents/hello.wav has xenon hear a 16 kHz WAV or
+    // .f32 file as if from the mic, at its pace. A path not from / is in the
+    // app's home.
+    func hearFile(_ url: URL) {
+        guard url.scheme == "xenon", url.host == "hear" else { return }
+        let asked = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
+        if let on = asked.first(where: { $0.name == "talk" })?.value {
+            talk(on == "true")
+        } else if let path = asked.first(where: { $0.name == "path" })?.value {
+            call("hear_file", ["path": path.hasPrefix("/") ? path : NSHomeDirectory() + "/" + path]) { _ in }
+        }
+    }
+    #endif
+
     // said says a word Go sent inside an event.
     private func said(_ word: Any?) -> String? {
         guard let word, let json = try? JSONSerialization.data(withJSONObject: word, options: .fragmentsAllowed) else { return nil }
