@@ -33,7 +33,7 @@ struct ChatView: View {
                             .foregroundStyle(Look.fail)
                             .frame(maxWidth: .infinity, alignment: .leading)
                     }
-                    HeardLine(voice: voice)
+                    HearingLine(voice: voice)
                     Composer(chat: chat, needsModel: needsModel, voice: voice) {
                         Task { await chats.sendDraft() }
                     }
@@ -126,30 +126,23 @@ private struct ContinueCard: View {
 }
 
 // The message box, with Stop beside Send while a turn runs, and the mic in
-// Send's place while there's nothing to send.
+// Send's place while there's nothing to send. While talking it shows the orb
+// and the voice line instead, until the person taps it to type.
 private struct Composer: View {
     @Bindable var chat: OpenChat
     let needsModel: Bool // nothing answers, so nothing can be sent
     let voice: Voice
     let send: () -> Void
     @FocusState private var focused: Bool
+    @State private var writing = false // typing while talking
 
     var body: some View {
         HStack(alignment: .bottom, spacing: Look.Space.s) {
-            TextField(Words.Chat.askLabel, text: $chat.draft, prompt: Text(needsModel ? Words.Model.chooseWho : Words.Chat.ask), axis: .vertical)
-                .textFieldStyle(.plain)
-                .lineLimit(1...6)
-                .focused($focused)
-                .onSubmit {
-                    if !needsModel {
-                        send()
-                    }
-                }
-                #if os(macOS)
-                // A window opened from the panel's Open in chat starts in the box.
-                .defaultFocus($focused, true)
-                #endif
-                .padding(.vertical, Look.Space.xs)
+            if voice.talking && blank && !writing {
+                talkLine
+            } else {
+                field
+            }
             if chat.running {
                 Button {
                     Task { await chat.stop() }
@@ -177,6 +170,46 @@ private struct Composer: View {
         .padding(.trailing, Look.Space.s)
         .padding(.vertical, Look.Space.s)
         .background(Look.container, in: RoundedRectangle(cornerRadius: Look.Radius.bubble, style: .continuous))
+        .onChange(of: focused) { _, now in
+            if !now && blank {
+                writing = false
+            }
+        }
+    }
+
+    private var field: some View {
+        TextField(Words.Chat.askLabel, text: $chat.draft, prompt: Text(needsModel ? Words.Model.chooseWho : Words.Chat.ask), axis: .vertical)
+            .textFieldStyle(.plain)
+            .lineLimit(1...6)
+            .focused($focused)
+            .onSubmit {
+                if !needsModel {
+                    send()
+                }
+            }
+            #if os(macOS)
+            // A window opened from the panel's Open in chat starts in the box.
+            .defaultFocus($focused, true)
+            #endif
+            .padding(.vertical, Look.Space.xs)
+    }
+
+    private var talkLine: some View {
+        HStack(spacing: Look.Space.s) {
+            VoiceOrb(voice: voice, working: chat.running)
+            VoiceLine(voice: voice, chat: chat)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .padding(.vertical, Look.Space.xs)
+        .contentShape(Rectangle())
+        .onTapGesture(perform: write)
+        .accessibilityAction(named: Words.Voice.type, write)
+    }
+
+    // write swaps the line for the box, then types in it once it shows.
+    private func write() {
+        writing = true
+        Task { @MainActor in focused = true }
     }
 
     private var blank: Bool {
