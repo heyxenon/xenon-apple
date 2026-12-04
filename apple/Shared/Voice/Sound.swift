@@ -210,14 +210,7 @@ final class Sound: NSObject, @unchecked Sendable {
         engine.attach(player)
         engine.connect(player, to: engine.mainMixerNode, format: Self.spoken)
         #if os(iOS)
-        if listening {
-            // Playing too, for xenon's voice: out loud, not the earpiece, with other sound lowered;
-            // a voice chat, so the echo of xenon's voice is cancelled.
-            try? AVAudioSession.sharedInstance().setCategory(.playAndRecord, mode: .voiceChat, options: [.defaultToSpeaker, .allowBluetoothHFP, .duckOthers])
-            try? AVAudioSession.sharedInstance().setActive(true)
-        } else {
-            try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
-        }
+        AudioSession.need(.mic, listening)
         #endif
         deaf = nil
         guard listening else { return }

@@ -25,6 +25,11 @@ final class Broadcast {
         audio.attach(silence)
         audio.connect(silence, to: audio.mainMixerNode, format: nil)
         silence.volume = 0
+        // The mic opening or closing changes the shared session, which stops the silence.
+        NotificationCenter.default.addObserver(forName: .AVAudioEngineConfigurationChange, object: audio, queue: .main) { [weak self] _ in
+            guard let self, on, !audio.isRunning else { return }
+            stayAwake()
+        }
         // The sheet runs outside xenon: it takes the front from xenon while it shows, and gives it back once it closes.
         NotificationCenter.default.addObserver(forName: UIApplication.willResignActiveNotification, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.resignedActive() }
@@ -127,10 +132,11 @@ final class Broadcast {
         on = false
         silence.stop()
         audio.stop()
+        AudioSession.need(.alongside, false)
     }
 
     private func stayAwake() {
-        AVAudioSession.playAlongside()
+        AudioSession.need(.alongside, true)
         let format = audio.mainMixerNode.outputFormat(forBus: 0)
         guard let second = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(format.sampleRate)), (try? audio.start()) != nil else { return }
         second.frameLength = second.frameCapacity
