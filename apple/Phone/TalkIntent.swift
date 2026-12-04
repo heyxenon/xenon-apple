@@ -14,9 +14,3 @@ struct TalkIntent: AppIntent {
         return .result()
     }
 }
-
-struct TalkShortcuts: AppShortcutsProvider {
-    static var appShortcuts: [AppShortcut] {
-        AppShortcut(intent: TalkIntent(), phrases: ["Talk to \(.applicationName)"], shortTitle: "Talk to xenon", systemImageName: "mic")
-    }
-}
