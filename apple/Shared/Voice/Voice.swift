@@ -153,7 +153,7 @@ final class Voice {
     func onEvent(_ topic: String, _ body: Data) {
         let json = (try? JSONSerialization.jsonObject(with: body) as? [String: Any]) ?? [:]
         switch topic {
-        case "hearing" where (json["why"] as? [String: Any])?["word"] as? String == "voice.no_natural":
+        case "hearing" where json["natural"] as? Bool == true:
             noNatural = said(json["why"])
         case "hearing":
             switch json["state"] as? String {
