@@ -5,7 +5,8 @@ import Xenon
 // Voice is talking with xenon on this device. Go hears and answers; this
 // opens the mic while the wake word, talking or teaching is on, says what Go
 // says through Sound, and holds what the screens show of it. On an iPhone
-// "Hey xenon" listens only while xenon is open.
+// "Hey xenon" listens only while xenon is open, and talking started there
+// keeps going behind Home.
 @Observable
 final class Voice {
     private(set) var wake = UserDefaults.standard.bool(forKey: "wake")
@@ -21,6 +22,12 @@ final class Voice {
         didSet { sound.heard = { [xenon] in xenon?.hear($0) } }
     }
     @ObservationIgnored private var away = false
+    #if os(macOS)
+    @ObservationIgnored private var listening: NSObjectProtocol? // keeps App Nap from slowing the mic
+    #else
+    // "Talk to xenon", the App Shortcut, asks this way.
+    static let talkAsked = Notification.Name("xenon.talk")
+    #endif
 
     init() {
         // Each time the mic opens, Go starts the wake word over.
@@ -32,6 +39,7 @@ final class Voice {
         }
         #if os(iOS)
         let center = NotificationCenter.default
+        center.addObserver(forName: Self.talkAsked, object: nil, queue: .main) { [weak self] _ in self?.talk(true) }
         center.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main) { [weak self] _ in
             self?.away = true
             self?.listen()
@@ -155,7 +163,7 @@ final class Voice {
         #else
         let wanted = wake || talking || teaching
         #endif
-        guard wanted else { return sound.listen(false) }
+        guard wanted else { return hear(false) }
         Task { @MainActor in
             guard await AVAudioApplication.requestRecordPermission() else {
                 line = Words.Voice.noMic
@@ -164,8 +172,21 @@ final class Voice {
                 if teaching { teach(false) }
                 return
             }
-            sound.listen(true)
+            hear(true)
         }
+    }
+
+    // hear opens or closes the mic; on a Mac it keeps xenon awake while open.
+    private func hear(_ on: Bool) {
+        sound.listen(on)
+        #if os(macOS)
+        if on, listening == nil {
+            listening = ProcessInfo.processInfo.beginActivity(options: .userInitiated, reason: Words.Voice.listeningForWake)
+        } else if !on, let activity = listening {
+            ProcessInfo.processInfo.endActivity(activity)
+            listening = nil
+        }
+        #endif
     }
 
     // said says a word Go sent inside an event.

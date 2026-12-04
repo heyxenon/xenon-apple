@@ -122,7 +122,8 @@ targets:
           - UIInterfaceOrientationLandscapeLeft
           - UIInterfaceOrientationLandscapeRight
         UIAppFonts: [Inter.ttf]
-        UIBackgroundModes: [audio] # the picture in the corner over other apps plays only with audio on
+        # Talking goes on behind Home, and the picture in the corner over other apps plays, only with audio on.
+        UIBackgroundModes: [audio]
         # The Shortcuts app calls back to xenon://shortcut/… with a shortcut's text.
         CFBundleURLTypes:
           - CFBundleURLSchemes: [xenon]
