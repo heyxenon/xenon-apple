@@ -22,6 +22,10 @@ struct MainView: View {
         }
         .tint(Look.strong)
         .font(.look(.body))
+        .alert(device.question?.question.said ?? "", isPresented: Binding(get: { device.question != nil }, set: { _ in }), presenting: device.question) { question in
+            Button(Words.Common.cancel, role: .cancel) { device.answer(false, to: question.id) }
+            Button(question.yes.said, role: .destructive) { device.answer(true, to: question.id) }
+        }
         #if os(iOS)
         .environment(\.splashing, splashing)
         .overlayPreferenceValue(MarkSpot.self) { spot in
@@ -76,10 +80,12 @@ private struct Joined: View {
                 ModelPage(device: device)
             case .permissions:
                 PermissionsPage()
+            case .plugins:
+                PluginsPage(device: device)
             case .chat, nil:
                 // One case for both, so a new chat stays the same view once
                 // its first message gives it an ID.
-                ChatView(chats: device.chats, gate: device.gate, status: device.status?.said, needsModel: device.needsModel, local: device.local, runModel: { start in Task { try? await device.runModel(start: start) } }, voice: device.voice) { page = .model }
+                ChatView(chats: device.chats, gate: device.gate, status: device.status?.said, needsModel: device.needsModel, shownName: device.shownName(of:), local: device.local, runModel: { start in Task { try? await device.runModel(start: start) } }, voice: device.voice) { page = .model }
                     .navigationTitle(chatTitle)
                     #if os(iOS)
                     .navigationBarTitleDisplayMode(.inline)

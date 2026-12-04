@@ -6,6 +6,7 @@ struct ChatView: View {
     let gate: Gate
     let status: String? // that nothing answers, or that the device thought on is offline
     let needsModel: Bool
+    let shownName: (String) -> String // what people call a device, as Devices shows it
     let local: Source? // the model on this device in use, while there is one
     let runModel: (_ start: Bool) -> Void
     let voice: Voice
@@ -24,6 +25,7 @@ struct ChatView: View {
                     }
                     if let local, !isEmpty {
                         StartStop(source: local, whileRunning: false, run: runModel)
+                            .frame(maxWidth: .infinity, alignment: .trailing)
                     }
                     if let failure = chat.failure {
                         Label(failure, image: "error")
@@ -58,7 +60,7 @@ struct ChatView: View {
         } else {
             // One view per chat, so scroll position and turn state don't
             // carry over.
-            Conversation(chat: chat, thisDevice: chats.thisDevice)
+            Conversation(chat: chat, thisDevice: chats.thisDevice, shownName: shownName)
                 .id(ObjectIdentifier(chat))
         }
     }

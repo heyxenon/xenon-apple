@@ -1,0 +1,46 @@
+[package]
+name = "xenon-watch"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[lib]
+name = "xenon_watch"
+crate-type = ["lib", "staticlib"]
+
+[dependencies]
+# tailscale-rs 0.7.1 with patches/tailscale-rs.patch, which fetch-tailscale-rs.sh applies.
+tailscale = { path = "tailscale-rs" }
+ts_control = { path = "tailscale-rs/crates/control_plane/ts_control" }
+ts_http_util = { path = "tailscale-rs/crates/utils/ts_http_util" }
+hyper = { version = "1", features = ["http1", "server"] }
+hyper-util = { version = "0.1", features = ["tokio"] }
+http-body-util = "0.1"
+tokio-tungstenite = { version = "0.30", default-features = false, features = ["handshake"] }
+futures-util = { version = "0.3", default-features = false, features = ["sink", "std"] }
+tokio = { version = "1", features = ["rt-multi-thread", "time", "sync", "io-util"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+chrono = { version = "0.4", default-features = false, features = ["std", "clock", "serde"] }
+rand = "0.10"
+url = "2"
+thiserror = "2"
+uniffi = "=0.31.2"
+jsonc-parser = { version = "0.34", features = ["serde"] }
+
+[dev-dependencies]
+tokio = { version = "1", features = ["macros"] }
+
+[features]
+bindgen = ["uniffi/cli"]
+
+[[bin]]
+name = "uniffi-bindgen"
+required-features = ["bindgen"]
+
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true

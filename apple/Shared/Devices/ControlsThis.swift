@@ -1,0 +1,53 @@
+import SwiftUI
+
+// The devices that control this one as its Bluetooth keyboard, as a section
+// of the devices page; on an iPhone, also how to pair one, which only its
+// Bluetooth settings can.
+struct ControlsThis: View {
+    let device: Device
+
+    var body: some View {
+        let rows = device.control.controlling ?? []
+        if !rows.isEmpty || showsHelp {
+            Section {
+                ForEach(rows) { row in
+                    KeyboardRow(row: row, name: device.shownName(of: row.device), busy: busyThroughThis(device.shownName(of: row.busy)))
+                }
+                if showsHelp {
+                    Text(Words.Control.pairHelp)
+                        .foregroundStyle(Look.quiet)
+                }
+            } header: {
+                Text(controlsThis)
+            }
+        }
+    }
+}
+
+// One device that controls this one, and who controls this one through it now.
+private struct KeyboardRow: View {
+    let row: Device.Row
+    let name: String // the device's, as people call it
+    let busy: String
+
+    var body: some View {
+        Text(name).foregroundStyle(row.online ? Look.ink : Look.quiet)
+        if !row.busy.isEmpty {
+            Text(busy)
+                .font(.look(.caption))
+                .foregroundStyle(Look.quiet)
+        }
+    }
+}
+
+// Words that name this device, which differ between a Mac and an iPhone, and
+// whether to say how to pair, which only an iPhone needs.
+#if os(macOS)
+private let showsHelp = false
+private let controlsThis = Words.Control.controlsThisMac
+private func busyThroughThis(_ device: String) -> String { Words.Control.busyThroughMac(device) }
+#else
+private let showsHelp = true
+private let controlsThis = Words.Control.controlsThisIphone
+private func busyThroughThis(_ device: String) -> String { Words.Control.busyThroughIphone(device) }
+#endif

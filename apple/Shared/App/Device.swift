@@ -1,4 +1,5 @@
 import SwiftUI
+import UserNotifications
 import Valet
 import Xenon
 
@@ -39,21 +40,20 @@ final class Device: NSObject, BindHostProtocol {
         var buddyFor: [String]? // null while it is no one's keyboard
         var controlledBy = "" // the device pressing on it now, or ""
         var model = "" // the model it answers with, or "" when it can't answer
+        var doorbell = false // it serves a doorbell that wakes an iPhone's paused xenon
     }
 
-    // Who controls this device and what it controls, each through a pairing;
-    // a list is null while empty.
+    // Who controls this device and what it controls, each through a Bluetooth
+    // keyboard; a list is null while empty.
     struct ControlView: Decodable {
         var controlling: [Row]?
         var controlled: [Row]?
-        var hint = ""
     }
 
     struct Row: Decodable, Identifiable {
         let device: String
         let online: Bool
-        let paired: Bool
-        let busy: String // the device controlling through this pairing now, or ""
+        let busy: String // the device controlling through this keyboard now, or ""
         var id: String { device }
     }
 
@@ -74,7 +74,12 @@ final class Device: NSObject, BindHostProtocol {
     var welcomed: Bool // first run is over
     var accounts: [Account] = [] // subscription accounts, signed in or not
     var sources: [Source] = [] // the ways this device can answer, as Go lists them
+    var plugins: [Plugin] = [] { // the programs xenon wrote to run here, as Go lists them
+        didSet { watchPlaces() }
+    }
+    var pluginsTold = 0 // counts Go's "plugins" events, each a change on some device
     var requestedPage: Page? // a page another window asks the main window to show
+    var question: Question? // what Go asks the person now, answered yes or Cancel
 
     // Who answers, kept for the next launch: this device's own model, if any,
     // and the device it thinks on, if any.
@@ -94,15 +99,26 @@ final class Device: NSObject, BindHostProtocol {
     @ObservationIgnored weak var player: Player? // the remote's, for frame to feed
     @ObservationIgnored private(set) var xenon: BindXenon?
     @ObservationIgnored private var runningTools: [String: Task<Void, Never>] = [:] // the tool calls under way, by id
+    @ObservationIgnored var noticeCategories: Set<UNNotificationCategory> = [] // one per plugin notice on screen, changed on the main actor
+    @ObservationIgnored private var answering: CheckedContinuation<Bool, Never>? // the "ask" call waiting for question's answer
     var knownModels: [Provider] = [] // read once from "models"
     private let pressing = DispatchQueue(label: "xenon-press")
     @ObservationIgnored @MainActor private lazy var signInPage = SignInPage()
     #if os(macOS)
-    @ObservationIgnored @MainActor private lazy var bluetooth = Radio()
     private let presser = Presser()
+    private let bell = Bell()
+    private let keyboard = Keyboard()
     @ObservationIgnored var sharing: Sharing?
     @ObservationIgnored var encoding = false // while Go asks for frames
+    #else
+    let broadcast = Broadcast()
+    @ObservationIgnored private(set) lazy var doorbell = Doorbell()
     #endif
+
+    // What people call device, as its row shows it: its label, else its name.
+    func shownName(of device: String) -> String {
+        peers.first { $0.name == device }?.shownName ?? device
+    }
 
     // Go's folder, named after the app, so a test build keeps its own network
     // and chats apart from the real one's on the same Mac.
@@ -114,10 +130,25 @@ final class Device: NSObject, BindHostProtocol {
         super.init()
         chats.gate = gate
         voice.chats = chats
+        UNUserNotificationCenter.current().delegate = self
         #if os(macOS)
         NotificationCenter.default.addObserver(self, selector: #selector(activated), name: NSApplication.didBecomeActiveNotification, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(quitting), name: NSApplication.willTerminateNotification, object: nil)
+        #else
+        broadcast.start(sent: { [weak self] in self?.xenon?.shareFrame($0, micros: $1) },
+                        ended: { [weak self] in self?.stopShowing() }) // the watchers would otherwise keep a frozen picture
+        broadcast.offering = { [weak self] in self?.offering($0) }
+        NotificationCenter.default.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
+            self?.tellFront(true)
+        }
+        NotificationCenter.default.addObserver(forName: UIApplication.willResignActiveNotification, object: nil, queue: .main) { [weak self] _ in
+            self?.tellFront(false)
+        }
+        if Doorbell.allowed {
+            doorbell.start() // at launch, as iOS relaunches xenon for a ring after ending it
+        }
         #endif
+        listen()
         start()
     }
 
@@ -130,10 +161,19 @@ final class Device: NSObject, BindHostProtocol {
             "platform": platform,
             "zone": TimeZone.current.identifier,
             "tools": Tools.names,
+            "hears": hears,
+            "noticeReply": true, // a notice here can have a reply box
         ]
         settings["model"] = who(thinkOn: thinkOn)
         // Hearing's libraries, and on the Mac llama-server for local models.
         settings["libs"] = Bundle.main.privateFrameworksPath
+        #if os(macOS)
+        settings["doorbell"] = true // it serves one for an iPhone's xenon (Bell)
+        settings["buddy"] = true // an iPhone's Bluetooth keyboard and mouse (Keyboard)
+        settings["touch"] = false // a keyboard and mouse, not a touchscreen
+        #else
+        settings["listens"] = true // it listens for doorbells, which wake its paused xenon
+        #endif
         var failed: NSError?
         let json = try! JSONSerialization.data(withJSONObject: settings)
         guard let xenon = BindNew(String(decoding: json, as: UTF8.self), self, &failed) else {
@@ -144,6 +184,8 @@ final class Device: NSObject, BindHostProtocol {
         self.xenon = xenon
         chats.xenon = xenon
         voice.xenon = xenon
+        powerChanged()
+        Task { await loadPlugins() } // the places to watch
         Thread {
             do {
                 try xenon.start()
@@ -161,10 +203,7 @@ final class Device: NSObject, BindHostProtocol {
         name = nil
         controlled = nil
         watched = nil
-        #if os(macOS)
-        sharing?.stop()
-        sharing = nil
-        #endif
+        stopSharing()
         Thread { [xenon] in
             xenon?.stop()
             DispatchQueue.main.async { self.start() }
@@ -183,21 +222,24 @@ final class Device: NSObject, BindHostProtocol {
         UserDefaults.standard.set(true, forKey: "welcomed")
     }
 
-    // Leaves for good, as the chats README describes, then starts afresh to
-    // sign in.
+    // Leaves for good, as the chats README describes; Go then says
+    // "removed", which starts afresh to sign in.
     @MainActor
     func leave(anyway: Bool) async throws {
         guard let xenon else { return }
         let args = anyway ? #"{"anyway":true}"# : "{}"
         _ = try await Task.detached { try xenon.call("leave", args: args) }.value
-        restart()
     }
 
-    // A Mac can be a buddy, and press on itself once Accessibility is on; an
-    // iPhone can't.
+    // Takes another device off the network for good, such as a lost phone.
+    func remove(_ peer: Peer) {
+        call("devices.remove", ["device": peer.name])
+    }
+
+    // A Mac presses on itself once Accessibility is on; an iPhone can't.
+
     private func announce(_ xenon: BindXenon) {
         #if os(macOS)
-        xenon.setBuddy(true)
         xenon.setPresses(AXIsProcessTrusted())
         #endif
     }
@@ -222,20 +264,32 @@ final class Device: NSObject, BindHostProtocol {
     }
     #endif
 
-    // IOBluetooth wants the main thread, and Go's thread waits for the
-    // answer.
+    // A Mac is an iPhone's Bluetooth keyboard, with a doorbell for the
+    // iPhone's xenon beside it; an iPhone is neither.
     func radio(_ op: String?) throws {
         #if os(macOS)
-        let done = DispatchSemaphore(value: 0)
-        nonisolated(unsafe) var failed: Error?
-        Task { @MainActor in
-            do { try await bluetooth.run(Data((op ?? "").utf8)) } catch { failed = error }
-            done.signal()
+        let op = try JSONDecoder().decode(RadioOp.self, from: Data((op ?? "").utf8))
+        let device = op.device ?? ""
+        switch op.action {
+        case "show":
+            bell.serve()
+            keyboard.show(op.descriptor ?? Data())
+        case "ring":
+            try bell.ring(op.bell ?? "", answer: op.answer ?? "", device: device)
+        case "know":
+            try bell.ring(op.bell ?? "", answer: op.answer ?? "", device: device)
+            try keyboard.know(device)
+        case "link":
+            try keyboard.link(device, op.descriptor ?? Data())
+        case "send":
+            try keyboard.send(op.reports ?? [], to: device)
+        case "unlink":
+            keyboard.unlink(device)
+        default:
+            throw ToolError(word: "bluetooth.cant_be_keyboard")
         }
-        done.wait()
-        if let failed { throw failed }
         #else
-        throw ToolError("An iPhone can't be a Bluetooth keyboard.")
+        throw ToolError("This device can't be a Bluetooth keyboard.")
         #endif
     }
 
@@ -339,8 +393,8 @@ final class Device: NSObject, BindHostProtocol {
     }
     #endif
 
-    // Go also asks "allow" this way, though it isn't a tool. Cancelling the
-    // call's task stops it.
+    // Go also asks "allow" and "ask" this way, though they aren't tools.
+    // Cancelling the call's task stops it.
     private func runTool(_ body: Data) {
         guard let call = try? JSONSerialization.jsonObject(with: body) as? [String: Any],
               let id = call["id"] as? String, let name = call["name"] as? String else { return }
@@ -350,6 +404,8 @@ final class Device: NSObject, BindHostProtocol {
             do {
                 if name == "allow" {
                     answer["result"] = try allowFiles()
+                } else if name == "ask" {
+                    answer["result"] = try await ask(body)
                 } else {
                     answer["result"] = try await Tools.run(name, call["arguments"] as? [String: Any] ?? [:], gate: gate)
                 }
@@ -369,6 +425,38 @@ final class Device: NSObject, BindHostProtocol {
         #else
         throw ToolError("This iPhone only lets xenon use its own folder.")
         #endif
+    }
+
+    // Go's "ask" {"question","yes"}, answered {"yes":…}; cancelling the call
+    // takes the question away.
+    @MainActor
+    private func ask(_ body: Data) async throws -> [String: Any] {
+        let asked = try JSONDecoder().decode(AskCall.self, from: body).arguments
+        let id = asked.id
+        let yes = await withTaskCancellationHandler {
+            await withCheckedContinuation { waiting in
+                if let before = question {
+                    answer(false, to: before.id) // one question at a time
+                }
+                answering = waiting
+                question = asked
+                if !inFront {
+                    Task { await gate.notify(asked.question.said, as: "question") }
+                }
+            }
+        } onCancel: {
+            Task { @MainActor in self.answer(false, to: id) }
+        }
+        return ["yes": yes]
+    }
+
+    // A late answer to a question already gone leaves the newer one be.
+    func answer(_ yes: Bool, to id: UUID) {
+        guard question?.id == id else { return }
+        answering?.resume(returning: yes)
+        answering = nil
+        question = nil
+        UNUserNotificationCenter.current().removeDeliveredNotifications(withIdentifiers: ["question"])
     }
 
     func event(_ topic: String?, body: String?) {
@@ -394,8 +482,18 @@ final class Device: NSObject, BindHostProtocol {
                 voice.joined()
             case "peers":
                 peers = (try? JSONDecoder().decode([Peer].self, from: body)) ?? []
+                #if os(iOS)
+                if peers.contains(where: \.state.doorbell) {
+                    doorbell.start() // the network's doorbells can wake xenon from now on
+                }
+                #endif
             case "sources":
                 sources = (try? JSONDecoder().decode([Source].self, from: body)) ?? sources
+            case "plugins":
+                plugins = (try? JSONDecoder().decode([Plugin].self, from: body)) ?? plugins
+                pluginsTold += 1
+            case "notify":
+                if let notice = try? JSONDecoder().decode(Notice.self, from: body) { Task { await show(notice) } }
             case "status": // {} while all is well
                 status = try? JSONDecoder().decode(Word.self, from: body)
             case "state":
@@ -418,15 +516,13 @@ final class Device: NSObject, BindHostProtocol {
                     // A watch that ends before its first frame failed, and said why;
                     // a later note, such as about control, isn't why it ended.
                     let failed = picturing ? nil : said
-                    watchEnded = failed ?? ended?["error"].map(Word.say) ?? Words.Watching.ended(device)
+                    watchEnded = failed ?? ended?["error"].map(Word.say) ?? Words.Watching.ended(shownName(of: device))
                     watched = nil
                 }
-            #if os(macOS)
             case "encode":
                 if let asked = try? JSONDecoder().decode(Encode.self, from: body) { encode(asked) }
             case "keyframe":
-                sharing?.keyFrame()
-            #endif
+                keyFrame()
             case "removed":
                 restart() // signs in again
             case "account":
@@ -456,6 +552,20 @@ final class Device: NSObject, BindHostProtocol {
             }
         }
     }
+}
+
+struct Question: Decodable, Identifiable {
+    let question: Word
+    let yes: Word
+    let id = UUID()
+
+    private enum CodingKeys: String, CodingKey {
+        case question, yes
+    }
+}
+
+private struct AskCall: Decodable {
+    let arguments: Question
 }
 
 private struct WatchOpened: Decodable {

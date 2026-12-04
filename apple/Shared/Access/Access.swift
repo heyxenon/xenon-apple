@@ -1,16 +1,18 @@
 #if os(macOS)
 import AppKit
+import CoreLocation
 
-// Access is something a tool can't run without. On the Mac it's a switch in
-// System Settings.
+// Access is something a tool or plugin can't run without. On the Mac it's a
+// switch in System Settings.
 enum Access: CaseIterable {
-    case accessibility, screenRecording
+    case accessibility, screenRecording, locationAlways
 
     // The model reads this in a tool's error, so it stays in English.
     var what: String {
         switch self {
         case .accessibility: "Accessibility"
         case .screenRecording: "Screen Recording"
+        case .locationAlways: "your location all the time"
         }
     }
 
@@ -20,6 +22,7 @@ enum Access: CaseIterable {
         switch self {
         case .accessibility: Words.Permissions.clickAndType
         case .screenRecording: Words.Permissions.screenRecording
+        case .locationAlways: Words.Permissions.locationAlways
         }
     }
 
@@ -27,6 +30,7 @@ enum Access: CaseIterable {
         switch self {
         case .accessibility: "control"
         case .screenRecording: "screen"
+        case .locationAlways: "permissions"
         }
     }
 
@@ -37,11 +41,12 @@ enum Access: CaseIterable {
         switch self {
         case .accessibility: AXIsProcessTrusted()
         case .screenRecording: CGPreflightScreenCaptureAccess()
+        case .locationAlways: locations.authorizationStatus == .authorizedAlways
         }
     }
 
     // ask lists xenon in the setting's pane, prompting the first time, and
-    // opens the pane.
+    // opens the pane; location asks in a dialog the first time instead.
     @MainActor
     func ask() async {
         let pane: String
@@ -52,6 +57,11 @@ enum Access: CaseIterable {
         case .screenRecording:
             CGRequestScreenCaptureAccess()
             pane = "Privacy_ScreenCapture"
+        case .locationAlways where locations.authorizationStatus == .notDetermined:
+            locations.requestAlwaysAuthorization()
+            return
+        case .locationAlways:
+            pane = "Privacy_LocationServices"
         }
         NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?\(pane)")!)
     }
@@ -62,10 +72,10 @@ import CoreLocation
 import EventKit
 import UIKit
 
-// Access is something a tool can't run without. On iPhone it's a permission,
-// asked for in the system dialog.
+// Access is something a tool or plugin can't run without. On iPhone it's a
+// permission, asked for in the system dialog.
 enum Access: CaseIterable {
-    case calendar, reminders, contacts, location
+    case calendar, reminders, contacts, location, locationAlways
 
     // The model reads this in a tool's error, so it stays in English.
     var what: String {
@@ -74,6 +84,7 @@ enum Access: CaseIterable {
         case .reminders: "your reminders"
         case .contacts: "your contacts"
         case .location: "your location"
+        case .locationAlways: "your location all the time"
         }
     }
 
@@ -82,7 +93,7 @@ enum Access: CaseIterable {
         case .calendar: Words.Access.needsCalendar
         case .reminders: Words.Access.needsReminders
         case .contacts: Words.Access.needsContacts
-        case .location: Words.Access.needsLocation
+        case .location, .locationAlways: Words.Access.needsLocation
         }
     }
 
@@ -92,6 +103,7 @@ enum Access: CaseIterable {
         case .reminders: Words.Permissions.reminders
         case .contacts: Words.Permissions.contacts
         case .location: Words.Permissions.location
+        case .locationAlways: Words.Permissions.locationAlways
         }
     }
 
@@ -105,6 +117,7 @@ enum Access: CaseIterable {
         case .reminders: EKEventStore.authorizationStatus(for: .reminder) == .fullAccess
         case .contacts: CNContactStore.authorizationStatus(for: .contacts) == .authorized
         case .location: [.authorizedWhenInUse, .authorizedAlways].contains(locations.authorizationStatus)
+        case .locationAlways: locations.authorizationStatus == .authorizedAlways
         }
     }
 
@@ -121,12 +134,11 @@ enum Access: CaseIterable {
             _ = try? await CNContactStore().requestAccess(for: .contacts)
         case .location where locations.authorizationStatus == .notDetermined:
             locations.requestWhenInUseAuthorization()
+        case .locationAlways where locations.authorizationStatus == .notDetermined:
+            locations.requestAlwaysAuthorization()
         default:
             await UIApplication.shared.open(URL(string: UIApplication.openSettingsURLString)!)
         }
     }
 }
-
-// The manager has to outlive its dialog.
-private let locations = CLLocationManager()
 #endif

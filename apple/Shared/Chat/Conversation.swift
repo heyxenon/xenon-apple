@@ -5,6 +5,7 @@ import SwiftUI
 struct Conversation: View {
     let chat: OpenChat
     let thisDevice: String // to tell messages queued on other devices
+    let shownName: (String) -> String
 
     var body: some View {
         ScrollView {
@@ -29,7 +30,7 @@ struct Conversation: View {
                 if chat.running {
                     Answering(chat: chat)
                 } else if let turn = endedTurn {
-                    TurnEnd(turn: turn)
+                    TurnEnd(turn: turn, device: shownName(turn.device))
                 }
                 ForEach(chat.queue) { message in
                     WaitingMessage(text: message.text, status: waiting(message)) {
@@ -74,7 +75,7 @@ struct Conversation: View {
         if message.from.isEmpty || message.from == thisDevice {
             return Text(Words.Chat.waiting)
         }
-        return Text(Words.Chat.waitingFrom(message.from))
+        return Text(Words.Chat.waitingFrom(shownName(message.from)))
     }
 }
 
@@ -183,6 +184,7 @@ private struct WorkRow: View {
                 }
             }
             .padding(.top, Look.Space.xs)
+            .frame(maxWidth: .infinity, alignment: .leading) // the list sits under its line, not centred
         } label: {
             summary
         }
@@ -231,6 +233,7 @@ private struct Answering: View {
 // How the last turn ended, when it didn't simply answer.
 private struct TurnEnd: View {
     let turn: Turn
+    let device: String // the device it ran on, as people call it
 
     var body: some View {
         Group {
@@ -254,7 +257,7 @@ private struct TurnEnd: View {
                 Label(Words.Chat.stopped, image: "stop")
                     .foregroundStyle(Look.quiet)
             case .away:
-                Label(turn.device.isEmpty ? Words.Chat.awayUnknown : Words.Chat.away(turn.device), image: "offline")
+                Label(turn.device.isEmpty ? Words.Chat.awayUnknown : Words.Chat.away(device), image: "offline")
                     .foregroundStyle(Look.quiet)
             case .running, .done:
                 EmptyView()
