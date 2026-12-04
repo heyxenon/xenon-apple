@@ -11,6 +11,7 @@ import Xenon
 final class Voice {
     private(set) var wake = UserDefaults.standard.bool(forKey: "wake")
     private(set) var onlyMine = UserDefaults.standard.object(forKey: "onlyMine") as? Bool ?? true
+    private(set) var natural = UserDefaults.standard.bool(forKey: "natural")
     private(set) var talking = false
     private(set) var teaching = false
     private(set) var taught: String? // how teaching xenon the person's voice goes
@@ -77,6 +78,12 @@ final class Voice {
         tellHearing()
     }
 
+    func setNatural(_ on: Bool) {
+        natural = on
+        UserDefaults.standard.set(on, forKey: "natural")
+        tellHearing()
+    }
+
     func talk(_ on: Bool) {
         call("talk", ["chat": chats?.open.id ?? "", "on": on]) { self.talked(on) }
     }
@@ -92,12 +99,12 @@ final class Voice {
     }
 
     // tellHearing tells Go whether the wake word is on, the chat it talks
-    // in, whether the mic cancels the echo of xenon's voice, and whether
-    // anyone's voice is answered; each time, Go also starts the wake word
-    // over. With only the person's voice answered, Go waits to wake until it
+    // in, whether the mic cancels the echo of xenon's voice, whether
+    // anyone's voice is answered, and whether xenon speaks in the natural
+    // voice; each time, Go also starts the wake word over. With only the person's voice answered, Go waits to wake until it
     // knows their voice, so the wake switch teaches it first.
     private func tellHearing() {
-        let args: [String: Any] = ["wake": wake, "chat": chats?.open.id ?? "", "cancelsEcho": sound.cancelsEcho, "anyone": !onlyMine]
+        let args: [String: Any] = ["wake": wake, "chat": chats?.open.id ?? "", "cancelsEcho": sound.cancelsEcho, "anyone": !onlyMine, "natural": natural]
         call("hearing", args, failed: { why in
             if !why.contains("voice.teach_first") {
                 self.line = Word.say(why)
@@ -240,8 +247,8 @@ struct HeardLine: View {
     }
 }
 
-// The Model page's Voice: the wake word, and teaching xenon the person's
-// voice.
+// The Model page's Voice: the wake word, teaching xenon the person's
+// voice, and on the Mac the natural voice; the iPhone speaks in its own.
 struct VoiceSection: View {
     let voice: Voice
 
@@ -260,6 +267,9 @@ struct VoiceSection: View {
                 Text(Words.Voice.teach)
                 if let taught = voice.taught { Text(taught) }
             }
+            #if os(macOS)
+            Toggle(Words.Voice.natural, isOn: Binding(get: { voice.natural }, set: voice.setNatural))
+            #endif
         } header: {
             Text(Words.Voice.title)
         }
