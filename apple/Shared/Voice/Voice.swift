@@ -85,7 +85,7 @@ final class Voice {
     }
 
     func talk(_ on: Bool) {
-        call("talk", ["chat": chats?.open.id ?? "", "on": on]) { self.talked(on) }
+        call("talk", ["chat": chats?.open.id ?? "", "on": on], failed: teachFirst) { self.talked(on) }
     }
 
     // teach starts teaching xenon the person's voice over, or stops, then
@@ -101,17 +101,21 @@ final class Voice {
     // tellHearing tells Go whether the wake word is on, the chat it talks
     // in, whether the mic cancels the echo of xenon's voice, whether
     // anyone's voice is answered, and whether xenon speaks in the natural
-    // voice; each time, Go also starts the wake word over. With only the person's voice answered, Go waits to wake until it
-    // knows their voice, so the wake switch teaches it first.
+    // voice; each time, Go also starts the wake word over.
     private func tellHearing() {
         let args: [String: Any] = ["wake": wake, "chat": chats?.open.id ?? "", "cancelsEcho": sound.cancelsEcho, "anyone": !onlyMine, "natural": natural]
-        call("hearing", args, failed: { why in
-            if !why.contains("voice.teach_first") {
-                self.line = Word.say(why)
-            } else if !self.teaching {
-                self.teach(true)
-            }
-        }) {}
+        call("hearing", args, failed: teachFirst) {}
+    }
+
+    // teachFirst shows why Go refused; with only the person's voice
+    // answered, Go waits to wake or talk until it knows their voice, so the
+    // wake switch or the mic button teaches it first.
+    private func teachFirst(_ why: String) {
+        if !why.contains("voice.teach_first") {
+            line = Word.say(why)
+        } else if !teaching {
+            teach(true)
+        }
     }
 
     // Go's voice events, on the main thread.
