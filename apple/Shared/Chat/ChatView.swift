@@ -44,6 +44,7 @@ struct ChatView: View {
                 .background(Look.canvas)
             }
             .onChange(of: chat.id) { voice.inChat() } // a wake talks in the chat on screen
+            .onChange(of: chat.running) { if !chat.running { voice.forgetTeachFirst() } } // a turn answered
     }
 
     @ViewBuilder private var content: some View {

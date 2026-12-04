@@ -18,7 +18,9 @@ final class Voice {
     private(set) var teaching = false
     private(set) var taught = false // xenon knows the person's voice, as Go says
     private(set) var lesson = Lesson() // how far teaching xenon the person's voice is
-    var showsTeaching = false // the teaching screen is up
+    var showsTeaching = false { // the teaching screen is up
+        didSet { if !showsTeaching { forgetTeachFirst() } }
+    }
     private(set) var words = "" // what the person is saying, as Go hears it
     private(set) var notYou = false // the last wake or turn wasn't the person's voice
     private(set) var line: String? // how hearing gets ready, or why xenon can't hear
@@ -127,7 +129,14 @@ final class Voice {
     // voice; each time, Go also starts the wake word over.
     private func tellHearing(asked: Bool = false) {
         let args: [String: Any] = ["wake": wake, "chat": chats?.open.id ?? "", "cancelsEcho": sound.cancelsEcho, "anyone": !onlyMine, "natural": natural]
-        call("hearing", args, failed: { self.teachFirst($0, asked: asked) }) { _ in }
+        call("hearing", args, failed: { self.teachFirst($0, asked: asked) }) { _ in self.forgetTeachFirst() }
+    }
+
+    // forgetTeachFirst takes the teach-first line away once it no longer
+    // holds: Go accepted the settings, or the person taught or turned the
+    // check off.
+    func forgetTeachFirst() {
+        if line == Words.Voice.teachFirst { line = nil }
     }
 
     // teachFirst shows why Go refused; with only the person's voice
