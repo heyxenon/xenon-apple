@@ -15,11 +15,11 @@ struct VoiceSection: View {
                 }
             }
             Toggle(Words.Voice.onlyMine, isOn: Binding(get: { voice.onlyMine }, set: voice.setOnlyMine))
-            Button(Words.Voice.teach, action: voice.openTeaching)
+            Button(voice.taught ? Words.Voice.teachRedo : Words.Voice.teach, action: voice.openTeaching)
             #if os(macOS)
             Toggle(isOn: Binding(get: { voice.natural }, set: voice.setNatural)) {
                 Text(Words.Voice.natural)
-                Text(Words.Voice.naturalAbout)
+                Text(voice.noNatural ?? Words.Voice.naturalAbout)
             }
             #endif
         } header: {

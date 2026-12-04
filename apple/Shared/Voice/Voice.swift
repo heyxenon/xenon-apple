@@ -13,14 +13,16 @@ final class Voice {
     private(set) var onlyMine = UserDefaults.standard.object(forKey: "onlyMine") as? Bool ?? true
     private(set) var natural = UserDefaults.standard.bool(forKey: "natural")
     private(set) var talking = false
-    private(set) var speaking = false // until the person heard all xenon said
+    private(set) var speaking = false // until the person heard all xenon said, as Go says
     private(set) var level: Float = 0 // how loud the mic is, 0 to 1, while open
     private(set) var teaching = false
+    private(set) var taught = false // xenon knows the person's voice, as Go says
     private(set) var lesson = Lesson() // how far teaching xenon the person's voice is
     var showsTeaching = false // the teaching screen is up
     private(set) var words = "" // what the person is saying, as Go hears it
     private(set) var notYou = false // the last wake or turn wasn't the person's voice
     private(set) var line: String? // how hearing gets ready, or why xenon can't hear
+    private(set) var noNatural: String? // why the natural voice doesn't speak
     @ObservationIgnored let sound = Sound()
     @ObservationIgnored weak var chats: Chats? // the chat on screen is the one talking and a wake talk in
     @ObservationIgnored var xenon: BindXenon? {
@@ -42,7 +44,6 @@ final class Voice {
                 self?.tellHearing()
             }
         }
-        sound.speaking = { [weak self] on in DispatchQueue.main.async { self?.spoke(on) } }
         sound.loudness = { [weak self] level in DispatchQueue.main.async { self?.level = level } }
         #if os(iOS)
         let center = NotificationCenter.default
@@ -90,6 +91,7 @@ final class Voice {
 
     func setNatural(_ on: Bool) {
         natural = on
+        noNatural = nil
         UserDefaults.standard.set(on, forKey: "natural")
         tellHearing()
     }
@@ -141,6 +143,8 @@ final class Voice {
     func onEvent(_ topic: String, _ body: Data) {
         let json = (try? JSONSerialization.jsonObject(with: body) as? [String: Any]) ?? [:]
         switch topic {
+        case "hearing" where (json["why"] as? [String: Any])?["word"] as? String == "voice.no_natural":
+            noNatural = said(json["why"])
         case "hearing":
             switch json["state"] as? String {
             case "getting_ready": line = Words.Voice.gettingReady(String(json["percent"] as? Int ?? 0))
@@ -164,15 +168,21 @@ final class Voice {
                 #endif
             }
             talked(topic == "woke" || json["on"] as? Bool == true)
-        case "taught":
+        case "speaking":
+            spoke(json["on"] as? Bool == true)
+        case "owner":
+            taught = json["taught"] as? Bool == true
+            guard teaching else { break }
             lesson.takes = json["takes"] as? Int ?? lesson.takes
-            if let read = said(json["read"]) { lesson.lines.append(read) }
-            if let why = json["why"] { line = said(why) } // the take wasn't kept
             if lesson.done {
+                teaching = false // at once, so the hearing told next doesn't end it again
                 line = nil
                 teach(false)
                 setWake(true) // so the person can try it at once
             }
+        case "taught":
+            if let read = said(json["read"]) { lesson.lines.append(read) }
+            if let why = json["why"] { line = said(why) } // the take wasn't kept
         default:
             break
         }

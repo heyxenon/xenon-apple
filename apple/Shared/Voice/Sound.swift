@@ -11,10 +11,12 @@ import CoreAudio
 final class Sound: NSObject, @unchecked Sendable {
     var heard: (Data) -> Void = { _ in }
     var reopened: (_ cantHear: String?) -> Void = { _ in } // the mic opened again, after a call, a new mic or a switch
+    var loudness: (Float) -> Void = { _ in } // the mic's level, 0 to 1, every levelSamples
     private(set) var cancelsEcho = false
 
     private static let spoken = AVAudioFormat(standardFormatWithSampleRate: 24_000, channels: 1)!
     private static let hearing = AVAudioFormat(standardFormatWithSampleRate: 16_000, channels: 1)!
+    private static let levelSamples = 800 // 50 ms of the mic: often enough for the level to look live
     private static let device = AVSpeechSynthesisVoice.speechVoices()
         .filter { $0.language == AVSpeechSynthesisVoice.currentLanguageCode() && $0.gender == .female }
         .max { $0.quality.rawValue < $1.quality.rawValue }
@@ -34,6 +36,7 @@ final class Sound: NSObject, @unchecked Sendable {
     private var unsaid: [String] = [] // for the device voice, the first being made now
     private var converter: AVAudioConverter?
     private var deaf: String?
+    private var squares: Float = 0, measured = 0 // the mic's level so far, on the feeding queue
 
     override init() {
         super.init()
@@ -137,7 +140,9 @@ final class Sound: NSObject, @unchecked Sendable {
         guard engine.isRunning || (try? engine.start()) != nil else { return played() }
         let mine = hushes
         player.scheduleBuffer(buffer, completionCallbackType: .dataPlayedBack) { [self] _ in
-            lock.withLock { if mine == hushes { played() } }
+            lock.withLock {
+                if mine == hushes { played() }
+            }
         }
         if !player.isPlaying { player.play() }
     }
@@ -181,14 +186,7 @@ final class Sound: NSObject, @unchecked Sendable {
         engine.attach(player)
         engine.connect(player, to: engine.mainMixerNode, format: Self.spoken)
         #if os(iOS)
-        if listening {
-            // Playing too, for xenon's voice: out loud, not the earpiece, with other sound lowered;
-            // a voice chat, so the echo of xenon's voice is cancelled.
-            try? AVAudioSession.sharedInstance().setCategory(.playAndRecord, mode: .voiceChat, options: [.defaultToSpeaker, .allowBluetoothHFP, .duckOthers])
-            try? AVAudioSession.sharedInstance().setActive(true)
-        } else {
-            try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
-        }
+        AudioSession.need(.mic, listening)
         #endif
         deaf = nil
         guard listening else { return }
@@ -204,6 +202,7 @@ final class Sound: NSObject, @unchecked Sendable {
             feeding.async { [self] in
                 guard let out = toHearing.converted(buffer), out.frameLength > 0 else { return }
                 heard(Data(bytes: out.floatChannelData![0], count: Int(out.frameLength) * 4))
+                measure(out)
             }
             return noErr
         }
@@ -212,13 +211,29 @@ final class Sound: NSObject, @unchecked Sendable {
         if (try? engine.start()) == nil { deaf = Self.cantHear() }
     }
 
-    private static func cantHear() -> String {
+    // measure tells loudness the mic's level, as the screens show it, every
+    // levelSamples. On the feeding queue.
+    private func measure(_ sound: AVAudioPCMBuffer) {
+        let samples = UnsafeBufferPointer(start: sound.floatChannelData![0], count: Int(sound.frameLength))
+        squares += samples.reduce(0) { $0 + $1 * $1 }
+        measured += samples.count
+        guard measured >= Self.levelSamples else { return }
+        let loud = (squares / Float(measured)).squareRoot()
+        loudness(min(1, (loud * 10).squareRoot())) // speech is quiet next to full scale, so it's lifted
+        (squares, measured) = (0, 0)
+    }
+
+    // The mic's name, as the person knows it.
+    static var mic: String? {
         #if os(iOS)
-        let name = AVAudioSession.sharedInstance().currentRoute.inputs.first?.portName
+        AVAudioSession.sharedInstance().currentRoute.inputs.first?.portName
         #else
-        let name = AVCaptureDevice.default(for: .audio)?.localizedName
+        AVCaptureDevice.default(for: .audio)?.localizedName
         #endif
-        return name.map(Words.Voice.cantHearThrough) ?? Words.Voice.cantHear
+    }
+
+    private static func cantHear() -> String {
+        mic.map(Words.Voice.cantHearThrough) ?? Words.Voice.cantHear
     }
 }
 
