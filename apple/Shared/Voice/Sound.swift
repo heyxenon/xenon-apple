@@ -43,7 +43,11 @@ final class Sound: NSObject, @unchecked Sendable {
         build()
         NotificationCenter.default.addObserver(self, selector: #selector(changed), name: .AVAudioEngineConfigurationChange, object: nil)
         #if os(iOS)
-        NotificationCenter.default.addObserver(self, selector: #selector(rebuild), name: AVAudioSession.interruptionNotification, object: nil)
+        // A call or another app's sound stops the engine; one started while it lasts fails, so it starts once it ends.
+        NotificationCenter.default.addObserver(forName: AVAudioSession.interruptionNotification, object: nil, queue: nil) { [weak self] note in
+            let type = (note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt).flatMap(AVAudioSession.InterruptionType.init)
+            if type == .ended { self?.rebuild() }
+        }
         NotificationCenter.default.addObserver(forName: AVAudioSession.routeChangeNotification, object: nil, queue: .main) { [weak self] note in
             let reason = (note.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt).flatMap(AVAudioSession.RouteChangeReason.init)
             if reason == .newDeviceAvailable || reason == .oldDeviceUnavailable { self?.moved() }
@@ -162,7 +166,7 @@ final class Sound: NSObject, @unchecked Sendable {
     // new one also recovers from a route change or a call. What the old one
     // hadn't said yet is dropped and counts as heard, so talk doesn't wait
     // for it.
-    @objc private func rebuild() {
+    private func rebuild() {
         let old = lock.withLock { engine }
         old.stop()
         synthesizer.stopSpeaking(at: .immediate)
