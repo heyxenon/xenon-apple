@@ -97,6 +97,7 @@ final class Voice {
     }
 
     func talk(_ on: Bool) {
+        line = nil
         call("talk", ["chat": chats?.open.id ?? "", "on": on], failed: { self.teachFirst($0) }) { _ in self.talked(on) }
     }
 
@@ -154,11 +155,11 @@ final class Voice {
         case "heard":
             words = json["words"] as? String ?? ""
             notYou = false
+            if !words.isEmpty { line = nil } // it hears again
         case "not_owner": // dropped, so what it heard goes too
             words = ""
             notYou = true
         case "woke", "talk":
-            if let why = json["why"] as? String { line = Word.say(why) } // the turn heard didn't go
             MainActor.assumeIsolated {
                 if let chat = json["chat"] as? String, !chat.isEmpty, chat != chats?.open.id {
                     chats?.show(chat)
@@ -168,6 +169,7 @@ final class Voice {
                 #endif
             }
             talked(topic == "woke" || json["on"] as? Bool == true)
+            if let why = json["why"] as? String { line = Word.say(why) } // the turn heard didn't go
         case "speaking":
             spoke(json["on"] as? Bool == true)
         case "owner":
@@ -195,11 +197,13 @@ final class Voice {
         if on { words = "" }
     }
 
-    // talked shows talking on or off, whoever turned it.
+    // talked shows talking on or off, whoever turned it; turned on, an old
+    // line no longer holds.
     private func talked(_ on: Bool) {
         guard on != talking else { return }
         talking = on
         words = ""
+        if on { line = nil }
         listen()
     }
 
@@ -214,10 +218,10 @@ final class Voice {
         guard wanted else { return hear(false) }
         Task { @MainActor in
             guard await AVAudioApplication.requestRecordPermission() else {
-                line = Words.Voice.noMic
                 if wake { setWake(false) }
                 if talking { talk(false) }
                 if teaching { teach(false) }
+                line = Words.Voice.noMic
                 return
             }
             hear(true)
