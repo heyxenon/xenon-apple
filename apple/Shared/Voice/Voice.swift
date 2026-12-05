@@ -98,9 +98,24 @@ final class Voice {
         tellHearing()
     }
 
+    // talk turns talking on or off. The mic opens first, and Go learns
+    // whether it cancels the echo, which a device talked to needs to hear
+    // the person over xenon's voice.
     func talk(_ on: Bool) {
         line = nil
-        call("talk", ["chat": chats?.open.id ?? "", "on": on], failed: { self.teachFirst($0) }) { _ in self.talked(on) }
+        guard on else { return askTalk(false) }
+        Task { @MainActor in
+            guard await AVAudioApplication.requestRecordPermission() else {
+                line = Words.Voice.noMic
+                return
+            }
+            hear(true)
+            tellHearing { self.askTalk(true) }
+        }
+    }
+
+    private func askTalk(_ on: Bool) {
+        call("talk", ["chat": chats?.open.id ?? "", "on": on], failed: { self.teachFirst($0); self.listen() }) { _ in self.talked(on) }
     }
 
     // openTeaching shows the teaching screen from its start.
@@ -127,9 +142,12 @@ final class Voice {
     // in, whether the mic cancels the echo of xenon's voice, whether
     // anyone's voice is answered, and whether xenon speaks in the natural
     // voice; each time, Go also starts the wake word over.
-    private func tellHearing(asked: Bool = false) {
+    private func tellHearing(asked: Bool = false, then: @escaping () -> Void = {}) {
         let args: [String: Any] = ["wake": wake, "chat": chats?.open.id ?? "", "cancelsEcho": sound.cancelsEcho, "anyone": !onlyMine, "natural": natural]
-        call("hearing", args, failed: { self.teachFirst($0, asked: asked) }) { _ in self.forgetTeachFirst() }
+        call("hearing", args, failed: { self.teachFirst($0, asked: asked); then() }) { _ in
+            self.forgetTeachFirst()
+            then()
+        }
     }
 
     // forgetTeachFirst takes the teach-first line away once it no longer
