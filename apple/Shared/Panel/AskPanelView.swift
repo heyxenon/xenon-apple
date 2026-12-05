@@ -152,7 +152,7 @@ private struct PanelRow: View {
         }
     }
 
-    // Most urgent first: what xenon needs, what it's doing, Done, a problem, or the prompt.
+    // Most urgent first: what xenon needs, what it's doing, why hearing stopped, Done, a problem, or the prompt.
     @ViewBuilder private var line: some View {
         if device.chats.offersContinue {
             Text(Words.Panel.needsSetting)
@@ -160,6 +160,9 @@ private struct PanelRow: View {
             VoiceLine(voice: device.voice, chat: chat)
         } else if chat.running {
             Text(chat.currentTool.map(toolName) ?? Words.Chat.working)
+        } else if let why = device.voice.line {
+            Text(why)
+                .foregroundStyle(Look.quiet)
         } else if chat.turn?.state == .done {
             Text(Words.Common.done)
         } else if let problem = chat.failure ?? chat.turn?.error.map(Word.say) {
