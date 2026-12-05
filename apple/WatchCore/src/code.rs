@@ -18,6 +18,9 @@ const CODE_RETRY: Duration = Duration::from_secs(5);
 /// How often the watch asks the server whether it was added.
 const ADDED_EVERY: Duration = Duration::from_secs(2);
 
+/// The secret that holds the watch's DeviceID, as Go's network.deviceSecret.
+const DEVICE_ID: &str = "network.device";
+
 /// A code that adds the watch, as the join service gives it.
 #[derive(Serialize, Deserialize)]
 struct Code {
@@ -54,7 +57,7 @@ async fn show_code(host: &Arc<dyn Host>, link: &str) -> Duration {
 /// Asks the join service for a code that adds the watch, waiting to sign in
 /// at link, to the network of whoever types it.
 async fn ask_code(host: &Arc<dyn Host>, link: &str) -> Result<Code, String> {
-    let asked = serde_json::json!({ "link": link }).to_string().into_bytes();
+    let asked = serde_json::json!({ "link": link, "device": device_id(host)? }).to_string().into_bytes();
     let answer = fetch(host, "POST", format!("{}/codes", config().join_url), asked).await;
     if answer.status != 200 {
         return Err(format!("join service: {}", answer.status));
@@ -62,4 +65,18 @@ async fn ask_code(host: &Arc<dyn Host>, link: &str) -> Result<Code, String> {
     let code: Code = serde_json::from_slice(&answer.body).map_err(|e| e.to_string())?;
     let valid = code.code.len() == 6 && code.code.bytes().all(|b| b.is_ascii_digit()) && (1..=60).contains(&code.minutes);
     valid.then_some(code).ok_or_else(|| "join service: that isn't a code".to_string())
+}
+
+/// The watch's DeviceID, as Go's network.DeviceID: random, made once and
+/// kept across joins, so the join service removes the watch's old copy and
+/// it keeps its name.
+fn device_id(host: &Arc<dyn Host>) -> Result<String, String> {
+    let kept = host.secret(DEVICE_ID.into()).map_err(|e| e.to_string())?;
+    if !kept.is_empty() {
+        return Ok(kept);
+    }
+    const BASE32: &[u8] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
+    let id: String = (0..26).map(|_| BASE32[rand::random_range(0..32)] as char).collect();
+    host.set_secret(DEVICE_ID.into(), id.clone()).map_err(|e| e.to_string())?;
+    Ok(id)
 }
