@@ -9,6 +9,7 @@ use std::io;
 use std::net::{IpAddr, SocketAddr};
 use std::pin::Pin;
 use std::sync::Arc;
+use std::time::Duration;
 
 use serde::Deserialize;
 use tokio::io::{AsyncReadExt, AsyncWriteExt, DuplexStream, ReadHalf, WriteHalf};
@@ -21,6 +22,9 @@ const MOST_SENT: usize = 64 << 10;
 
 /// How long a poll waits for the server to send something.
 const POLL_SECONDS: u32 = 25;
+
+/// How soon a poll the relay refused as a second one is sent again.
+const POLL_AGAIN: Duration = Duration::from_millis(250);
 
 pub struct Relay {
     host: Arc<dyn Host>,
@@ -92,6 +96,12 @@ async fn send(host: &Arc<dyn Host>, stream: &str, mut written: ReadHalf<DuplexSt
 async fn poll(host: &Arc<dyn Host>, stream: &str, mut to_tailscale: WriteHalf<DuplexStream>) {
     loop {
         let answer = fetch(host, "GET", format!("{stream}?wait={POLL_SECONDS}"), Vec::new()).await;
+        // URLSession sends a poll again over a new connection when the old one closes, and the relay
+        // holds the old poll until it sees that close.
+        if answer.status == 409 {
+            tokio::time::sleep(POLL_AGAIN).await;
+            continue;
+        }
         if answer.status != 200 || to_tailscale.write_all(&answer.body).await.is_err() {
             return; // 410 once the server closed; else what was polled may be lost
         }
@@ -143,7 +153,7 @@ mod tests {
                     self.echoed.lock().unwrap().extend(body);
                     answer(204, b"")
                 }
-                ("GET", "https://relay.test/streams/s1?wait=25") if self.polls_refused => answer(409, b""),
+                ("GET", "https://relay.test/streams/s1?wait=25") if self.polls_refused => answer(410, b""),
                 ("GET", "https://relay.test/streams/s1?wait=25") => {
                     std::thread::sleep(std::time::Duration::from_millis(10));
                     answer(200, &std::mem::take(&mut *self.echoed.lock().unwrap()))
@@ -151,6 +161,10 @@ mod tests {
                 ("DELETE", "https://relay.test/streams/s1") => answer(204, b""),
                 _ => answer(404, b""),
             }
+        }
+        fn speech(&self, _: Vec<u8>) {}
+        fn played(&self) -> i64 {
+            0
         }
     }
 
