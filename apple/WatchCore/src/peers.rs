@@ -39,6 +39,16 @@ impl Peers {
         show(net, &states);
     }
 
+    /// How the person knows device: its label, else its name.
+    pub fn label(&self, device: &str) -> String {
+        let states = self.0.lock().unwrap();
+        states
+            .get(device)
+            .map(|s| s.label.clone())
+            .filter(|l| !l.is_empty())
+            .unwrap_or_else(|| device.into())
+    }
+
     /// Forgets a device whose link closed; it tells its state again when a
     /// new link opens.
     pub fn forget(&self, net: &Net, device: &str) {

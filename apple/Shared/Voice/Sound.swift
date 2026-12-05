@@ -42,7 +42,7 @@ final class Sound: NSObject, @unchecked Sendable {
         super.init()
         build()
         NotificationCenter.default.addObserver(self, selector: #selector(changed), name: .AVAudioEngineConfigurationChange, object: nil)
-        #if os(iOS)
+        #if !os(macOS)
         // A call or another app's sound stops the engine; one started while it lasts fails, so it starts once it ends.
         NotificationCenter.default.addObserver(forName: AVAudioSession.interruptionNotification, object: nil, queue: nil) { [weak self] note in
             let type = (note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt).flatMap(AVAudioSession.InterruptionType.init)
@@ -189,7 +189,7 @@ final class Sound: NSObject, @unchecked Sendable {
         player = AVAudioPlayerNode()
         engine.attach(player)
         engine.connect(player, to: engine.mainMixerNode, format: Self.spoken)
-        #if os(iOS)
+        #if !os(macOS)
         AudioSession.need(.mic, listening)
         #endif
         deaf = nil
@@ -229,7 +229,7 @@ final class Sound: NSObject, @unchecked Sendable {
 
     // The mic's name, as the person knows it.
     static var mic: String? {
-        #if os(iOS)
+        #if !os(macOS)
         AVAudioSession.sharedInstance().currentRoute.inputs.first?.portName
         #else
         AVCaptureDevice.default(for: .audio)?.localizedName

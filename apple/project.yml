@@ -168,6 +168,8 @@ targets:
     sources:
       - Watch
       - Shared/App/Word.swift
+      - Shared/App/AudioSession.swift
+      - Shared/Voice/Sound.swift
       - Shared/FirstRun/Mark.swift
       - Shared/FirstRun/Splash.swift
       # Written by common/generate on the first build.
@@ -194,10 +196,14 @@ targets:
         WKApplication: true
         WKCompanionAppBundleIdentifier: dev.xenon.ios
         WKRunsIndependentlyOfCompanionApp: true # it joins the network itself
+        NSMicrophoneUsageDescription: xenon sends what you say to the device that answers you.
     settings:
       base:
         PRODUCT_NAME: XenonWatch
         PRODUCT_BUNDLE_IDENTIFIER: dev.xenon.ios.watchkitapp
+      configs:
+        # Debug builds hear recordings for tests: Talk.hearFiles.
+        Debug: { SWIFT_ACTIVE_COMPILATION_CONDITIONS: $(inherited) HEARS_FILES }
   # Captures this iPhone's screen once the person starts it, as iOS allows only
   # a broadcast extension to, and hands the frames to the app.
   XenonBroadcast:

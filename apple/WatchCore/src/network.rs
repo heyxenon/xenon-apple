@@ -18,6 +18,7 @@ use crate::chats::Chats;
 use crate::link::Links;
 use crate::peers::{Peers, State};
 use crate::relay::Relay;
+use crate::talk::Talk;
 use crate::{Host, Settings, code, config};
 
 /// The secret that holds the watch's keys on the network.
@@ -37,6 +38,7 @@ pub struct Net {
     pub peers: Peers,
     pub chats: Chats,
     pub links: Links,
+    pub talk: Talk,
 }
 
 /// Why a call to a device failed.
@@ -134,6 +136,7 @@ impl Net {
             peers: Peers::default(),
             chats: Chats::default(),
             links: Links::default(),
+            talk: Talk::default(),
         });
         net.host.event("up".into(), serde_json::json!({ "Name": net.name }).to_string());
         tokio::spawn(crate::serve::serve(net.clone(), listener));

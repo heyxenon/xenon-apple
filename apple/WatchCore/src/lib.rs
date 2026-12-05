@@ -9,6 +9,7 @@ mod network;
 mod peers;
 mod relay;
 mod serve;
+mod talk;
 
 use std::sync::{Arc, OnceLock};
 
@@ -38,6 +39,12 @@ pub trait Host: Send + Sync {
     /// do, and returns the answer. It waits for it, so the core calls it off its async
     /// threads.
     fn fetch(&self, method: String, url: String, body: Vec<u8>) -> Fetched;
+    /// Plays the next sound of the natural voice of the device talked to:
+    /// 24 kHz mono float32 little-endian, in order with the events "speak" and "hush".
+    fn speech(&self, pcm: Vec<u8>);
+    /// How much of what was said the person has heard since the last "hush":
+    /// the samples of speech played, and the characters "speak" said.
+    fn played(&self) -> i64;
 }
 
 /// The answer to Host.fetch.
@@ -107,12 +114,50 @@ impl Watch {
         self.runtime.block_on(net.chats.send(net, &device, &chat, &message, &text))?;
         Ok(())
     }
+
+    /// Starts talking to device in chat: the watch's mic goes to it, and
+    /// what it says comes back as the events "speak" and "hush" and speech.
+    pub fn talk(&self, device: String, chat: String, cancels_echo: bool) -> Result<(), WatchError> {
+        let net = self.net.get().ok_or_else(|| network::word("devices.not_joined", &[]))?;
+        let _runtime = self.runtime.enter(); // the talk's timer runs on it
+        Ok(net.talk.open(net, &device, &chat, cancels_echo)?)
+    }
+
+    /// Ends the talk, if one is open.
+    pub fn stop_talking(&self) {
+        if let Some(net) = self.net.get() {
+            net.talk.close(net);
+        }
+    }
+
+    /// Takes the mic's next sound while talking: 16 kHz mono float32 little-endian.
+    pub fn hear(&self, pcm: Vec<u8>) {
+        if let Some(net) = self.net.get() {
+            net.talk.hear(net, &pcm);
+        }
+    }
 }
 
 /// The parts of xenon.jsonc the watch reads.
 #[derive(serde::Deserialize)]
 struct Shipped {
     network: Config,
+    voice: Voice,
+}
+
+#[derive(serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct Voice {
+    talk_to: TalkTo,
+}
+
+/// Talking to another device, as Go's voice.TalkToConfig.
+#[derive(serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct TalkTo {
+    frame_seconds: f64,
+    silent_seconds: f64,
+    played_seconds: f64,
 }
 
 #[derive(serde::Deserialize)]
@@ -126,10 +171,17 @@ struct Config {
 }
 
 fn config() -> &'static Config {
-    static CONFIG: OnceLock<Config> = OnceLock::new();
-    CONFIG.get_or_init(|| {
-        let all: Shipped = jsonc_parser::parse_to_serde_value(include_str!("../../../shared/libxenon/xenon.jsonc"), &Default::default())
-            .expect("xenon.jsonc has the network's settings");
-        all.network
+    &shipped().network
+}
+
+fn talk_config() -> &'static TalkTo {
+    &shipped().voice.talk_to
+}
+
+fn shipped() -> &'static Shipped {
+    static SHIPPED: OnceLock<Shipped> = OnceLock::new();
+    SHIPPED.get_or_init(|| {
+        jsonc_parser::parse_to_serde_value(include_str!("../../../shared/libxenon/xenon.jsonc"), &Default::default())
+            .expect("xenon.jsonc has the network's settings")
     })
 }
