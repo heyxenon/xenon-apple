@@ -54,7 +54,7 @@ extension Device {
     // Tells Go what this device heard, in order, which sets off the plugins
     // waiting for it; a failed one only means none ran.
     func heard(_ event: [String: Any]) {
-        let args = String(decoding: try! JSONSerialization.data(withJSONObject: event), as: UTF8.self)
+        let args = json(event)
         pluginEvents.async { [xenon] in _ = try? xenon?.call("plugin.event", args: args) }
     }
 }

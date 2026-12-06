@@ -19,7 +19,13 @@ final class Gate {
 
     // Go's "granted" {"accesses":[…]}, answered for the accesses this app has.
     @MainActor
-    func granted(_ accesses: [String]) -> [String: Any] {
+    func granted(_ accesses: [String]) throws -> [String: Any] {
+        #if os(iOS)
+        // macOS asks for each protected folder itself; an iPhone app has only its own.
+        if accesses.contains("files") {
+            throw ToolError(word: "tools.files_own_folder")
+        }
+        #endif
         var said: [String: Any] = [:]
         for access in Access.allCases where accesses.contains(access.what) {
             said[access.what] = access.granted

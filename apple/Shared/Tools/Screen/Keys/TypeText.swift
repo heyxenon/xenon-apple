@@ -9,12 +9,12 @@ struct TypeText: Tool {
 
     func run(_ args: [String: Any]) async throws -> [String: Any] {
         guard let text = args["text"] as? String else {
-            throw ToolError("text is missing.")
+            throw ToolError(word: "tools.missing", ["name": "text"])
         }
         let window = try FrontWindow()
         let app = AXUIElementCreateApplication(window.pid)
         guard let field = app.element(kAXFocusedUIElementAttribute), takesText(field) else {
-            throw ToolError("No text field is focused. Tap one first.")
+            throw ToolError(word: "tools.no_text_field")
         }
         try await Input.front(field)
         await Cursor.type(at: field.frame.map { CGPoint(x: $0.midX, y: $0.midY) })

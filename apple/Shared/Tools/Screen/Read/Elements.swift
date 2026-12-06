@@ -76,7 +76,7 @@ final class Elements {
                 return screen
             }
             if ContinuousClock.now >= until {
-                throw ToolError("“\(text)” didn't appear within 15 seconds.")
+                throw ToolError(word: "tools.text_didnt_appear", ["text": text])
             }
             try await Task.sleep(for: .milliseconds(500))
         }
@@ -89,7 +89,7 @@ final class Elements {
             return element
         }
         if Self.isRef(target) {
-            throw ToolError("There is no \(target) on the latest screen. Read the screen again.")
+            throw ToolError(word: "tools.not_on_latest_screen", ["target": target])
         }
         if let element = latest.first(where: { $0.label.caseInsensitiveCompare(target) == .orderedSame }) {
             return element
@@ -97,7 +97,7 @@ final class Elements {
         if let element = latest.first(where: { $0.label.localizedCaseInsensitiveContains(target) }) {
             return element
         }
-        throw ToolError("Nothing called “\(target)” is on the screen.")
+        throw ToolError(word: "tools.not_on_screen", ["target": target])
     }
 
     // isRef is whether the text is written as a ref, such as e12.
@@ -163,14 +163,14 @@ struct FrontWindow {
     @MainActor
     init() throws {
         guard let pid = frontApp() else {
-            throw ToolError("No window is in front that xenon can read.")
+            throw ToolError(word: "tools.no_window_to_read")
         }
         let app = AXUIElementCreateApplication(pid)
         // Chrome and Electron apps only build their accessibility tree when asked.
         AXUIElementSetAttributeValue(app, "AXManualAccessibility" as CFString, kCFBooleanTrue)
         let name = NSRunningApplication(processIdentifier: pid)?.localizedName ?? "An app"
         guard let window = app.element(kAXFocusedWindowAttribute) else {
-            throw ToolError("No window is in front that xenon can read.")
+            throw ToolError(word: "tools.no_window_to_read")
         }
         self.pid = pid
         self.app = name
@@ -183,7 +183,7 @@ struct FrontWindow {
     // the screen.
     func point(x: Int, y: Int) throws -> CGPoint {
         guard (0...1000).contains(x), (0...1000).contains(y) else {
-            throw ToolError("x and y are 0 to 1000 across the window in front.")
+            throw ToolError(word: "tools.xy_range")
         }
         return CGPoint(x: frame.minX + frame.width * Double(x) / 1000, y: frame.minY + frame.height * Double(y) / 1000)
     }

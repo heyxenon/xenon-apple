@@ -23,7 +23,7 @@ enum PermissionPrompt {
     // tools act on the app behind xenon when xenon is in front.
     static func refuseIfShowing(acting target: AXUIElement) throws {
         if promptOnScreen() || settingsShowXenon(acting: target) {
-            throw ToolError("That's a permission prompt; the person has to answer it themselves.")
+            throw ToolError(word: "tools.permission_prompt")
         }
     }
 

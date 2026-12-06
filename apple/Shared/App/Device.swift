@@ -160,6 +160,9 @@ final class Device: NSObject, BindHostProtocol {
             "tools": Tools.names,
             "hears": hears,
             "noticeReply": true, // a notice here can have a reply box
+            "version": Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "",
+            "language": Locale.preferredLanguages.first ?? "",
+            "source": Bundle.main.appStoreReceiptURL?.lastPathComponent == "receipt" ? "store" : "direct", // TestFlight and other builds have "sandboxReceipt"
         ]
         settings["model"] = who(thinkOn: thinkOn)
         #if os(macOS)
@@ -387,7 +390,7 @@ final class Device: NSObject, BindHostProtocol {
             var answer: [String: Any] = ["id": id]
             do {
                 if name == "granted" {
-                    answer["result"] = gate.granted((call["arguments"] as? [String: Any])?["accesses"] as? [String] ?? [])
+                    answer["result"] = try gate.granted((call["arguments"] as? [String: Any])?["accesses"] as? [String] ?? [])
                 } else if name == "ask" {
                     answer["result"] = try await ask(body)
                 } else {
