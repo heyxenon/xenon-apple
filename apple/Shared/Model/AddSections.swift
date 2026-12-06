@@ -1,218 +1,119 @@
 import SwiftUI
 
-// The ways to add a model, each its own section: a ChatGPT plan until it's
-// signed in, a model to run on this device, or a cloud service's API key.
+// The ways to add a model, each opening on its own: signing in to ChatGPT
+// until it's signed in, a cloud service's API key, the person's own server, or a model to download
+// and run on this device.
 struct AddSections: View {
     let device: Device
-    var cancel: (() -> Void)? // closes them, when there's a model already
-    let picked: () -> Void
+    @Binding var adding: AddSheet.Way? // the way shown on its own, over the page
 
     var body: some View {
-        if let chatGPT {
-            Section {
-                AccountButton(device: device, account: chatGPT, picked: picked)
-            } header: {
-                top
-            } footer: {
-                Or()
+        Section(Words.Model.addModel) {
+            if let chatGPT {
+                SignInRow(device: device, account: chatGPT)
             }
-        }
-        OnThisDevice(device: device, picked: picked)
-        Section {
-            KeyForm(device: device, picked: picked)
-        } header: {
-            VStack(alignment: .leading, spacing: Look.Space.s) {
-                if chatGPT == nil {
-                    top
-                }
-                Text(Words.Model.key)
-            }
+            ChoiceRow(icon: "key", title: Words.Model.useKey, detail: nil, mark: .none) { adding = .key } trailing: { RowChevron() }
+            ChoiceRow(icon: "key", title: Words.Model.useServer, detail: nil, mark: .none) { adding = .server } trailing: { RowChevron() }
+            ChoiceRow(icon: "download", title: Words.Model.download, detail: nil, mark: .none) { adding = .download } trailing: { RowChevron() }
         }
     }
 
     private var chatGPT: Device.Account? {
         device.account("chatgpt").flatMap { $0.email == nil ? $0 : nil }
     }
+}
 
-    // Add a model, with Cancel, above the first section when they close.
-    @ViewBuilder private var top: some View {
-        if let cancel {
-            HStack {
-                Text(Words.Model.addModel)
-                Spacer()
-                Button(Words.Common.cancel, action: cancel)
-                    .buttonStyle(.borderless)
+// AddSheet is a way to add a model on its own, over the page; a sheet
+// attached inside the page's Form doesn't show, so the page holds it.
+struct AddSheet: View {
+    enum Way: String, Identifiable {
+        case key, server, download
+        var id: String { rawValue }
+    }
+
+    let device: Device
+    let way: Way
+    let close: () -> Void
+
+    private var title: String {
+        switch way {
+        case .key: Words.Model.useKey
+        case .server: Words.Model.useServer
+        case .download: Words.Model.download
+        }
+    }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                switch way {
+                case .key:
+                    Section {
+                        KeyForm(device: device, picked: close)
+                    }
+                case .server:
+                    Section {
+                        EndpointFormView(device: device, picked: close)
+                    }
+                case .download:
+                    DownloadList(device: device)
+                }
+            }
+            .formStyle(.grouped)
+            .navigationTitle(title)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button(Words.Common.done, action: close)
+                }
             }
         }
+        #if os(macOS)
+        .frame(minWidth: 460, minHeight: 420)
+        #endif
     }
 }
 
-// A line with "or" in its middle, between two ways.
-private struct Or: View {
-    var body: some View {
-        HStack(spacing: Look.Space.s) {
-            line
-            Text(Words.Common.or)
-                .font(.look(.caption))
-                .foregroundStyle(Look.quiet)
-            line
-        }
-        .padding(.vertical, Look.Space.s)
-    }
-
-    private var line: some View {
-        Rectangle()
-            .fill(Look.outline)
-            .frame(height: 1)
-    }
-}
-
-// Continue with ChatGPT: signs in with its plan, which needs no key, then
+// Signs in to ChatGPT with its plan in the browser, which needs no key, then
 // answers with its first model.
-private struct AccountButton: View {
+private struct SignInRow: View {
     let device: Device
     let account: Device.Account
-    let picked: () -> Void
     @State private var signingIn = false
     @State private var cancelled = false
     @State private var problem: String?
 
     var body: some View {
-        if signingIn {
-            HStack(spacing: Look.Space.s) {
+        ChoiceRow(icon: "person", title: Words.Account.signInWith(account.name),
+                  detail: signingIn ? Words.Account.waitingFor(account.name) : problem,
+                  failed: !signingIn && problem != nil, mark: .none, action: signIn) {
+            if signingIn {
                 ProgressView()
                     .controlSize(.small)
-                Text(Words.Account.waitingFor(account.name))
-                    .foregroundStyle(Look.quiet)
-                Spacer()
                 Button(Words.Common.cancel) {
                     cancelled = true
                     Task { await device.cancelSignIn() }
                 }
+                .buttonStyle(.bordered)
+            } else {
+                RowChevron()
             }
-        } else {
-            Button(action: signIn) {
-                Text(Words.Account.continueWith(account.name))
-                    .frame(maxWidth: .infinity)
-            }
-            .buttonStyle(.primary)
-        }
-        if let problem {
-            Label(problem, image: "warning")
-                .foregroundStyle(Look.fail)
         }
     }
 
     private func signIn() {
+        guard !signingIn else { return }
         problem = nil
         cancelled = false
         signingIn = true
         Task {
             do {
                 try await device.useAccount(account.provider)
-                picked()
             } catch {
                 if !cancelled {
                     problem = error.said
                 }
             }
             signingIn = false
-        }
-    }
-}
-
-// The models xenon offers to run on this device: one tap answers with it,
-// which downloads and starts it, and the chat shows how far along it is.
-private struct OnThisDevice: View {
-    let device: Device
-    let picked: () -> Void
-    @State private var models: [Provider.Model] = []
-    @State private var failure: String?
-
-    var body: some View {
-        Section {
-            ForEach(models) { model in
-                ChoiceRow(title: model.name, detail: nil, mark: .none) { Task { await use(model) } }
-            }
-            if let failure {
-                Label(failure, image: "warning")
-                    .foregroundStyle(Look.fail)
-            }
-        } header: {
-            #if os(macOS)
-            Text(Words.Model.onThisMac)
-            #else
-            Text(Words.Model.onThisPhone)
-            #endif
-        }
-        .task { models = await device.models().first { $0.id == "local" }?.models ?? [] }
-    }
-
-    private func use(_ model: Provider.Model) async {
-        do {
-            try await device.use(provider: "local", model: model.id, key: "")
-            failure = nil
-            picked()
-        } catch {
-            failure = error.said
-        }
-    }
-}
-
-// A cloud service's model and its API key, which Go keeps.
-private struct KeyForm: View {
-    let device: Device
-    let picked: () -> Void
-    @State private var providers: [Provider] = []
-    @State private var provider: String?
-    @State private var model: String?
-    @State private var key = ""
-    @State private var failure: String?
-
-    var body: some View {
-        Picker(Words.Model.provider, selection: $provider) {
-            Text(Words.Common.choose).tag(String?.none)
-            ForEach(providers) { Text($0.name).tag(Optional($0.id)) }
-        }
-        .onChange(of: provider) { model = chosen?.models.first?.id }
-        .task { providers = await device.models().filter(\.needsKey) } // accounts have their own row
-        if let models = chosen?.models {
-            Picker(Words.Model.label, selection: $model) {
-                ForEach(models) { Text($0.name).tag(Optional($0.id)) }
-            }
-            SecureField(Words.Model.key, text: $key, prompt: Text(keySaved ? Words.Model.keyEmptyKeeps : Words.Model.keyPaste))
-            HStack {
-                Spacer()
-                Button(Words.Common.save) { Task { await save() } }
-                    .buttonStyle(.primary)
-                    .disabled(model == nil || (key.isEmpty && !keySaved))
-            }
-        }
-        if let failure {
-            Label(failure, image: "warning")
-                .foregroundStyle(Look.fail)
-        }
-    }
-
-    private var chosen: Provider? {
-        providers.first { $0.id == provider }
-    }
-
-    // Go keeps a key for each provider listed as a cloud source, so an empty
-    // field keeps it.
-    private var keySaved: Bool {
-        device.sources.contains { $0.kind == "cloud" && $0.provider == provider }
-    }
-
-    private func save() async {
-        guard let provider, let model else { return }
-        do {
-            try await device.use(provider: provider, model: model, key: key)
-            failure = nil
-            key = ""
-            picked()
-        } catch {
-            failure = error.said // Go's reason, such as a key that doesn't work
         }
     }
 }

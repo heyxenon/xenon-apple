@@ -8,14 +8,14 @@ struct AddEvent: Tool {
 
     func run(_ args: [String: Any]) async throws -> [String: Any] {
         guard let title = args["title"] as? String else {
-            throw ToolError("title is missing.")
+            throw ToolError(word: "tools.missing", ["name": "title"])
         }
         guard let start = localTime.date(from: args["start"] as? String ?? "") else {
-            throw ToolError("start must look like 2026-11-02 15:30.")
+            throw ToolError(word: "tools.start_format")
         }
         let minutes = args["minutes"] as? Int ?? 60
         guard await allowed(Words.Tools.addEventAsk(minutes, title, localTime.string(from: start))) else {
-            throw ToolError("The person didn't allow the event.")
+            throw ToolError(word: "tools.event_refused")
         }
         let store = EKEventStore()
         let event = EKEvent(eventStore: store)

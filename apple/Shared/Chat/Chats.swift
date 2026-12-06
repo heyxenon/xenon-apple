@@ -59,17 +59,12 @@ final class Chats {
     private(set) var list: [Chat] = []
     private(set) var listed = false // the list was read, so empty means no chats
     private(set) var open = OpenChat(id: "", turn: nil, xenon: nil)
-    // The chat whose turn ran here while a tool lacked access, which offers
-    // Continue until it's sent.
-    private(set) var continueIn: String?
     // Why the list couldn't be read or a chat couldn't be deleted.
     private(set) var failure: String?
     // Set on each start, since a restart makes a new one.
     @ObservationIgnored var xenon: BindXenon? {
         didSet { open.xenon = xenon }
     }
-    // Together they tell which chat offers Continue.
-    @ObservationIgnored var gate: Gate?
     @ObservationIgnored var thisDevice = ""
     // Each chat's last message that failed to send, a new chat's under "",
     // resent with the same ID so no device answers it twice.
@@ -130,24 +125,6 @@ final class Chats {
         }
     }
 
-    // The chat on screen ran here while a tool lacked access, and its turn has ended.
-    var offersContinue: Bool {
-        continueIn == open.id && gate?.missing.isEmpty == false && !open.running
-    }
-
-    // The person has allowed what the tool lacked, so xenon tries again.
-    @MainActor
-    func continueTurn() async {
-        continued()
-        await send(Words.Chat.continueMessage)
-    }
-
-    // Puts Continue away, sent or not.
-    func continued() {
-        continueIn = nil
-        gate?.continued()
-    }
-
     // For the menu bar, which stops chats that aren't on screen.
     @MainActor
     func stop(_ id: String) async {
@@ -180,12 +157,6 @@ final class Chats {
         if topic == "turn", let turn = try? JSONDecoder().decode(Turn.self, from: body) {
             if let index = list.firstIndex(where: { $0.id == turn.chat }) {
                 list[index].turn = turn
-            }
-            // This device runs one turn at a time, so a tool that lacked
-            // access here belongs to the turn that just ended here.
-            let ranHere = turn.device.isEmpty || turn.device == thisDevice
-            if turn.state != .running, ranHere, gate?.missing.isEmpty == false {
-                continueIn = turn.chat
             }
         }
         open.onEvent(topic, body)

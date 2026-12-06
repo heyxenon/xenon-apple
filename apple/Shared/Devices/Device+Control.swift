@@ -1,14 +1,15 @@
 import SwiftUI
 
-// Watching and controlling another device, one at a time, in the watch view.
+// Watching and controlling another device, one at a time, in the watch view,
+// and ending another's control of this one.
 extension Device {
     // remote is the device the remote shows: the one this device controls,
     // or else the one it watches. One at a time.
     var remote: String? { controlled ?? watched }
 
-    // Macs, Android devices and computers show their screens; an iPhone can't yet.
+    // Macs, iPhones, Android devices and computers show their screens.
     func canSee(_ peer: Peer) -> Bool {
-        peer.online && ["macos", "android", "windows", "linux"].contains(peer.state.platform)
+        peer.online && ["macos", "ios", "android", "windows", "linux"].contains(peer.state.platform)
     }
 
     // pressable says whether something can press on peer: peer itself, or a
@@ -74,6 +75,17 @@ extension Device {
         said = nil
     }
 
+    // Ends the control of this device by the one pressing on it now.
+    func stopControl() {
+        call("stopControl", [String: String]())
+    }
+}
+
+// Go's "encode", which asks this device for its screen.
+struct Encode: Decodable {
+    let on: Bool
+    let bitrate: Int? // bits a second, while on
+    let size: Int? // the long side of the largest picture a watcher shows, when one said
 }
 
 private struct WatchCall: Encodable {

@@ -21,7 +21,7 @@ extension Device: UNUserNotificationCenterDelegate {
         if isNotice(response.notification) {
             answered(response)
         } else {
-            await gate.tapped(response.notification.request.identifier)
+            gate.tapped(response.notification.request.identifier)
         }
     }
 

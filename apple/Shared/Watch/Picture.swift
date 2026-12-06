@@ -18,7 +18,7 @@ final class Player {
 
     // play shows frame at once, or drops it while waiting for a key frame.
     func play(_ frame: Data) {
-        let units = frame.split(separator: [0, 0, 0, 1])
+        let units = frame.split(separator: [0, 0, 0, 1]).filter { !$0.isEmpty }
         format = Self.format(units) ?? format
         let pictures = units.filter { ![7, 8].contains($0.first! & 0x1F) }
         let key = pictures.contains { $0.first! & 0x1F == 5 }
@@ -28,8 +28,9 @@ final class Player {
             waiting = true
         }
         guard let format, !pictures.isEmpty, key || !waiting else { return }
+        guard let sample = Self.sample(pictures, format: format, key: key) else { return }
         waiting = false
-        renderer.enqueue(Self.sample(pictures, format: format, key: key))
+        renderer.enqueue(sample)
     }
 
     // size is the picture's size in pixels, once a key frame has come.
@@ -57,15 +58,15 @@ final class Player {
     }
 
     // sample is pictures as one sample of format in AVCC, each unit after its
-    // length, to show as soon as it is enqueued.
-    private static func sample(_ pictures: [Data], format: CMVideoFormatDescription, key: Bool) -> CMSampleBuffer {
+    // length, to show as soon as it is enqueued; nil when it can't be made.
+    private static func sample(_ pictures: [Data], format: CMVideoFormatDescription, key: Bool) -> CMSampleBuffer? {
         var avcc = Data()
         for unit in pictures {
             avcc += withUnsafeBytes(of: UInt32(unit.count).bigEndian) { Data($0) } + unit
         }
-        let block = try! CMBlockBuffer(length: avcc.count, flags: .assureMemoryNow)
-        try! avcc.withUnsafeBytes { try block.replaceDataBytes(with: $0) }
-        let sample = try! CMSampleBuffer(dataBuffer: block, formatDescription: format, numSamples: 1, sampleTimings: [], sampleSizes: [avcc.count])
+        guard let block = try? CMBlockBuffer(length: avcc.count, flags: .assureMemoryNow),
+              (try? avcc.withUnsafeBytes { try block.replaceDataBytes(with: $0) }) != nil,
+              let sample = try? CMSampleBuffer(dataBuffer: block, formatDescription: format, numSamples: 1, sampleTimings: [], sampleSizes: [avcc.count]) else { return nil }
         sample.sampleAttachments[0][.displayImmediately] = true
         if !key { sample.sampleAttachments[0][.notSync] = true }
         return sample
@@ -246,8 +247,7 @@ final class PictureView: UIView {
     // keepInCorner lets the picture go on in a small window over other apps
     // once the person leaves xenon, which iOS allows only while audio plays.
     private func keepInCorner() {
-        try? AVAudioSession.sharedInstance().setCategory(.playback, options: .mixWithOthers) // the person's music plays on
-        try? AVAudioSession.sharedInstance().setActive(true)
+        AVAudioSession.playAlongside()
         corner.canStartPictureInPictureAutomaticallyFromInline = true
     }
 
