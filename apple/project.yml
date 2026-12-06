@@ -85,6 +85,7 @@ targets:
         SUFeedURL: https://heyxenon.com/files/appcast.xml
         SUPublicEDKey: 8EHDWCTxX9nDFo8mreAirZA7c/5iIhDEEGrx5oJqc4Y=
         SURequireSignedFeed: true
+        SUVerifyUpdateBeforeExtraction: true
         SUEnableAutomaticChecks: $(SELF_UPDATE)
         SUScheduledCheckInterval: 86400
         SUAutomaticallyUpdate: $(SELF_UPDATE)

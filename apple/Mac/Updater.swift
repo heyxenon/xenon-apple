@@ -4,13 +4,15 @@ import Sparkle
 // tells the General page how that goes and installs it when asked.
 @MainActor @Observable
 final class Updater: NSObject, SPUUpdaterDelegate {
-    enum State: Equatable {
-        case idle, checking, upToDate, installing
-        case ready(version: String)
+    // The person's own check or install; Sparkle's daily checks show nothing.
+    enum Check: Equatable {
+        case checking, upToDate
         case failed(String)
     }
 
-    private(set) var state = State.idle
+    private(set) var check: Check?
+    private(set) var ready: String? // the downloaded version, installed on quit or by restart()
+    private(set) var installing = false
     @ObservationIgnored private var controller: SPUStandardUpdaterController!
     @ObservationIgnored private var installNow: (() -> Void)?
 
@@ -23,14 +25,14 @@ final class Updater: NSObject, SPUUpdaterDelegate {
     }
 
     // In the background, so the page shows the result instead of Sparkle's windows.
-    func check() {
-        state = .checking
+    func checkNow() {
+        check = .checking
         controller.updater.checkForUpdatesInBackground()
     }
 
     func restart() {
         guard let installNow else { return }
-        state = .installing
+        installing = true
         Delegate.reopening = true // the update quits xenon, which shouldn't ask first
         installNow()
     }
@@ -38,34 +40,45 @@ final class Updater: NSObject, SPUUpdaterDelegate {
     func updater(_ updater: SPUUpdater, willInstallUpdateOnQuit item: SUAppcastItem,
                  immediateInstallationBlock: @escaping () -> Void) -> Bool {
         installNow = immediateInstallationBlock
-        state = .ready(version: item.displayVersionString)
+        ready = item.displayVersionString
+        if check == .checking {
+            check = nil
+        }
         return true
     }
 
     func updaterDidNotFindUpdate(_ updater: SPUUpdater, error: any Error) {
-        state = .upToDate
-    }
-
-    func updater(_ updater: SPUUpdater, didAbortWithError error: any Error) {
-        let code = (error as NSError).code
-        let notFailures = [SUError.noUpdateError, .installationCanceledError].map { Int($0.rawValue) }
-        guard !notFailures.contains(code) else { return }
-        Delegate.reopening = false
-        state = .failed(Self.said(code))
-    }
-
-    func updater(_ updater: SPUUpdater, didFinishUpdateCycleFor updateCheck: SPUUpdateCheck, error: (any Error)?) {
-        if state == .checking {
-            state = .idle
+        if check == .checking {
+            check = .upToDate
         }
     }
 
-    // Sparkle numbers its errors by phase: 3000s while unpacking and checking the signature, 4000s while installing.
-    private static func said(_ code: Int) -> String {
+    func updater(_ updater: SPUUpdater, didAbortWithError error: any Error) {
+        let code = SUError(rawValue: OSStatus((error as NSError).code))
+        guard installing || check == .checking, code != .noUpdateError, code != .installationCanceledError else { return }
+        installing = false
+        Delegate.reopening = false
+        check = .failed(Self.said(code))
+    }
+
+    func updater(_ updater: SPUUpdater, didFinishUpdateCycleFor updateCheck: SPUUpdateCheck, error: (any Error)?) {
+        if check == .checking {
+            check = nil
+        }
+    }
+
+    private static func said(_ code: SUError?) -> String {
         switch code {
-        case 3000..<4000: Words.General.updateDamaged
-        case 4000..<5000: Words.General.installFailed
-        default: Words.General.updateUnreachable
+        case .appcastParseError: // what a list without xenon's signature fails with
+            return Words.General.updateUnsigned
+        case .appcastError, .downloadError:
+            return Words.General.updateUnreachable
+        case .unarchivingError, .signatureError, .validationError:
+            return Words.General.updateDamaged
+        case .temporaryDirectoryError, .fileCopyFailure:
+            return Words.General.updateFailed
+        default:
+            return Words.General.installFailed
         }
     }
 }
