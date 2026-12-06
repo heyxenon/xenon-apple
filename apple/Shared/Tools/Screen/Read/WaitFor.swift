@@ -7,7 +7,7 @@ struct WaitFor: Tool {
 
     func run(_ args: [String: Any]) async throws -> [String: Any] {
         guard let text = args["text"] as? String else {
-            throw ToolError("text is missing.")
+            throw ToolError(word: "tools.missing", ["name": "text"])
         }
         return try await elements.waitFor(text).json
     }

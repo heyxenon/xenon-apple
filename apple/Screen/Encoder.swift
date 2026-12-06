@@ -71,8 +71,8 @@ final class Encoder {
         let options = key ? [kVTEncodeFrameOptionKey_ForceKeyFrame: true] as CFDictionary : nil
         VTCompressionSessionEncodeFrame(session, imageBuffer: image, presentationTimeStamp: CMClockGetTime(CMClockGetHostTimeClock()), duration: .invalid,
                                         frameProperties: options, infoFlagsOut: nil) { [sent] status, _, encoded in
-            guard status == noErr, let encoded else { return }
-            sent(Self.annexB(encoded), Int64(encoded.presentationTimeStamp.seconds * 1_000_000))
+            guard status == noErr, let encoded, let frame = Self.annexB(encoded) else { return }
+            sent(frame, Int64(encoded.presentationTimeStamp.seconds * 1_000_000))
         }
     }
 
@@ -82,7 +82,7 @@ final class Encoder {
 
     // annexB is encoded as H.264 Annex B: each unit after a start code in
     // place of its length, with SPS and PPS first on a key frame.
-    private static func annexB(_ encoded: CMSampleBuffer) -> Data {
+    private static func annexB(_ encoded: CMSampleBuffer) -> Data? {
         let start = Data([0, 0, 0, 1])
         var out = Data()
         let attachments = CMSampleBufferGetSampleAttachmentsArray(encoded, createIfNecessary: false) as? [[CFString: Any]]
@@ -95,13 +95,16 @@ final class Encoder {
                 var pointer: UnsafePointer<UInt8>?, size = 0
                 CMVideoFormatDescriptionGetH264ParameterSetAtIndex(format, parameterSetIndex: index, parameterSetPointerOut: &pointer,
                                                                    parameterSetSizeOut: &size, parameterSetCountOut: nil, nalUnitHeaderLengthOut: nil)
-                out += start + Data(bytes: pointer!, count: size)
+                guard let pointer else { return nil }
+                out += start + Data(bytes: pointer, count: size)
             }
         }
-        let units = try! encoded.dataBuffer!.dataBytes()
+        guard let units = try? encoded.dataBuffer?.dataBytes() else { return nil }
         var at = 0
         while at < units.count {
+            guard at + 4 <= units.count else { return nil }
             let length = units[at..<at + 4].reduce(0) { $0 << 8 | Int($1) }
+            guard at + 4 + length <= units.count else { return nil }
             out += start + units[at + 4..<at + 4 + length]
             at += 4 + length
         }

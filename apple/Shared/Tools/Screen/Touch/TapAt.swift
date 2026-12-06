@@ -9,11 +9,11 @@ struct TapAt: Tool {
 
     func run(_ args: [String: Any]) async throws -> [String: Any] {
         guard let x = args["x"] as? Int, let y = args["y"] as? Int else {
-            throw ToolError("x and y are missing.")
+            throw ToolError(word: "tools.xy_missing")
         }
         let seconds = args["seconds"] as? Double ?? 0
         guard (0...5).contains(seconds) else {
-            throw ToolError("seconds is 0 to 5.")
+            throw ToolError(word: "tools.seconds_5")
         }
         let window = try FrontWindow()
         let point = try window.point(x: x, y: y)

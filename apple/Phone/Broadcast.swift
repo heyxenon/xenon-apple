@@ -10,6 +10,7 @@ import ReplayKit
 final class Broadcast {
     private(set) var on = false // the extension is capturing
     @ObservationIgnored private var link: BroadcastLink?
+    @ObservationIgnored private var listener: BroadcastLink?
     @ObservationIgnored private var asked: BroadcastLink.Ask? // told again to an extension that starts later
     @ObservationIgnored private let audio = AVAudioEngine()
     @ObservationIgnored private let silence = AVAudioPlayerNode()
@@ -37,8 +38,9 @@ final class Broadcast {
     // start waits for the extension, sending each frame it captures to sent;
     // ended hears each broadcast end, also one the person ended from iOS.
     func start(sent: @escaping (Data, Int64) -> Void, ended: @escaping () -> Void) {
+        guard listener == nil, let listening = try? BroadcastLink.listening() else { return }
+        listener = listening
         Thread { [self] in
-            guard let listening = try? BroadcastLink.listening() else { return }
             while let link = listening.accept() {
                 DispatchQueue.main.async { self.linked(link) }
                 while let message = link.receive(), message.count > 8 {
@@ -53,6 +55,13 @@ final class Broadcast {
             }
         }.start()
     }
+
+    func stop() {
+        listener?.close()
+        listener = nil
+    }
+
+    deinit { stop() }
 
     // pick opens iOS's sheet that starts the broadcast, through the picker's
     // own button. The button presents the sheet only from a window, so the
@@ -81,8 +90,8 @@ final class Broadcast {
         if !ask.keyFrame {
             asked = ask.stop == nil ? ask : nil
         }
-        if let link {
-            link.send(try! JSONEncoder().encode(ask))
+        if let link, let data = try? JSONEncoder().encode(ask) {
+            link.send(data)
         }
         if offer {
             Task { @MainActor in pick() }
@@ -115,8 +124,8 @@ final class Broadcast {
     private func linked(_ link: BroadcastLink) {
         self.link = link
         on = true
-        if let asked {
-            link.send(try! JSONEncoder().encode(asked))
+        if let asked, let data = try? JSONEncoder().encode(asked) {
+            link.send(data)
         }
         stayAwake()
     }

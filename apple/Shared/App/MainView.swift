@@ -79,7 +79,7 @@ private struct Joined: View {
             case .model:
                 ModelPage(device: device)
             case .permissions:
-                PermissionsPage()
+                PermissionsPage(device: device)
             case .plugins:
                 PluginsPage(device: device)
             case .general:

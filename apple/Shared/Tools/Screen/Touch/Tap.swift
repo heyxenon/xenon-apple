@@ -10,7 +10,7 @@ struct Tap: Tool {
 
     func run(_ args: [String: Any]) async throws -> [String: Any] {
         guard let target = args["ref"] as? String else {
-            throw ToolError("ref is missing.")
+            throw ToolError(word: "tools.missing", ["name": "ref"])
         }
         try await press(try elements.find(target))
         return try await elements.settled().json
@@ -21,14 +21,14 @@ struct Tap: Tool {
     @MainActor
     func press(_ element: Elements.Element) async throws {
         guard let frame = element.ax.frame else {
-            throw ToolError("\(element.ref) is gone. Read the screen again.")
+            throw ToolError(word: "tools.element_gone", ["element": element.ref])
         }
         let centre = CGPoint(x: frame.midX, y: frame.midY)
         if element.press {
             try PermissionPrompt.refuseIfShowing(acting: element.ax)
             await Cursor.tap(at: centre)
             guard AXUIElementPerformAction(element.ax, kAXPressAction as CFString) == .success else {
-                throw ToolError("\(element.ref) didn't take the press. Read the screen again.")
+                throw ToolError(word: "tools.press_failed", ["element": element.ref])
             }
             return
         }

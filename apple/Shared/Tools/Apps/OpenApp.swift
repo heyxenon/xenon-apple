@@ -10,10 +10,10 @@ struct OpenApp: Tool {
 
     func run(_ args: [String: Any]) async throws -> [String: Any] {
         guard let wanted = args["app"] as? String else {
-            throw ToolError("app is missing.")
+            throw ToolError(word: "tools.missing", ["name": "app"])
         }
         guard let url = appURL(wanted) else {
-            throw ToolError("There is no app named \(wanted).")
+            throw ToolError(word: "tools.no_app", ["name": wanted])
         }
         let app = try await NSWorkspace.shared.openApplication(at: url, configuration: NSWorkspace.OpenConfiguration())
         // An app can take a few seconds to start and show its window.

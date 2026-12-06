@@ -57,7 +57,7 @@ enum Input {
         if title.isEmpty {
             title = NSRunningApplication(processIdentifier: pid)?.localizedName ?? "The app"
         }
-        throw ToolError("“\(title)” didn't come to the front. Ask the person to click it, then try again.")
+        throw ToolError(word: "tools.not_in_front", ["title": title])
     }
 
     private static func isFront(_ pid: pid_t) -> Bool {
@@ -95,7 +95,7 @@ enum Input {
         case "down": vertical = -5
         case "left": horizontal = 5
         case "right": horizontal = -5
-        default: throw ToolError("direction is up, down, left or right.")
+        default: throw ToolError(word: "tools.direction_scroll")
         }
         // The wheel turns whatever is under the pointer.
         post(.mouseMoved, at: point)

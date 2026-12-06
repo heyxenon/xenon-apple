@@ -9,10 +9,10 @@ struct RunShortcut: Tool {
 
     func run(_ args: [String: Any]) async throws -> [String: Any] {
         guard let shortcut = args["name"] as? String else {
-            throw ToolError("name is missing.")
+            throw ToolError(word: "tools.missing", ["name": "name"])
         }
         guard await allowed(Words.Tools.runShortcutAsk(shortcut)) else {
-            throw ToolError("The person didn't allow the shortcut “\(shortcut)”.")
+            throw ToolError(word: "tools.shortcut_refused", ["name": shortcut])
         }
         let files = FileManager.default
         let folder = files.temporaryDirectory.appending(path: UUID().uuidString)
@@ -31,11 +31,11 @@ struct RunShortcut: Tool {
         defer { try? printed.close() }
         let status = try await runStopping("/usr/bin/shortcuts", arguments, printingTo: printed, limit: limit)
         if status.stopped {
-            throw ToolError("The shortcut didn't finish within a minute.")
+            throw ToolError(word: "tools.shortcut_timeout")
         }
         guard status.isSuccess else {
             let reason = (try? String(contentsOf: log, encoding: .utf8)) ?? ""
-            throw ToolError("The shortcut failed: \(reason.trimmingCharacters(in: .whitespacesAndNewlines))")
+            throw ToolError(word: "tools.shortcut_failed", ["why": reason.trimmingCharacters(in: .whitespacesAndNewlines)])
         }
         let text = (try? String(contentsOf: output, encoding: .utf8)) ?? ""
         return ["output": text.trimmingCharacters(in: .whitespacesAndNewlines)]
@@ -57,17 +57,17 @@ struct RunShortcut: Tool {
 
     func run(_ args: [String: Any]) async throws -> [String: Any] {
         guard let shortcut = args["name"] as? String else {
-            throw ToolError("name is missing.")
+            throw ToolError(word: "tools.missing", ["name": "name"])
         }
         // Claimed before the first await, so no other run starts while this one asks.
         guard Self.running == nil else {
-            throw ToolError("Another shortcut is still running.")
+            throw ToolError(word: "tools.shortcut_busy")
         }
         let id = UUID()
         Self.running = id
         defer { Self.running = nil }
         guard await allowed(Words.Tools.runShortcutAsk(shortcut)) else {
-            throw ToolError("The person didn't allow the shortcut “\(shortcut)”.")
+            throw ToolError(word: "tools.shortcut_refused", ["name": shortcut])
         }
         var query = [URLQueryItem(name: "name", value: shortcut)]
         if let input = args["input"] as? String {
@@ -79,11 +79,11 @@ struct RunShortcut: Tool {
         var link = URLComponents(string: "shortcuts://x-callback-url/run-shortcut")!
         link.queryItems = query
         guard await UIApplication.shared.open(link.url!) else {
-            throw ToolError("The Shortcuts app isn't on this phone.")
+            throw ToolError(word: "tools.no_shortcuts_app")
         }
         let timeout = Task {
             try await Task.sleep(for: limit)
-            Self.finish(.failure(ToolError("The shortcut didn't finish within a minute.")))
+            Self.finish(.failure(ToolError(word: "tools.shortcut_timeout")))
         }
         defer { timeout.cancel() }
         return try await withCheckedThrowingContinuation { Self.waiting = $0 }
@@ -104,9 +104,9 @@ struct RunShortcut: Tool {
         case "success":
             finish(.success(["output": value("result")]))
         case "cancel":
-            finish(.failure(ToolError("The shortcut was cancelled.")))
+            finish(.failure(ToolError(word: "tools.shortcut_cancelled")))
         default:
-            finish(.failure(ToolError("The shortcut failed: \(value("errorMessage"))")))
+            finish(.failure(ToolError(word: "tools.shortcut_failed", ["why": value("errorMessage")])))
         }
     }
 
