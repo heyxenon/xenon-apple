@@ -24,6 +24,7 @@ struct EndpointFormView: View {
             listed = []
         }
         .task { presets = await device.endpointPresets() }
+        TextField(Words.Model.endpointName, text: $form.name)
         TextField(Words.Model.endpointUrlLabel, text: $form.url)
             .autocorrectionDisabled()
             #if os(iOS)
@@ -64,7 +65,7 @@ struct EndpointFormView: View {
             if !listed.contains(form.model) {
                 form.model = listed.first ?? form.model
             }
-            failure = nil
+            failure = listed.isEmpty ? Words.Model.endpointNoList : nil
         } catch {
             failure = error.said
         }
