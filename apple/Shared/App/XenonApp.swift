@@ -9,6 +9,7 @@ struct XenonApp: App {
     @State private var device: Device
     #if os(macOS)
     @NSApplicationDelegateAdaptor private var delegate: Delegate
+    @State private var updater = Updater()
     #endif
 
     // The Shortcuts action Tell xenon reaches Go through the same device.
@@ -25,6 +26,7 @@ struct XenonApp: App {
         // A Window, not a WindowGroup, so Open brings back the one window.
         Window(Words.App.name, id: "xenon") {
             MainView(device: device)
+                .environment(updater)
         }
         .defaultSize(width: 900, height: 640)
         .commands {
