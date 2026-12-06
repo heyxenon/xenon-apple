@@ -32,10 +32,8 @@ struct AskPanelView: View {
 
     // At most one card: what a tool lacked, or what's wrong with who answers.
     @ViewBuilder private var card: some View {
-        if device.chats.offersContinue {
-            PanelCard(text: device.gate.missing.first?.needs ?? Words.Access.needs, action: Words.Common.continue) {
-                Task { await device.chats.continueTurn() }
-            }
+        if let need = device.gate.card {
+            NeedCardView(card: need, answer: device.answerNeed)
         } else if let status = device.status {
             PanelCard(text: device.needsModel ? Words.Panel.chooseWhere : status.said, action: Words.Model.chooseWho) {
                 device.requestedPage = .model
@@ -144,7 +142,7 @@ private struct PanelRow: View {
 
     // Most urgent first: what xenon needs, what it's doing, Done, a problem, or the prompt.
     @ViewBuilder private var line: some View {
-        if device.chats.offersContinue {
+        if device.gate.card != nil {
             Text(Words.Panel.needsSetting)
         } else if chat.running {
             Text(chat.currentTool.map(toolName) ?? Words.Chat.working)
@@ -176,7 +174,7 @@ private struct PanelRow: View {
     }
 
     private var mood: Orb.Mood {
-        if device.chats.offersContinue {
+        if device.gate.card != nil {
             return .asking
         }
         return chat.running ? .working : .idle

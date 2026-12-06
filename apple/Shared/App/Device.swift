@@ -127,7 +127,6 @@ final class Device: NSObject, BindHostProtocol {
     override init() {
         welcomed = UserDefaults.standard.bool(forKey: "welcomed") || UserDefaults.standard.string(forKey: "provider") != nil
         super.init()
-        chats.gate = gate
         UNUserNotificationCenter.current().delegate = self
         #if os(macOS)
         NotificationCenter.default.addObserver(self, selector: #selector(activated), name: NSApplication.didBecomeActiveNotification, object: nil)
@@ -378,7 +377,7 @@ final class Device: NSObject, BindHostProtocol {
     }
     #endif
 
-    // Go also asks "allow" and "ask" this way, though they aren't tools.
+    // Go also asks "allow", "granted" and "ask" this way, though they aren't tools.
     // Cancelling the call's task stops it.
     private func runTool(_ body: Data) {
         guard let call = try? JSONSerialization.jsonObject(with: body) as? [String: Any],
@@ -389,6 +388,8 @@ final class Device: NSObject, BindHostProtocol {
             do {
                 if name == "allow" {
                     answer["result"] = try allowFiles()
+                } else if name == "granted" {
+                    answer["result"] = gate.granted((call["arguments"] as? [String: Any])?["accesses"] as? [String] ?? [])
                 } else if name == "ask" {
                     answer["result"] = try await ask(body)
                 } else {
@@ -433,6 +434,16 @@ final class Device: NSObject, BindHostProtocol {
             Task { @MainActor in self.answer(false, to: id) }
         }
         return ["yes": yes]
+    }
+
+    // The person's answer to the card; Allow also opens the OS's own prompt or pane.
+    @MainActor
+    func answerNeed(_ allow: Bool) {
+        guard let card = gate.card else { return }
+        Task { try? await xenon?.runInBackground("need.answer", NeedAnswer(id: card.id, allow: allow)) }
+        if allow {
+            Task { await card.access.ask() }
+        }
     }
 
     // A late answer to a question already gone leaves the newer one be.
@@ -516,6 +527,8 @@ final class Device: NSObject, BindHostProtocol {
                     ModelServer.stop(port: port)
                 }
             #endif
+            case "need":
+                Task { @MainActor in gate.need(body) }
             case "tool":
                 runTool(body)
             case "cancel_tool": // nothing waits for the call's result any more, as when its turn was stopped
@@ -535,6 +548,11 @@ struct Question: Decodable, Identifiable {
     private enum CodingKeys: String, CodingKey {
         case question, yes
     }
+}
+
+private struct NeedAnswer: Encodable {
+    let id: String
+    let allow: Bool
 }
 
 private struct AskCall: Decodable {
