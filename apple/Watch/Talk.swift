@@ -10,6 +10,7 @@ final class Talk {
     var line: String? // why talking failed
     @ObservationIgnored var watch: Watch?
     @ObservationIgnored let sound = Sound()
+    @ObservationIgnored private var opening = false // the core gives no "talk" event for a talk not yet open
     #if HEARS_FILES
     @ObservationIgnored var playingFile = false // the mic's sound is not sent
     #endif
@@ -31,6 +32,7 @@ final class Talk {
     func talk(_ on: Bool, to device: String) {
         line = nil
         guard on else {
+            if opening { opening = false; return ended() } // hung up once it opens
             watch?.stopTalking() // which tells "talk" ended
             return
         }
@@ -42,13 +44,20 @@ final class Talk {
     private func start(_ device: String) {
         sound.listen(true) // before the talk opens, which says whether the mic cancels the echo
         talking = true
+        opening = true
         let (watch, cancelsEcho) = (watch, sound.cancelsEcho)
         // Off the main thread, as it waits for a link opening again after the app woke.
         DispatchQueue.global().async {
             do {
                 try watch?.talk(device: device, chat: UUID().uuidString, cancelsEcho: cancelsEcho)
+                DispatchQueue.main.async {
+                    if !self.opening { watch?.stopTalking() }
+                    self.opening = false
+                }
             } catch {
                 DispatchQueue.main.async {
+                    guard self.opening else { return }
+                    self.opening = false
                     self.ended()
                     self.line = said(error)
                 }
