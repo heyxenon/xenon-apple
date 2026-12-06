@@ -21,14 +21,14 @@ struct Tap: Tool {
     @MainActor
     func press(_ element: Elements.Element) async throws {
         guard let frame = element.ax.frame else {
-            throw ToolError(word: "tools.element_gone", ["ref": element.ref])
+            throw ToolError(word: "tools.element_gone", ["element": element.ref])
         }
         let centre = CGPoint(x: frame.midX, y: frame.midY)
         if element.press {
             try PermissionPrompt.refuseIfShowing(acting: element.ax)
             await Cursor.tap(at: centre)
             guard AXUIElementPerformAction(element.ax, kAXPressAction as CFString) == .success else {
-                throw ToolError(word: "tools.press_failed", ["ref": element.ref])
+                throw ToolError(word: "tools.press_failed", ["element": element.ref])
             }
             return
         }
