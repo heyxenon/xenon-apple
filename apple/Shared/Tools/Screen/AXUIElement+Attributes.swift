@@ -13,7 +13,11 @@ extension AXUIElement {
     }
 
     func element(_ attribute: String) -> AXUIElement? {
-        value(attribute) as? AXUIElement
+        value(attribute).flatMap { CFGetTypeID($0) == AXUIElementGetTypeID() ? ($0 as! AXUIElement) : nil }
+    }
+
+    private func axValue(_ attribute: String) -> AXValue? {
+        value(attribute).flatMap { CFGetTypeID($0) == AXValueGetTypeID() ? ($0 as! AXValue) : nil }
     }
 
     var children: [AXUIElement] {
@@ -21,7 +25,7 @@ extension AXUIElement {
     }
 
     var frame: CGRect? {
-        guard let position = value(kAXPositionAttribute) as? AXValue, let size = value(kAXSizeAttribute) as? AXValue else { return nil }
+        guard let position = axValue(kAXPositionAttribute), let size = axValue(kAXSizeAttribute) else { return nil }
         var origin = CGPoint.zero
         var extent = CGSize.zero
         AXValueGetValue(position, .cgPoint, &origin)

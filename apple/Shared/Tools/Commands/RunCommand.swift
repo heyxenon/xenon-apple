@@ -32,7 +32,7 @@ struct RunCommand: Tool {
             throw ToolError(word: "tools.command_timeout", ["output": output])
         }
         guard case .exited(let code) = status else {
-            throw ToolError(word: "tools.command_crashed", ["status": String(status), "output": output])
+            throw ToolError(word: "tools.command_crashed", ["status": "\(status)", "output": output])
         }
         return ["exit_code": code, "output": output]
     }
