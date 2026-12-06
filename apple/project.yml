@@ -16,6 +16,9 @@ packages:
   KeyboardShortcuts:
     url: https://github.com/sindresorhus/KeyboardShortcuts
     from: 3.1.0
+  Sparkle:
+    url: https://github.com/sparkle-project/Sparkle
+    from: 2.10.1
 targetTemplates:
   App:
     type: application
@@ -68,6 +71,8 @@ targets:
       - package: Subprocess
       # The xenon shortcut, ⌥⇧Space, which brings xenon forward from any app.
       - package: KeyboardShortcuts
+      # Updates outside the App Store; see README.md.
+      - package: Sparkle
     info:
       properties:
         NSLocationUsageDescription: xenon runs your plugins as this Mac arrives at or leaves a place.
@@ -75,6 +80,12 @@ targets:
         NSLocationAlwaysAndWhenInUseUsageDescription: xenon runs your plugins as this Mac arrives at or leaves a place.
         ATSApplicationFontsPath: .
         NSBluetoothAlwaysUsageDescription: xenon on this Mac wakes xenon on your iPhone and types on it over Bluetooth when it needs the iPhone.
+        # Sparkle checks once a day and downloads a newer xenon quietly, signed by the key in shared/libxenon/xenon.json.
+        SUFeedURL: https://heyxenon.com/files/appcast.xml
+        SUPublicEDKey: 8EHDWCTxX9nDFo8mreAirZA7c/5iIhDEEGrx5oJqc4Y=
+        SUEnableAutomaticChecks: true
+        SUScheduledCheckInterval: 86400
+        SUAutomaticallyUpdate: true
     settings:
       base:
         PRODUCT_NAME: Xenon

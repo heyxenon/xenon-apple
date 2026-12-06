@@ -23,4 +23,6 @@ apple/build-watch-core.sh
 
 Then open `Xenon.xcodeproj`. It targets macOS 15, iOS 17 and watchOS 10.
 
+The Mac updates itself with [Sparkle](https://sparkle-project.org): it checks `https://heyxenon.com/files/appcast.xml` daily, downloads a newer build quietly and installs it on quit or from General's Restart to update. The appcast is made with Sparkle's `generate_appcast`; see [update](../shared/libxenon/internal/update/README.md).
+
 iOS lets xenon press on the phone only through a Bluetooth keyboard of another device, which the person pairs in Settings. See [control](../shared/libxenon/control/README.md).
