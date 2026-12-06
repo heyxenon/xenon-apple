@@ -61,11 +61,11 @@ enum AskPanel {
         hide(always: true)
     }
 
-    // Esc steps back one thing at a time: put the card away, stop the turn, then close.
+    // Esc steps back one thing at a time: Not now to the card, stop the turn, then close.
     static func escape() {
         guard let device else { return }
-        if device.chats.offersContinue {
-            device.chats.continued()
+        if device.gate.card != nil {
+            device.answerNeed(false)
         } else if device.chats.open.running {
             Task { await device.chats.open.stop() }
         } else {
