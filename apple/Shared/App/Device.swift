@@ -161,6 +161,8 @@ final class Device: NSObject, BindHostProtocol {
             "tools": Tools.names,
             "hears": hears,
             "noticeReply": true, // a notice here can have a reply box
+            "version": Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "",
+            "language": Locale.preferredLanguages.first ?? "",
         ]
         settings["model"] = who(thinkOn: thinkOn)
         #if os(macOS)
