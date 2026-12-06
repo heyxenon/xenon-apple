@@ -3,7 +3,7 @@ import Foundation
 // An entry of the "sources" call and event: one way this device can answer.
 struct Source: Decodable, Identifiable {
     let id: String // e.g. "account:chatgpt"
-    let kind: String // "account", "cloud" or "local"
+    let kind: String // "account", "cloud", "endpoint" or "local"
     let provider: String
     let name: String
     let email: String?
