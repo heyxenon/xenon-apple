@@ -33,7 +33,7 @@ final class Device: NSObject, BindHostProtocol {
     // The parts of a device's state this app reads; an offline peer's is
     // empty.
     struct State: Decodable {
-        var label = "" // what people call it, e.g. "Gokul's iPhone"
+        var label = "" // what people call it, e.g. "Sam's iPhone"
         var kind = "" // e.g. "phone" or "watch"
         var platform = ""
         var presses = false
