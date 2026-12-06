@@ -57,8 +57,16 @@ struct PermissionsPage: View {
 
 // Go keeps the choice, so every start of xenon here hears it.
 private struct ShareUsageRow: View {
+    private struct Answer: Decodable { let share: Bool }
+
     let device: Device
-    @State private var on = false
+    @State private var on: Bool
+
+    init(device: Device) {
+        self.device = device
+        let answer = try? device.xenon?.call("usage", args: "{}")
+        _on = State(initialValue: answer.flatMap { try? JSONDecoder().decode(Answer.self, from: Data($0.utf8)) }?.share ?? false)
+    }
 
     var body: some View {
         Toggle(isOn: $on) {
@@ -69,14 +77,7 @@ private struct ShareUsageRow: View {
                     .foregroundStyle(Look.quiet)
             }
         }
-        .onAppear { on = shares() }
         .onChange(of: on) { device.call("usage.share", ["on": on]) }
-    }
-
-    private func shares() -> Bool {
-        struct Answer: Decodable { let share: Bool }
-        let answer = try? device.xenon?.call("usage", args: "{}")
-        return answer.flatMap { try? JSONDecoder().decode(Answer.self, from: Data($0.utf8)) }?.share ?? false
     }
 }
 

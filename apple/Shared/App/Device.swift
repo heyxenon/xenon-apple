@@ -163,6 +163,7 @@ final class Device: NSObject, BindHostProtocol {
             "noticeReply": true, // a notice here can have a reply box
             "version": Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "",
             "language": Locale.preferredLanguages.first ?? "",
+            "source": Bundle.main.appStoreReceiptURL?.lastPathComponent == "receipt" ? "store" : "direct", // TestFlight and other builds have "sandboxReceipt"
         ]
         settings["model"] = who(thinkOn: thinkOn)
         #if os(macOS)
