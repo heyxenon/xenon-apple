@@ -19,7 +19,7 @@ extension FrontWindow {
         settings.showsCursor = false
         let image = try await SCScreenshotManager.captureImage(contentFilter: SCContentFilter(desktopIndependentWindow: shown), configuration: settings)
         guard let jpeg = NSBitmapImageRep(cgImage: image).representation(using: .jpeg, properties: [.compressionFactor: 0.7]) else {
-            throw ToolError("The picture of the window couldn't be made.")
+            throw ToolError(word: "tools.window_picture_failed")
         }
         return ["type": "image/jpeg", "data": jpeg.base64EncodedString()]
     }
@@ -42,7 +42,7 @@ extension FrontWindow {
             lastFrame = shown == nil ? nil : currentFrame
             try await Task.sleep(for: .milliseconds(100))
         }
-        throw ToolError("The window in front can't be seen right now.")
+        throw ToolError(word: "tools.window_not_visible")
     }
 }
 #endif

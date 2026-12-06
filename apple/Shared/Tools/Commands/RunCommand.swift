@@ -11,7 +11,7 @@ struct RunCommand: Tool {
 
     func run(_ args: [String: Any]) async throws -> [String: Any] {
         guard let command = args["command"] as? String else {
-            throw ToolError("command is missing.")
+            throw ToolError(word: "tools.missing", ["name": "command"])
         }
         let files = FileManager.default
         // Go keeps the xenon folder in the network folder the app gives it.
@@ -29,10 +29,10 @@ struct RunCommand: Tool {
             output = "…" + output.suffix(mostPrinted)
         }
         if status.stopped {
-            throw ToolError("Stopped after two minutes. It printed: \(output)")
+            throw ToolError(word: "tools.command_timeout", ["output": output])
         }
         guard case .exited(let code) = status else {
-            throw ToolError("The command crashed (\(status)). It printed: \(output)")
+            throw ToolError(word: "tools.command_crashed", ["status": String(status), "output": output])
         }
         return ["exit_code": code, "output": output]
     }
