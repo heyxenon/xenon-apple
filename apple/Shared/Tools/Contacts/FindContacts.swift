@@ -8,7 +8,7 @@ struct FindContacts: Tool {
 
     func run(_ args: [String: Any]) throws -> [String: Any] {
         guard let name = args["name"] as? String else {
-            throw ToolError("name is missing.")
+            throw ToolError(word: "tools.missing", ["name": "name"])
         }
         let keys = [CNContactGivenNameKey, CNContactFamilyNameKey, CNContactPhoneNumbersKey, CNContactEmailAddressesKey] as [CNKeyDescriptor]
         let found = try CNContactStore().unifiedContacts(matching: CNContact.predicateForContacts(matchingName: name), keysToFetch: keys)

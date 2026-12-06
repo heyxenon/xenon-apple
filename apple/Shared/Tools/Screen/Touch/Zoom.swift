@@ -9,11 +9,11 @@ struct Zoom: Tool {
 
     func run(_ args: [String: Any]) async throws -> [String: Any] {
         guard let x = args["x"] as? Int, let y = args["y"] as? Int else {
-            throw ToolError("x and y are missing.")
+            throw ToolError(word: "tools.xy_missing")
         }
         let direction = args["direction"] as? String
         guard direction == "in" || direction == "out" else {
-            throw ToolError("direction is in or out.")
+            throw ToolError(word: "tools.direction_in_out")
         }
         let window = try FrontWindow()
         let point = try window.point(x: x, y: y)

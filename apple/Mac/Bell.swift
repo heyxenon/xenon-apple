@@ -96,11 +96,3 @@ extension Bell: CBPeripheralManagerDelegate {
         }
     }
 }
-
-extension ToolError {
-    // A word for Go, as the apps say Go's errors, e.g. {"word":"bluetooth.off","args":{}}.
-    init(word: String, _ args: [String: String] = [:]) {
-        let json = try! JSONSerialization.data(withJSONObject: ["word": word, "args": args])
-        self.init(String(decoding: json, as: UTF8.self))
-    }
-}

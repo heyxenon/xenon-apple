@@ -36,16 +36,16 @@ final class Chat {
         failure = nil
         answering = true
         let (chat, message, text) = (id, message, asked)
-        Thread { [watch] in
+        Task.detached { [watch] in
             do {
                 try watch?.send(device: device, chat: chat, message: message, text: text)
             } catch {
-                DispatchQueue.main.async {
-                    self.failure = said(error)
-                    self.answering = false
+                await MainActor.run { [weak self] in
+                    self?.failure = said(error)
+                    self?.answering = false
                 }
             }
-        }.start()
+        }
     }
 
     func onEvent(_ topic: String, _ body: Data) {

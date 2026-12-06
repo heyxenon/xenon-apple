@@ -10,18 +10,18 @@ struct PressKey: Tool {
 
     func run(_ args: [String: Any]) async throws -> [String: Any] {
         guard let given = args["key"] as? String, !given.isEmpty else {
-            throw ToolError("key is missing.")
+            throw ToolError(word: "tools.missing", ["name": "key"])
         }
         var parts = given.lowercased().split(separator: "+").map { $0.trimmingCharacters(in: .whitespaces) }
         // A key of "+" alone splits into nothing, so it's named as given.
         let key = parts.popLast() ?? given
         guard let code = Input.keys[key] else {
-            throw ToolError("There is no key called \(key).")
+            throw ToolError(word: "tools.no_key", ["key": key])
         }
         var flags: CGEventFlags = []
         for part in parts {
             guard let flag = Input.modifiers[part] else {
-                throw ToolError("There is no modifier called \(part).")
+                throw ToolError(word: "tools.no_modifier", ["modifier": part])
             }
             flags.insert(flag)
         }

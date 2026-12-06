@@ -52,19 +52,23 @@ final class Keyboard: NSObject {
         set { UserDefaults.standard.set(newValue, forKey: "bluetoothNames") }
     }
 
+    // Go calls from its own thread; main.sync from the main thread would deadlock.
+    private func onMain<Result>(_ work: () throws -> Result) rethrows -> Result {
+        precondition(!Thread.isMainThread)
+        return try DispatchQueue.main.sync(execute: work)
+    }
+
     // show keeps the keyboard ready for an iPhone to pair with or link to; it asks nothing.
     func show(_ descriptor: Data) {
-        DispatchQueue.main.sync { publish(descriptor) }
+        onMain { publish(descriptor) }
     }
 
     // know takes as device the one paired iPhone that opened a HID channel
     // here and isn't known yet, as the doorbell that just answered can't tell
     // which bond it is; with several, it takes none rather than a wrong one.
-    // ponytail: one unknown iPhone at a time; ask the iPhone's xenon for its
-    // Bluetooth address if several pair with one Mac.
     func know(_ device: String) throws {
         let known = Set(names.filter { $0.key != device }.values)
-        let unknown: [String] = DispatchQueue.main.sync {
+        let unknown: [String] = onMain {
             callers.filter { $0.value.isPaired() && !known.contains($0.key) }.map(\.key)
         }
         guard unknown.count == 1 else { throw ToolError(word: "bluetooth.not_paired", ["device": device]) }
@@ -73,7 +77,7 @@ final class Keyboard: NSObject {
 
     // link opens the keyboard's channels to device, or takes those it opens itself, within linkWait.
     func link(_ device: String, _ descriptor: Data) throws {
-        let address: String = try DispatchQueue.main.sync {
+        let address: String = try onMain {
             guard IOBluetoothHostController.default()?.powerState == kBluetoothHCIPowerStateON else {
                 throw ToolError(word: "bluetooth.off")
             }
@@ -85,9 +89,9 @@ final class Keyboard: NSObject {
             return iphone.addressString
         }
         let end = Date(timeIntervalSinceNow: Self.linkWait)
-        while !DispatchQueue.main.sync(execute: { linked(to: address) }) {
+        while !onMain({ linked(to: address) }) {
             guard Date() < end else {
-                DispatchQueue.main.sync { drop() }
+                onMain { drop() }
                 throw ToolError(word: "bluetooth.didnt_answer", ["device": device])
             }
             Thread.sleep(forTimeInterval: 0.1)
@@ -96,7 +100,7 @@ final class Keyboard: NSObject {
 
     // send writes each report on the interrupt channel, as a HID input report.
     func send(_ reports: [RadioOp.Report], to device: String) throws {
-        try DispatchQueue.main.sync {
+        try onMain {
             guard let channel = interrupt, let address = names[device], linked(to: address) else {
                 throw ToolError(word: "bluetooth.didnt_answer", ["device": device])
             }
@@ -111,7 +115,7 @@ final class Keyboard: NSObject {
 
     // unlink lets go of device's link; the bond stays, so it can link again.
     func unlink(_ device: String) {
-        DispatchQueue.main.sync {
+        onMain {
             if let address = names[device], link?.addressString == address {
                 drop()
             }
