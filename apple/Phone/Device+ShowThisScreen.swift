@@ -34,7 +34,7 @@ extension Device {
     // tell changes this iPhone's state as the others see it. Unlike call, it
     // leaves what the screen says as it is.
     private func tell(_ state: [String: Bool]) {
-        let state = String(decoding: try! JSONEncoder().encode(state), as: UTF8.self)
+        let state = json(state)
         Thread { [xenon] in _ = try? xenon?.call("set", args: state) }.start()
     }
 

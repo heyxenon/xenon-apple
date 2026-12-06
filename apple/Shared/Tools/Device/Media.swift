@@ -11,11 +11,11 @@ struct Media: Tool {
 
     func run(_ args: [String: Any]) throws -> [String: Any] {
         if args["do"] as? String == "pause" {
-            throw ToolError("A Mac can only toggle play and pause, so use play.")
+            throw ToolError(word: "tools.mac_play_only")
         }
         let keys = ["play": NX_KEYTYPE_PLAY, "next": NX_KEYTYPE_NEXT, "previous": NX_KEYTYPE_PREVIOUS]
         guard let given = args["do"] as? String, let key = keys[given] else {
-            throw ToolError("do is one of play, next or previous.")
+            throw ToolError(word: "tools.media_do")
         }
         press(key)
         return [:]

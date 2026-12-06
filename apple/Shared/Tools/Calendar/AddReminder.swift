@@ -9,13 +9,13 @@ struct AddReminder: Tool {
 
     func run(_ args: [String: Any]) async throws -> [String: Any] {
         guard let title = args["title"] as? String else {
-            throw ToolError("title is missing.")
+            throw ToolError(word: "tools.missing", ["name": "title"])
         }
         guard let start = localTime.date(from: args["start"] as? String ?? "") else {
-            throw ToolError("start must look like 2026-11-02 15:30.")
+            throw ToolError(word: "tools.start_format")
         }
         guard await allowed(Words.Tools.addReminderAsk(title, localTime.string(from: start))) else {
-            throw ToolError("The person didn't allow the reminder.")
+            throw ToolError(word: "tools.reminder_refused")
         }
         let store = EKEventStore()
         let reminder = EKReminder(eventStore: store)

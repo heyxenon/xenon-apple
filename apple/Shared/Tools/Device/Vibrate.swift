@@ -8,7 +8,7 @@ struct Vibrate: Tool {
 
     func run(_: [String: Any]) throws -> [String: Any] {
         guard inFront else {
-            throw ToolError("An iPhone buzzes only while xenon is open.")
+            throw ToolError(word: "tools.buzz_open_only")
         }
         AudioServicesPlaySystemSound(kSystemSoundID_Vibrate)
         return [:]
