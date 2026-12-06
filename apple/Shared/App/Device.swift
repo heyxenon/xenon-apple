@@ -80,6 +80,7 @@ final class Device: NSObject, BindHostProtocol {
     }
     var pluginsTold = 0 // counts Go's "plugins" events, each a change on some device
     var requestedPage: Page? // a page another window asks the main window to show
+    var requestedDraft: String? // text for a new chat's input, unsent, that a page asks the main window for
     var question: Question? // what Go asks the person now, answered yes or Cancel
 
     // Who answers, kept for the next launch: this device's own model, if any,

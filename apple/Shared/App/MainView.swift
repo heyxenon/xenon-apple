@@ -111,6 +111,12 @@ private struct Joined: View {
             open(wanted)
             device.requestedPage = nil
         }
+        .onChange(of: device.requestedDraft) { _, text in
+            guard let text else { return }
+            newChat()
+            device.chats.open.draft = text
+            device.requestedDraft = nil
+        }
         .onChange(of: page, initial: true) {
             // No page keeps the chat on screen, since going back on iPhone
             // picks none; New chat clears it.
