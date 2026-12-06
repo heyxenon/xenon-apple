@@ -21,18 +21,9 @@ struct KeyForm: View {
             Picker(Words.Model.label, selection: $model) {
                 ForEach(models) { Text($0.name).tag(Optional($0.id)) }
             }
-            SecureField(Words.Model.key, text: $key, prompt: Text(keySaved ? Words.Model.keyEmptyKeeps : Words.Model.keyPaste))
-            HStack {
-                Spacer()
-                Button(Words.Common.save) { Task { await save() } }
-                    .buttonStyle(.primary)
-                    .disabled(model == nil || (key.isEmpty && !keySaved))
-            }
+            KeyEntry(key: $key, keySaved: keySaved, canSave: model != nil && (!key.isEmpty || keySaved)) { Task { await save() } }
         }
-        if let failure {
-            Label(failure, image: "warning")
-                .foregroundStyle(Look.fail)
-        }
+        FailureLabel(failure: failure)
     }
 
     private var chosen: Provider? {
@@ -54,6 +45,38 @@ struct KeyForm: View {
             picked()
         } catch {
             failure = error.said // Go's reason, such as a key that doesn't work
+        }
+    }
+}
+
+// The field for an API key, which an empty field keeps while Go has one
+// saved, and Save.
+struct KeyEntry: View {
+    @Binding var key: String
+    let keySaved: Bool
+    let canSave: Bool
+    var paste = Words.Model.keyPaste
+    let save: () -> Void
+
+    var body: some View {
+        SecureField(Words.Model.key, text: $key, prompt: Text(keySaved ? Words.Model.keyEmptyKeeps : paste))
+        HStack {
+            Spacer()
+            Button(Words.Common.save, action: save)
+                .buttonStyle(.primary)
+                .disabled(!canSave)
+        }
+    }
+}
+
+// Why a form failed, in Go's words, when it did.
+struct FailureLabel: View {
+    let failure: String?
+
+    var body: some View {
+        if let failure {
+            Label(failure, image: "warning")
+                .foregroundStyle(Look.fail)
         }
     }
 }
