@@ -377,7 +377,7 @@ final class Device: NSObject, BindHostProtocol {
     }
     #endif
 
-    // Go also asks "allow", "granted" and "ask" this way, though they aren't tools.
+    // Go also asks "granted" and "ask" this way, though they aren't tools.
     // Cancelling the call's task stops it.
     private func runTool(_ body: Data) {
         guard let call = try? JSONSerialization.jsonObject(with: body) as? [String: Any],
@@ -386,9 +386,7 @@ final class Device: NSObject, BindHostProtocol {
             defer { runningTools[id] = nil }
             var answer: [String: Any] = ["id": id]
             do {
-                if name == "allow" {
-                    answer["result"] = try allowFiles()
-                } else if name == "granted" {
+                if name == "granted" {
                     answer["result"] = gate.granted((call["arguments"] as? [String: Any])?["accesses"] as? [String] ?? [])
                 } else if name == "ask" {
                     answer["result"] = try await ask(body)
@@ -401,16 +399,6 @@ final class Device: NSObject, BindHostProtocol {
             let json = try! JSONSerialization.data(withJSONObject: answer)
             _ = try? xenon?.call("result", args: String(decoding: json, as: UTF8.self))
         }
-    }
-
-    // Go's "allow" for "files", answered {} once allowed: macOS asks for each
-    // protected folder itself, and an iPhone app has only its own folder.
-    private func allowFiles() throws -> [String: Any] {
-        #if os(macOS)
-        return [:]
-        #else
-        throw ToolError("This iPhone only lets xenon use its own folder.")
-        #endif
     }
 
     // Go's "ask" {"question","yes"}, answered {"yes":…}; cancelling the call
