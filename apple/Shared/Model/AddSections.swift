@@ -1,7 +1,7 @@
 import SwiftUI
 
 // The ways to add a model, each opening on its own: signing in to ChatGPT
-// until it's signed in, a cloud service's API key, or a model to download
+// until it's signed in, a cloud service's API key, the person's own server, or a model to download
 // and run on this device.
 struct AddSections: View {
     let device: Device
@@ -13,6 +13,7 @@ struct AddSections: View {
                 SignInRow(device: device, account: chatGPT)
             }
             ChoiceRow(icon: "key", title: Words.Model.useKey, detail: nil, mark: .none) { adding = .key } trailing: { RowChevron() }
+            ChoiceRow(icon: "key", title: Words.Model.useServer, detail: nil, mark: .none) { adding = .server } trailing: { RowChevron() }
             ChoiceRow(icon: "download", title: Words.Model.download, detail: nil, mark: .none) { adding = .download } trailing: { RowChevron() }
         }
     }
@@ -26,13 +27,21 @@ struct AddSections: View {
 // attached inside the page's Form doesn't show, so the page holds it.
 struct AddSheet: View {
     enum Way: String, Identifiable {
-        case key, download
+        case key, server, download
         var id: String { rawValue }
     }
 
     let device: Device
     let way: Way
     let close: () -> Void
+
+    private var title: String {
+        switch way {
+        case .key: Words.Model.useKey
+        case .server: Words.Model.useServer
+        case .download: Words.Model.download
+        }
+    }
 
     var body: some View {
         NavigationStack {
@@ -42,12 +51,16 @@ struct AddSheet: View {
                     Section {
                         KeyForm(device: device, picked: close)
                     }
+                case .server:
+                    Section {
+                        EndpointFormView(device: device, picked: close)
+                    }
                 case .download:
                     DownloadList(device: device)
                 }
             }
             .formStyle(.grouped)
-            .navigationTitle(way == .key ? Words.Model.useKey : Words.Model.download)
+            .navigationTitle(title)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button(Words.Common.done, action: close)
