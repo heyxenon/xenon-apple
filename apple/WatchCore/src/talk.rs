@@ -142,6 +142,10 @@ impl Talk {
         true
     }
 
+    pub fn open_now(&self) -> bool {
+        self.0.lock().unwrap().is_some()
+    }
+
     fn device(&self) -> Option<String> {
         self.0.lock().unwrap().as_ref().map(|c| c.device.clone())
     }

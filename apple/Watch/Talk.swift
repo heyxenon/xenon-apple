@@ -42,11 +42,17 @@ final class Talk {
     private func start(_ device: String) {
         sound.listen(true) // before the talk opens, which says whether the mic cancels the echo
         talking = true
-        do {
-            try watch?.talk(device: device, chat: UUID().uuidString, cancelsEcho: sound.cancelsEcho)
-        } catch {
-            ended()
-            line = said(error)
+        let (watch, cancelsEcho) = (watch, sound.cancelsEcho)
+        // Off the main thread, as it waits for a link opening again after the app woke.
+        DispatchQueue.global().async {
+            do {
+                try watch?.talk(device: device, chat: UUID().uuidString, cancelsEcho: cancelsEcho)
+            } catch {
+                DispatchQueue.main.async {
+                    self.ended()
+                    self.line = said(error)
+                }
+            }
         }
     }
 

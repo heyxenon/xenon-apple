@@ -197,6 +197,7 @@ targets:
         WKCompanionAppBundleIdentifier: dev.xenon.ios
         WKRunsIndependentlyOfCompanionApp: true # it joins the network itself
         NSMicrophoneUsageDescription: xenon sends what you say to the device that answers you.
+        UIBackgroundModes: [audio] # a talk goes on with the wrist down, while the audio session is active
     settings:
       base:
         PRODUCT_NAME: XenonWatch

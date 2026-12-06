@@ -73,6 +73,12 @@ final class Device: Host, @unchecked Sendable {
         }.start()
     }
 
+    // A join cut short by a suspension finishes with the keys it kept; links may be stale.
+    func woke() {
+        if name == nil, error != nil { return start() }
+        watch?.woke()
+    }
+
     // The device thought on, while it's online.
     var answerer: Peer? {
         peers.first { $0.name == thinkOn }

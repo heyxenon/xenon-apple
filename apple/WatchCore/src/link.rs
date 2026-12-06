@@ -15,7 +15,7 @@ use hyper::{Request, Response, StatusCode, header};
 use hyper_util::rt::TokioIo;
 use serde::{Deserialize, Serialize};
 use tokio::io::{AsyncRead, AsyncWrite};
-use tokio::sync::mpsc;
+use tokio::sync::{Notify, mpsc};
 use tokio_tungstenite::WebSocketStream;
 use tokio_tungstenite::tungstenite::Message as Frame;
 use tokio_tungstenite::tungstenite::handshake::derive_accept_key;
@@ -51,6 +51,7 @@ struct Message {
 pub struct Links {
     current: Mutex<HashMap<String, (u64, Option<mpsc::UnboundedSender<String>>)>>,
     count: AtomicU64,
+    woke: Notify,
 }
 
 impl Links {
@@ -89,6 +90,23 @@ impl Links {
     fn has(&self, device: &str) -> bool {
         self.current.lock().unwrap().contains_key(device)
     }
+
+    /// Waits up to LINK_WAIT for the link to device to open.
+    pub async fn wait(&self, device: &str) {
+        let open = || matches!(self.current.lock().unwrap().get(device), Some((_, Some(_))));
+        let _ = tokio::time::timeout(LINK_WAIT, async {
+            while !open() {
+                tokio::time::sleep(Duration::from_millis(100)).await;
+            }
+        })
+        .await;
+    }
+
+    /// After a suspension links may look open though the other side closed them, so they open anew.
+    pub fn redial(&self) {
+        self.current.lock().unwrap().clear();
+        self.woke.notify_one();
+    }
 }
 
 /// Opens a link to each online device that has none and sorts after the
@@ -101,7 +119,10 @@ pub async fn keep_linked(net: Arc<Net>) {
                 tokio::spawn(dial(net.clone(), device, number));
             }
         }
-        tokio::time::sleep(LINK_CHECK).await;
+        tokio::select! {
+            () = tokio::time::sleep(LINK_CHECK) => {}
+            () = net.links.woke.notified() => {}
+        }
     }
 }
 
@@ -176,7 +197,8 @@ async fn use_link<S: AsyncRead + AsyncWrite + Unpin>(net: &Arc<Net>, device: &st
                 }
                 _ => break,
             },
-            Some(text) = sending.recv() => {
+            text = sending.recv() => {
+                let Some(text) = text else { break }; // redial let go of it
                 if !matches!(tokio::time::timeout(LINK_WAIT, link.send(Frame::text(text))).await, Ok(Ok(()))) {
                     break;
                 }

@@ -119,8 +119,16 @@ impl Watch {
     /// what it says comes back as the events "speak" and "hush" and speech.
     pub fn talk(&self, device: String, chat: String, cancels_echo: bool) -> Result<(), WatchError> {
         let net = self.net.get().ok_or_else(|| network::word("devices.not_joined", &[]))?;
+        self.runtime.block_on(net.links.wait(&device)); // a link opening again after the app woke
         let _runtime = self.runtime.enter(); // the talk's timer runs on it
         Ok(net.talk.open(net, &device, &chat, cancels_echo)?)
+    }
+
+    /// With a talk open the app kept running, so only an idle watch may have stale links.
+    pub fn woke(&self) {
+        if let Some(net) = self.net.get().filter(|net| !net.talk.open_now()) {
+            net.links.redial();
+        }
     }
 
     /// Ends the talk, if one is open.
