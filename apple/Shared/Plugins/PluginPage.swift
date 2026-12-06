@@ -7,7 +7,6 @@ struct PluginPage: View {
     let plugin: Plugin
     let place: String // "" for this device
     let paused: Bool
-    let act: (@escaping () async throws -> Void) -> Void
     @State private var removing = false
     @State private var runs: [Ran]?
     @State private var failure: String?
@@ -27,8 +26,14 @@ struct PluginPage: View {
                 }
             }
             fix
+            if let failure {
+                Section {
+                    Text(failure)
+                        .foregroundStyle(Look.fail)
+                }
+            }
             Section {
-                Toggle(Words.Plugins.on, isOn: Binding(get: { plugin.on }, set: { on in act { try await device.turn(plugin, on: on, device: place) } }))
+                Toggle(Words.Plugins.on, isOn: Binding(get: { plugin.on }, set: { on in attempt { try await device.turn(plugin, on: on, device: place) } }))
                 if paused {
                     Text(Words.Plugins.pausedAll)
                         .font(.look(.caption))
@@ -39,13 +44,13 @@ struct PluginPage: View {
                 facts
             }
             Section(Words.Plugins.runs) {
-                Runs(runs: runs ?? [], failure: failure)
+                Runs(runs: runs)
             }
             Section {
-                if plugin.prompt != nil, let chat = device.chats.list.first(where: { $0.title == plugin.title }) {
+                if place.isEmpty, plugin.prompt != nil, let chat = device.chats.list.first(where: { $0.title == plugin.title }) {
                     Button(Words.Plugins.seeChats) { device.requestedPage = .chat(chat.id) }
                 }
-                Button(Words.Plugins.runNow) { act { try await device.run(plugin, device: place) } }
+                Button(Words.Plugins.runNow) { attempt { try await device.run(plugin, device: place) } }
                 Button(Words.Plugins.change) { device.requestedDraft = Words.Plugins.changeAsk(plugin.title) }
                 Button(Words.Common.remove, role: .destructive) { removing = true }
             }
@@ -56,11 +61,25 @@ struct PluginPage: View {
         .task(id: plugin.ran) { await loadRuns() }
         .confirmationDialog(Words.Plugins.removeAsk(plugin.title), isPresented: $removing, titleVisibility: .visible) {
             Button(Words.Common.remove, role: .destructive) {
-                act { try await device.remove(plugin, device: place) }
-                dismiss()
+                attempt {
+                    try await device.remove(plugin, device: place)
+                    dismiss()
+                }
             }
         } message: {
             Text(Words.Plugins.removeText)
+        }
+    }
+
+    // A call's failure shows on this page, not the list's.
+    private func attempt(_ action: @escaping () async throws -> Void) {
+        Task {
+            do {
+                try await action()
+                failure = nil
+            } catch {
+                failure = error.said
+            }
         }
     }
 
@@ -69,6 +88,8 @@ struct PluginPage: View {
         do {
             runs = try await device.runs(plugin, device: place)
             failure = nil
+        } catch is CancellationError {
+            return
         } catch {
             failure = error.said
         }
@@ -96,7 +117,9 @@ struct PluginPage: View {
 
     @ViewBuilder
     private var facts: some View {
-        Text(plugin.lastRan.map { Words.Plugins.ran($0.short) } ?? Words.Plugins.neverRan)
+        if let last = plugin.lastRan {
+            Text(Words.Plugins.ran(last.short))
+        }
         if plugin.on, let next = plugin.nextRun {
             Text(Words.Plugins.next(next.short))
         }
@@ -111,16 +134,15 @@ struct PluginPage: View {
 // A plugin's last runs, newest first: how each ended and when, why, and the
 // tools it used; ten at a time.
 private struct Runs: View {
-    let runs: [Ran]
-    let failure: String?
+    let runs: [Ran]?
     @State private var shown = 10
 
     var body: some View {
-        if let failure {
-            Text(failure)
-                .foregroundStyle(Look.fail)
+        if runs?.isEmpty == true {
+            Text(Words.Plugins.neverRan)
+                .font(.look(.caption))
         }
-        ForEach(Array(runs.prefix(shown).enumerated()), id: \.offset) { _, run in
+        ForEach(Array((runs ?? []).prefix(shown).enumerated()), id: \.offset) { _, run in
             VStack(alignment: .leading, spacing: 2) {
                 Text(ended(run))
                 if let why = run.why {
@@ -132,7 +154,7 @@ private struct Runs: View {
             }
             .font(.look(.caption))
         }
-        if runs.count > shown {
+        if (runs?.count ?? 0) > shown {
             Button(Words.Plugins.olderRuns) { shown += 10 }
         }
     }

@@ -49,7 +49,7 @@ struct PluginsPage: View {
             .navigationTitle(Words.Plugins.title)
             .navigationDestination(for: PluginRef.self) { ref in
                 if let plugin = devices.first(where: { place($0) == ref.place })?.plugins.first(where: { $0.name == ref.name }) {
-                    PluginPage(device: device, plugin: plugin, place: ref.place, paused: paused, act: act)
+                    PluginPage(device: device, plugin: plugin, place: ref.place, paused: paused)
                 }
             }
         }
@@ -76,9 +76,6 @@ struct PluginsPage: View {
                     act { try await device.turn(plugin, on: on, device: place) }
                 }
             }
-            .contextMenu {
-                Button(Words.Plugins.runNow) { act { try await device.run(plugin, device: place) } }
-            }
         }
         if let problem = listed.problem {
             Label(Word.say(problem), image: "warning")
@@ -93,7 +90,7 @@ struct PluginsPage: View {
         }
         switch plugin.fix(here: here) {
         case .permission(let access): return Words.Plugins.summaryNeeds(access.title)
-        case .failed: return Words.Plugins.summaryFailed(plugin.lastRan?.short ?? "")
+        case .failed: return plugin.lastRan.map { Words.Plugins.summaryFailed($0.short) } ?? Words.Plugins.summaryCouldntRun
         case nil: return plugin.triggers
         }
     }
