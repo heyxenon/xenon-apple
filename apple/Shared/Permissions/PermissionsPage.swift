@@ -7,6 +7,7 @@ import UserNotifications
 
 // What xenon may use here; it is also the last step of first run.
 struct PermissionsPage: View {
+    let device: Device
     @State private var granted: Set<Access> = []
     @State private var asked: Set<Access> = [] // turned on in this run, for Reopen
 
@@ -30,6 +31,9 @@ struct PermissionsPage: View {
                 NotificationsRow()
                 #endif
             }
+            Section {
+                ShareUsageRow(device: device)
+            }
         }
         .formStyle(.grouped)
         .readableWidth()
@@ -48,6 +52,32 @@ struct PermissionsPage: View {
 
     private func refresh() {
         granted = Set(Access.allCases.filter(\.granted))
+    }
+}
+
+// Go keeps the choice, so every start of xenon here hears it.
+private struct ShareUsageRow: View {
+    private struct Answer: Decodable { let share: Bool }
+
+    let device: Device
+    @State private var on: Bool
+
+    init(device: Device) {
+        self.device = device
+        let answer = try? device.xenon?.call("usage", args: "{}")
+        _on = State(initialValue: answer.flatMap { try? JSONDecoder().decode(Answer.self, from: Data($0.utf8)) }?.share ?? false)
+    }
+
+    var body: some View {
+        Toggle(isOn: $on) {
+            VStack(alignment: .leading) {
+                Text(Words.Permissions.shareUsage)
+                Text(Words.Permissions.shareUsageAbout)
+                    .font(.caption)
+                    .foregroundStyle(Look.quiet)
+            }
+        }
+        .onChange(of: on) { device.call("usage.share", ["on": on]) }
     }
 }
 
