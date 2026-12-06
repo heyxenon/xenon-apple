@@ -80,19 +80,24 @@ targets:
         NSLocationAlwaysAndWhenInUseUsageDescription: xenon runs your plugins as this Mac arrives at or leaves a place.
         ATSApplicationFontsPath: .
         NSBluetoothAlwaysUsageDescription: xenon on this Mac wakes xenon on your iPhone and types on it over Bluetooth when it needs the iPhone.
-        # Sparkle checks once a day and downloads a newer xenon quietly, signed by the key in shared/libxenon/xenon.json.
+        # Sparkle checks once a day and downloads a newer xenon quietly; the list and
+        # the download are signed by the key in shared/libxenon/xenon.json.
         SUFeedURL: https://heyxenon.com/files/appcast.xml
         SUPublicEDKey: 8EHDWCTxX9nDFo8mreAirZA7c/5iIhDEEGrx5oJqc4Y=
-        SUEnableAutomaticChecks: true
+        SURequireSignedFeed: true
+        SUEnableAutomaticChecks: $(SELF_UPDATE)
         SUScheduledCheckInterval: 86400
-        SUAutomaticallyUpdate: true
+        SUAutomaticallyUpdate: $(SELF_UPDATE)
     settings:
       base:
         PRODUCT_NAME: Xenon
         APP_DISPLAY_NAME: xenon
         PRODUCT_MODULE_NAME: XenonApp
         PRODUCT_BUNDLE_IDENTIFIER: dev.xenon.mac
+        SELF_UPDATE: NO # a dev or test build would take a release over itself
       configs:
+        Release:
+          SELF_UPDATE: YES
         # Test is a build to try on a Mac beside a dev build: its own name, id
         # and keychain group keep its permission grants and its device apart.
         Test:

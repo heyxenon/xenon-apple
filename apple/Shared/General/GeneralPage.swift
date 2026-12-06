@@ -7,7 +7,9 @@ struct GeneralPage: View {
             Section {
                 Label(Words.General.version(Bundle.main.shortVersion), image: "info")
                 #if os(macOS)
-                UpdateRow()
+                if Updater.enabled {
+                    UpdateRow()
+                }
                 #endif
             }
         }

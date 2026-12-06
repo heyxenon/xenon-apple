@@ -14,9 +14,12 @@ final class Updater: NSObject, SPUUpdaterDelegate {
     @ObservationIgnored private var controller: SPUStandardUpdaterController!
     @ObservationIgnored private var installNow: (() -> Void)?
 
+    // Only release builds update; project.yml's SELF_UPDATE sets this key.
+    static let enabled = Bundle.main.object(forInfoDictionaryKey: "SUEnableAutomaticChecks") as? String == "YES"
+
     override init() {
         super.init()
-        controller = SPUStandardUpdaterController(startingUpdater: true, updaterDelegate: self, userDriverDelegate: nil)
+        controller = SPUStandardUpdaterController(startingUpdater: Self.enabled, updaterDelegate: self, userDriverDelegate: nil)
     }
 
     // In the background, so the page shows the result instead of Sparkle's windows.
