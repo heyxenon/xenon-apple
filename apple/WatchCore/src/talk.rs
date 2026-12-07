@@ -111,6 +111,10 @@ impl Talk {
                 if !self.heard(device, e.topic == "hush", e.body["chat"].as_str()) {
                     return;
                 }
+                // Only what a talk says reaches the app, not any event the device names.
+                if !matches!(e.topic.as_str(), "speak" | "hush" | "talk" | "speaking" | "hearing") {
+                    return;
+                }
                 if e.topic == "talk" && e.body["on"] == false {
                     self.hang_up(net); // the device ended it, and waits for the watch to say it heard
                 }
