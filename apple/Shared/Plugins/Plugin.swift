@@ -96,7 +96,7 @@ extension Date {
 }
 
 // The "plugins.everywhere" call: Pause all, and each device's plugins, this
-// device first; an away device lists none.
+// device first; a device that is away is not listed.
 struct Everywhere: Decodable {
     var paused: Bool
     let devices: [DevicePlugins]
