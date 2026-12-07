@@ -20,13 +20,13 @@ struct Drag: Tool {
         guard (0.05...5).contains(seconds) else {
             throw ToolError(word: "tools.seconds_drag")
         }
-        let window = try FrontWindow()
+        let window = try elements.target()
         let start = try window.point(x: fromX, y: fromY)
         let end = try window.point(x: toX, y: toY)
         try await Input.front(window.element)
         await Cursor.drag(from: start, to: end, seconds: seconds)
         try await Input.drag(from: start, to: end, seconds: seconds)
-        return try await elements.settled().json
+        return await elements.look(did: "Dragged from \(fromX), \(fromY) to \(toX), \(toY)")
     }
 }
 #endif

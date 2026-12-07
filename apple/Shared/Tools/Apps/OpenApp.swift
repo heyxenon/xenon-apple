@@ -23,7 +23,7 @@ struct OpenApp: Tool {
             }
             try await Task.sleep(for: .milliseconds(200))
         }
-        return try await elements.settled().json
+        return await elements.look(did: "Opened \(app.localizedName ?? wanted)")
     }
 
     // appURL finds the app by its package, the bundle id list_apps gives, or

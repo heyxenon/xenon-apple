@@ -12,8 +12,10 @@ struct Tap: Tool {
         guard let target = args["ref"] as? String else {
             throw ToolError(word: "tools.missing", ["name": "ref"])
         }
-        try await press(try elements.find(target))
-        return try await elements.settled().json
+        let element = try elements.find(target)
+        let before = elements.shown
+        try await press(element)
+        return await elements.look(did: "Tapped \(element.ref) “\(element.label)”", before: before)
     }
 
     // press reads where the element is now, since the window may have changed

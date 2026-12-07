@@ -66,24 +66,27 @@ enum Input {
 
     // click presses at point and lets go after seconds; right clicks with the
     // right button.
+    // A stopped call still lets go of the button.
     static func click(at point: CGPoint, holding seconds: Double = 0, right: Bool = false) async throws {
         let button: CGMouseButton = right ? .right : .left
         post(right ? .rightMouseDown : .leftMouseDown, at: point, button: button)
+        defer { post(right ? .rightMouseUp : .leftMouseUp, at: point, button: button) }
         try await Task.sleep(for: .seconds(seconds))
-        post(right ? .rightMouseUp : .leftMouseUp, at: point, button: button)
     }
 
     // drag presses at start, moves to end over seconds, and lets go there.
+    // A stopped call lets go of the button where the drag is.
     static func drag(from start: CGPoint, to end: CGPoint, seconds: Double) async throws {
         let steps = max(1, Int(seconds * 60))
+        var at = start
         post(.leftMouseDown, at: start)
+        defer { post(.leftMouseUp, at: at) }
         for step in 1...steps {
             let part = Double(step) / Double(steps)
-            let point = CGPoint(x: start.x + (end.x - start.x) * part, y: start.y + (end.y - start.y) * part)
-            post(.leftMouseDragged, at: point)
+            at = CGPoint(x: start.x + (end.x - start.x) * part, y: start.y + (end.y - start.y) * part)
+            post(.leftMouseDragged, at: at)
             try await Task.sleep(for: .seconds(seconds / Double(steps)))
         }
-        post(.leftMouseUp, at: end)
     }
 
     // scroll turns the wheel five lines at point; up shows what is above.

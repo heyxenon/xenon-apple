@@ -28,7 +28,7 @@ struct FocusWindow: Tool {
         guard let focused = app.element(kAXFocusedWindowAttribute), CFEqual(focused, element) else {
             throw ToolError(word: "tools.not_in_front", ["title": window.title])
         }
-        return try await elements.settled().json
+        return await elements.look(did: "Brought “\(window.title)” to the front")
     }
 
     // find takes a window's title, else part of it, else its app's name.

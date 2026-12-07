@@ -39,16 +39,28 @@ final class Elements {
     // latest is the latest screen's elements, in ref order.
     private var latest: [Element] = []
 
+    // meant is the app the latest screen read, so tools act where the model looked.
+    private var meant: pid_t?
+
+    // stepping is true while do takes its steps, which take no picture: do takes one at the end.
+    var stepping = false
+
+    // shown is the latest screen, as the model saw it.
+    private(set) var shown: Reading?
+
     // Tools makes one at launch, before the main actor is involved.
     nonisolated init() {}
 
     // read reads the window in front and keeps its elements as the latest screen.
     func read() throws -> Reading {
         let window = try FrontWindow()
+        meant = window.pid
         var found: [Element] = []
         visit(window.element, depth: 0, within: window.frame, into: &found)
         latest = found
-        return Reading(inFront: "“\(window.title)” — \(window.app)", elements: found.map { line($0) })
+        let reading = Reading(inFront: "“\(window.title)” — \(window.app)", elements: found.map { line($0) })
+        shown = reading
+        return reading
     }
 
     // settled reads again until the window stops changing, for at most a
@@ -64,6 +76,43 @@ final class Elements {
             screen = again
         }
         return screen
+    }
+
+    // look notes what it can't get in screen_error, so a failed look never fails a done action.
+    func look(did: String?, checked: String? = nil, read: (() async throws -> Reading)? = nil, before: Reading? = nil) async -> [String: Any] {
+        var result: [String: Any] = [:]
+        result["did"] = did
+        result["checked"] = checked
+        var missing: [String] = []
+        do {
+            let screen = try await (read ?? { try await self.settled() })()
+            result.merge(screen.json) { $1 }
+            if let before {
+                result["checked"] = screen == before ? "no visible change" : "the screen changed"
+            }
+        } catch {
+            missing.append("no elements: \(error.localizedDescription)")
+        }
+        if !stepping {
+            do {
+                result["picture"] = try await target().picture()
+            } catch {
+                missing.append("no picture: \(error.localizedDescription)")
+            }
+        }
+        if !missing.isEmpty {
+            result["screen_error"] = missing.joined(separator: "; ")
+        }
+        return result
+    }
+
+    // target is the window the tools act on: the focused window of the app of
+    // the latest screen while it has one, else the window in front.
+    func target() throws -> FrontWindow {
+        if let meant, let window = try? FrontWindow(app: meant) {
+            return window
+        }
+        return try FrontWindow()
     }
 
     // waitFor reads the screen every half second until the text is on it, for
@@ -160,9 +209,10 @@ struct FrontWindow {
     let title: String
     let frame: CGRect
 
+    // init reads the focused window of app, or of the app in front.
     @MainActor
-    init() throws {
-        guard let pid = frontApp() else {
+    init(app: pid_t? = nil) throws {
+        guard let pid = app ?? frontApp() else {
             throw ToolError(word: "tools.no_window_to_read")
         }
         let app = AXUIElementCreateApplication(pid)
