@@ -174,7 +174,7 @@ private struct PanelRow: View {
 
     // Talking, unless xenon needs the person first.
     private var talking: Bool {
-        device.voice.talking && !device.chats.offersContinue
+        device.voice.talking && device.gate.card == nil
     }
 
     @ViewBuilder private var meta: some View {
