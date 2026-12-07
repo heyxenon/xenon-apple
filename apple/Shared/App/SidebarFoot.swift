@@ -1,6 +1,6 @@
 import SwiftUI
 
-// Devices, Model, Permissions and Plugins, pinned under the chats, and the version.
+// Devices, Model, Permissions, Plugins and General, pinned under the chats, and the version.
 struct SidebarFoot: View {
     let page: Page?
     let open: (Page) -> Void
@@ -21,7 +21,10 @@ struct SidebarFoot: View {
             FootRow(icon: "plugins", title: Words.Plugins.title, selected: page == .plugins) {
                 open(.plugins)
             }
-            Text(Words.App.version(version))
+            FootRow(icon: "settings", title: Words.General.title, selected: page == .general) {
+                open(.general)
+            }
+            Text(Words.App.version(Bundle.main.shortVersion))
                 .font(.look(.caption))
                 .foregroundStyle(Look.quiet)
                 .padding(.horizontal, Look.Space.m)
@@ -29,10 +32,6 @@ struct SidebarFoot: View {
         }
         .padding(Look.Space.s)
         .background(.bar)
-    }
-
-    private var version: String {
-        Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
     }
 }
 

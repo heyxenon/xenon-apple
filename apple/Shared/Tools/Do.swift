@@ -10,7 +10,7 @@ struct Do: Tool {
     // comes back with what failed.
     func run(_ args: [String: Any]) async throws -> [String: Any] {
         guard let steps = args["steps"] as? [[String: Any]] else {
-            throw ToolError("steps is missing.")
+            throw ToolError(word: "tools.missing", ["name": "steps"])
         }
         // Each step reads the screen again, which numbers its refs anew, so the
         // refs the tap steps name are looked up first, on the screen the model read.
@@ -26,7 +26,7 @@ struct Do: Tool {
         var front = try? FrontWindow()
         for (index, step) in steps.enumerated() {
             guard let kind = step.keys.first, let value = step[kind] as? String else {
-                throw ToolError("Step \(index + 1) has no action.")
+                throw ToolError(word: "tools.step_no_action", ["step": String(index + 1)])
             }
             let now = try? FrontWindow()
             if now?.pid != front?.pid {
@@ -73,7 +73,7 @@ struct Do: Tool {
         case "wait_for":
             _ = try await elements.waitFor(value)
         default:
-            throw ToolError("\(kind) is not a step on the Mac.")
+            throw ToolError(word: "tools.not_mac_step", ["kind": kind])
         }
     }
 }

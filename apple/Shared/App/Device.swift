@@ -33,7 +33,7 @@ final class Device: NSObject, BindHostProtocol {
     // The parts of a device's state this app reads; an offline peer's is
     // empty.
     struct State: Decodable {
-        var label = "" // what people call it, e.g. "Gokul's iPhone"
+        var label = "" // what people call it, e.g. "Sam's iPhone"
         var kind = "" // e.g. "phone" or "watch"
         var platform = ""
         var presses = false
@@ -79,6 +79,7 @@ final class Device: NSObject, BindHostProtocol {
     }
     var pluginsTold = 0 // counts Go's "plugins" events, each a change on some device
     var requestedPage: Page? // a page another window asks the main window to show
+    var requestedDraft: String? // text for a new chat's input, unsent, that a page asks the main window for
     var question: Question? // what Go asks the person now, answered yes or Cancel
 
     // Who answers, kept for the next launch: this device's own model, if any,
@@ -128,7 +129,6 @@ final class Device: NSObject, BindHostProtocol {
     override init() {
         welcomed = UserDefaults.standard.bool(forKey: "welcomed") || UserDefaults.standard.string(forKey: "provider") != nil
         super.init()
-        chats.gate = gate
         voice.chats = chats
         UNUserNotificationCenter.current().delegate = self
         #if os(macOS)
@@ -163,6 +163,9 @@ final class Device: NSObject, BindHostProtocol {
             "tools": Tools.names,
             "hears": hears,
             "noticeReply": true, // a notice here can have a reply box
+            "version": Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "",
+            "language": Locale.preferredLanguages.first ?? "",
+            "source": Bundle.main.appStoreReceiptURL?.lastPathComponent == "receipt" ? "store" : "direct", // TestFlight and other builds have "sandboxReceipt"
         ]
         settings["model"] = who(thinkOn: thinkOn)
         // Hearing's libraries, and on the Mac llama-server for local models.
@@ -393,7 +396,7 @@ final class Device: NSObject, BindHostProtocol {
     }
     #endif
 
-    // Go also asks "allow" and "ask" this way, though they aren't tools.
+    // Go also asks "granted" and "ask" this way, though they aren't tools.
     // Cancelling the call's task stops it.
     private func runTool(_ body: Data) {
         guard let call = try? JSONSerialization.jsonObject(with: body) as? [String: Any],
@@ -402,8 +405,8 @@ final class Device: NSObject, BindHostProtocol {
             defer { runningTools[id] = nil }
             var answer: [String: Any] = ["id": id]
             do {
-                if name == "allow" {
-                    answer["result"] = try allowFiles()
+                if name == "granted" {
+                    answer["result"] = try gate.granted((call["arguments"] as? [String: Any])?["accesses"] as? [String] ?? [])
                 } else if name == "ask" {
                     answer["result"] = try await ask(body)
                 } else {
@@ -415,16 +418,6 @@ final class Device: NSObject, BindHostProtocol {
             let json = try! JSONSerialization.data(withJSONObject: answer)
             _ = try? xenon?.call("result", args: String(decoding: json, as: UTF8.self))
         }
-    }
-
-    // Go's "allow" for "files", answered {} once allowed: macOS asks for each
-    // protected folder itself, and an iPhone app has only its own folder.
-    private func allowFiles() throws -> [String: Any] {
-        #if os(macOS)
-        return [:]
-        #else
-        throw ToolError("This iPhone only lets xenon use its own folder.")
-        #endif
     }
 
     // Go's "ask" {"question","yes"}, answered {"yes":…}; cancelling the call
@@ -448,6 +441,16 @@ final class Device: NSObject, BindHostProtocol {
             Task { @MainActor in self.answer(false, to: id) }
         }
         return ["yes": yes]
+    }
+
+    // The person's answer to the card; Allow also opens the OS's own prompt or pane.
+    @MainActor
+    func answerNeed(_ allow: Bool) {
+        guard let card = gate.card else { return }
+        Task { try? await xenon?.runInBackground("need.answer", NeedAnswer(id: card.id, allow: allow)) }
+        if allow {
+            Task { await card.access.ask() }
+        }
     }
 
     // A late answer to a question already gone leaves the newer one be.
@@ -543,6 +546,8 @@ final class Device: NSObject, BindHostProtocol {
                     ModelServer.stop(port: port)
                 }
             #endif
+            case "need":
+                Task { @MainActor in gate.need(body) }
             case "tool":
                 runTool(body)
             case "cancel_tool": // nothing waits for the call's result any more, as when its turn was stopped
@@ -562,6 +567,11 @@ struct Question: Decodable, Identifiable {
     private enum CodingKeys: String, CodingKey {
         case question, yes
     }
+}
+
+private struct NeedAnswer: Encodable {
+    let id: String
+    let allow: Bool
 }
 
 private struct AskCall: Decodable {

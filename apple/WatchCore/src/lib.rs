@@ -22,7 +22,7 @@ uniffi::setup_scaffolding!();
 pub struct Settings {
     /// The name it asks for on the network, e.g. "apple-watch".
     pub hostname: String,
-    /// What people see, e.g. "Gokul's Apple Watch".
+    /// What people see, e.g. "Sam's Apple Watch".
     pub label: String,
 }
 

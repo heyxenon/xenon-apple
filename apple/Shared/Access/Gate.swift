@@ -1,33 +1,52 @@
 import SwiftUI
 import UserNotifications
 
-// Gate checks that a tool has what it needs. It never waits: it asks the
-// person, or leaves a notification when xenon isn't in front, and fails at
-// once. The model tries again once the person taps Continue.
+// Gate checks that a tool has what it needs, and holds the "Needs your OK"
+// card Go shows while it asks the person for what's lacking.
 @Observable
 final class Gate {
-    // missing is what the last tool lacked, for the Continue button.
-    private(set) var missing: [Access] = []
+    // card is Go's event "need": the access it asks for, until it hides it.
+    private(set) var card: NeedCard?
 
+    // Go reads the lacking accesses from this error and asks the person.
     @MainActor
     func require(_ needs: [Access]) throws {
-        let lacking = needs.filter { !$0.granted }
-        missing = lacking
+        let lacking = needs.filter { !$0.granted }.map(\.what)
         guard !lacking.isEmpty else { return }
-        let what = lacking.map(\.what).joined(separator: " and ")
-        Task {
-            if inFront {
-                await lacking[0].ask()
-            } else {
-                await notify(lacking[0].needs, as: "access")
-            }
-        }
-        throw ToolError("xenon needs \(what). Ask the person to allow it, then tap Continue.")
+        let json = try JSONSerialization.data(withJSONObject: ["needs": lacking])
+        throw ToolError(String(decoding: json, as: UTF8.self))
     }
 
-    func continued() {
-        missing = []
-        UNUserNotificationCenter.current().removeDeliveredNotifications(withIdentifiers: ["access"])
+    // Go's "granted" {"accesses":[…]}, answered for the accesses this app has.
+    @MainActor
+    func granted(_ accesses: [String]) throws -> [String: Any] {
+        #if os(iOS)
+        // macOS asks for each protected folder itself; an iPhone app has only its own.
+        if accesses.contains("files") {
+            throw ToolError(word: "tools.files_own_folder")
+        }
+        #endif
+        var said: [String: Any] = [:]
+        for access in Access.allCases where accesses.contains(access.what) {
+            said[access.what] = access.granted
+        }
+        return said
+    }
+
+    // Go's "need" {"id","access"}, or {} once it stops asking.
+    @MainActor
+    func need(_ body: Data) {
+        let shown = try? JSONDecoder().decode(Shown.self, from: body)
+        card = shown.flatMap { shown in
+            Access.allCases.first { $0.what == shown.access }.map { NeedCard(id: shown.id, access: $0) }
+        }
+        guard let card else {
+            UNUserNotificationCenter.current().removeDeliveredNotifications(withIdentifiers: ["access"])
+            return
+        }
+        if !inFront {
+            Task { await notify(card.access.asked, as: "access") }
+        }
     }
 
     func notify(_ title: String, as id: String) async {
@@ -36,21 +55,31 @@ final class Gate {
         await showNotification(content, as: id)
     }
 
-    // Tapping the notification brings xenon to the front, which asks; a
-    // question waits in the window, which may be closed on the Mac.
+    // Tapping a notification brings xenon to the front, where the card or
+    // question waits; on the Mac the window may be closed.
     @MainActor
-    func tapped(_ id: String) async {
-        switch id {
-        case "access":
-            await missing.first?.ask()
-        case "question":
-            #if os(macOS)
+    func tapped(_ id: String) {
+        #if os(macOS)
+        if id == "access" || id == "question" {
             AskPanel.openMain()
-            #endif
-        default:
-            break
         }
+        #endif
     }
+
+    private struct Shown: Decodable {
+        let id: String
+        let access: String
+    }
+}
+
+struct NeedCard {
+    let id: String
+    let access: Access
+}
+
+extension Access {
+    // What the card asks for: the access's own sentence, or its name where that sentence is the general one.
+    var asked: String { needs == Words.Access.needs ? title : needs }
 }
 
 func showNotification(_ content: UNNotificationContent, as id: String) async {

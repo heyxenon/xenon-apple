@@ -11,7 +11,7 @@ struct WhereAmI: Tool {
     func run(_: [String: Any]) async throws -> [String: Any] {
         // With Location Services off, no location would ever come.
         guard CLLocationManager.locationServicesEnabled() else {
-            throw ToolError("Location Services is off on this phone.")
+            throw ToolError(word: "tools.location_off")
         }
         let finding = Task { () -> CLLocation? in
             for try await update in CLLocationUpdate.liveUpdates() {
@@ -27,7 +27,7 @@ struct WhereAmI: Tool {
         }
         defer { timeout.cancel() }
         guard let location = try? await finding.value else {
-            throw ToolError("The phone couldn't find where it is within \(limitSeconds) seconds.")
+            throw ToolError(word: "tools.location_timeout", ["seconds": String(limitSeconds)])
         }
         var result: [String: Any] = [
             "latitude": location.coordinate.latitude,

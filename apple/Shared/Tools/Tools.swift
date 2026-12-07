@@ -60,7 +60,7 @@ enum Tools {
     @MainActor
     static func run(_ name: String, _ args: [String: Any], gate: Gate) async throws -> [String: Any] {
         guard let tool = all.first(where: { $0.name == name }) else {
-            throw ToolError("There is no tool named \(name).")
+            throw ToolError(word: "tools.no_tool", ["name": name])
         }
         try gate.require(tool.needs)
         return try await tool.run(args)
@@ -73,4 +73,15 @@ struct ToolError: LocalizedError {
     init(_ description: String) {
         errorDescription = description
     }
+
+    // A word for Go, as the apps say Go's errors, e.g. {"word":"bluetooth.off","args":{}}.
+    init(word: String, _ args: [String: String] = [:]) {
+        self.init(json(["word": word, "args": args]))
+    }
+}
+
+// json is value as JSON for Go, or {} when it isn't JSON.
+func json(_ value: Any) -> String {
+    guard JSONSerialization.isValidJSONObject(value), let data = try? JSONSerialization.data(withJSONObject: value) else { return "{}" }
+    return String(decoding: data, as: UTF8.self)
 }

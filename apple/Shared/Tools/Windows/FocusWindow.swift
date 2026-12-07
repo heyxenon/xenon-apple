@@ -9,7 +9,7 @@ struct FocusWindow: Tool {
 
     func run(_ args: [String: Any]) async throws -> [String: Any] {
         guard let name = args["window"] as? String else {
-            throw ToolError("window is missing.")
+            throw ToolError(word: "tools.missing", ["name": "window"])
         }
         var window = try find(name)
         let app = AXUIElementCreateApplication(window.app.processIdentifier)
@@ -19,14 +19,14 @@ struct FocusWindow: Tool {
             window = try find(window.title)
         }
         guard let element = window.element else {
-            throw ToolError("“\(window.title)” is on another Space. Ask the person to switch to it.")
+            throw ToolError(word: "tools.other_space", ["title": window.title])
         }
         AXUIElementSetAttributeValue(element, kAXMinimizedAttribute as CFString, kCFBooleanFalse)
         AXUIElementPerformAction(element, kAXRaiseAction as CFString)
         try await Input.front(element)
         // The app is in front now; its window in front must be this one.
         guard let focused = app.element(kAXFocusedWindowAttribute), CFEqual(focused, element) else {
-            throw ToolError("“\(window.title)” didn't come to the front. Ask the person to click it, then try again.")
+            throw ToolError(word: "tools.not_in_front", ["title": window.title])
         }
         return try await elements.settled().json
     }
@@ -44,7 +44,7 @@ struct FocusWindow: Tool {
         if let byApp = windows.first(where: { ($0.app.localizedName ?? "").localizedCaseInsensitiveContains(name) }) {
             return byApp
         }
-        throw ToolError("No open window called \(name). See list_windows.")
+        throw ToolError(word: "tools.no_window_named", ["name": name])
     }
 }
 #endif

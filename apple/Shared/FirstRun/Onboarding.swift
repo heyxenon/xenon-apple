@@ -34,7 +34,7 @@ struct Onboarding: View {
             }
         case .permissions:
             NavigationStack {
-                PermissionsPage()
+                PermissionsPage(device: device)
                     .toolbar {
                         ToolbarItem(placement: .confirmationAction) {
                             Button(Words.Common.continue, action: finish) // never waits for a permission

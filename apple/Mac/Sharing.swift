@@ -43,7 +43,7 @@ final class Sharing: NSObject, SCStreamOutput, SCStreamDelegate {
             throw ToolError(Words.Share.screenRecordingOff)
         }
         guard let display = content.displays.first(where: { $0.displayID == CGMainDisplayID() }) else {
-            throw ToolError("This Mac's screen can't be found; try again.")
+            throw ToolError(word: "tools.mac_screen_missing")
         }
         return display
     }

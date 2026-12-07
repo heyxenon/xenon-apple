@@ -4,6 +4,7 @@ import SwiftUI
 struct ChatView: View {
     let chats: Chats
     let gate: Gate
+    let answerNeed: @MainActor (_ allow: Bool) -> Void
     let status: String? // that nothing answers, or that the device thought on is offline
     let needsModel: Bool
     let shownName: (String) -> String // what people call a device, as Devices shows it
@@ -20,8 +21,8 @@ struct ChatView: View {
             .background(Look.canvas)
             .safeAreaInset(edge: .bottom) {
                 VStack(spacing: Look.Space.s) {
-                    if chats.offersContinue {
-                        ContinueCard(missing: gate.missing) { Task { await chats.continueTurn() } }
+                    if let card = gate.card {
+                        NeedCardView(card: card, answer: answerNeed)
                     }
                     if let local, !isEmpty {
                         StartStop(source: local, whileRunning: false, run: runModel)
@@ -99,27 +100,31 @@ private struct EmptyChat: View {
     }
 }
 
-// Shown after a tool lacked a permission, until the person allows it and
-// continues.
-private struct ContinueCard: View {
-    let missing: [Access]
-    let proceed: () -> Void
+// "Needs your OK": Go waits for the person to allow what a tool lacks, or say Not now.
+struct NeedCardView: View {
+    let card: NeedCard
+    let answer: @MainActor (_ allow: Bool) -> Void
 
     var body: some View {
-        HStack(spacing: Look.Space.m) {
+        VStack(alignment: .leading, spacing: Look.Space.m) {
             Label {
                 VStack(alignment: .leading, spacing: Look.Space.xs) {
-                    Text(missing.first?.needs ?? Words.Access.needs)
-                        .font(.look(.headline))
-                    Text(Words.Chat.continueText)
+                    Text(Words.Access.needsOk)
+                        .font(.look(.caption))
                         .foregroundStyle(Look.quiet)
+                    Text(card.access.asked)
+                        .font(.look(.headline))
                 }
             } icon: {
                 Image("lock")
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            Button(Words.Common.continue, action: proceed)
-                .buttonStyle(.primary)
+            HStack(spacing: Look.Space.s) {
+                Spacer()
+                Button(Words.Common.notNow) { answer(false) }
+                    .buttonStyle(.bordered)
+                Button(Words.Common.allow) { answer(true) }
+                    .buttonStyle(.primary)
+            }
         }
         .padding(Look.Space.m)
         .background(Look.container, in: RoundedRectangle(cornerRadius: Look.Radius.card, style: .continuous))

@@ -1,41 +1,58 @@
 import SwiftUI
 
-// The programs xenon wrote to run on each device, under Pause all, each with
-// what it does and a switch; Run now and Remove are in a row's menu. A device
-// with none is left out while it's online.
+// A plugin on a device: "" is this one, as Go's calls take it.
+struct PluginRef: Hashable {
+    let place: String
+    let name: String
+}
+
+// The programs xenon wrote to run on each device, under Pause all, a row
+// each with what it waits for and a switch; a row opens the plugin's page. A
+// device with none is left out while it's online.
 struct PluginsPage: View {
     let device: Device
     @State private var everywhere: Everywhere?
     @State private var failure: String?
 
     var body: some View {
-        Form {
-            Section {
-                Toggle(Words.Plugins.pauseAll, isOn: Binding(get: { paused }, set: pause))
+        NavigationStack {
+            Form {
+                Section {
+                    Toggle(Words.Plugins.pauseAll, isOn: Binding(get: { paused }, set: pause))
+                } footer: {
+                    if paused {
+                        Text(Words.Plugins.pausedAll)
+                    }
+                }
                 if let failure {
                     Label(failure, image: "warning")
                         .foregroundStyle(Look.fail)
                 }
-            }
-            if devices.allSatisfy(\.plugins.isEmpty) {
-                Section {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(Words.Plugins.none)
-                        Text(Words.Plugins.noneHow)
-                            .font(.look(.caption))
-                            .foregroundStyle(Look.quiet)
+                if devices.allSatisfy(\.plugins.isEmpty) {
+                    Section {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(Words.Plugins.none)
+                            Text(Words.Plugins.noneHow)
+                                .font(.look(.caption))
+                                .foregroundStyle(Look.quiet)
+                        }
+                    }
+                }
+                ForEach(devices.filter { !$0.plugins.isEmpty || $0.problem != nil }) { listed in
+                    Section(label(listed.device)) {
+                        plugins(listed, at: place(listed))
                     }
                 }
             }
-            ForEach(devices.filter { !$0.plugins.isEmpty || !$0.online || $0.problem != nil }) { listed in
-                Section(listed.online ? label(listed.device) : Words.Plugins.away(label(listed.device))) {
-                    plugins(listed, at: place(listed))
+            .formStyle(.grouped)
+            .readableWidth()
+            .navigationTitle(Words.Plugins.title)
+            .navigationDestination(for: PluginRef.self) { ref in
+                if let plugin = devices.first(where: { place($0) == ref.place })?.plugins.first(where: { $0.name == ref.name }) {
+                    PluginPage(device: device, plugin: plugin, place: ref.place, paused: paused)
                 }
             }
         }
-        .formStyle(.grouped)
-        .readableWidth()
-        .navigationTitle(Words.Plugins.title)
         .task(id: device.pluginsTold) { await reload() }
     }
 
@@ -54,10 +71,11 @@ struct PluginsPage: View {
     @ViewBuilder
     private func plugins(_ listed: DevicePlugins, at place: String) -> some View {
         ForEach(listed.plugins) { plugin in
-            PluginRow(plugin: plugin, notes: notes(place), here: place.isEmpty, openPermissions: { device.requestedPage = .permissions }, runs: { try await device.runs(plugin, device: place) }) { on in
-                act { try await device.turn(plugin, on: on, device: place) }
+            NavigationLink(value: PluginRef(place: place, name: plugin.name)) {
+                PluginRow(plugin: plugin, summary: summary(plugin, here: place.isEmpty), fix: plugin.fix(here: place.isEmpty) != nil) { on in
+                    act { try await device.turn(plugin, on: on, device: place) }
+                }
             }
-            .contextMenu { actions(plugin, at: place) }
         }
         if let problem = listed.problem {
             Label(Word.say(problem), image: "warning")
@@ -65,12 +83,16 @@ struct PluginsPage: View {
         }
     }
 
-    // What a row's caption starts with: whether all are paused, and the
-    // device it runs on unless it's this one.
-    private func notes(_ place: String) -> String {
-        [paused ? Words.Plugins.paused : nil, place.isEmpty ? nil : Words.Plugins.onDevice(label(place))]
-            .compactMap { $0 }
-            .joined(separator: " · ")
+    // The one thing a row says: what holds it, what needs the person, or what sets it off.
+    private func summary(_ plugin: Plugin, here: Bool) -> String {
+        if paused {
+            return Words.Plugins.paused
+        }
+        switch plugin.fix(here: here) {
+        case .permission(let access): return Words.Plugins.summaryNeeds(access.title)
+        case .failed: return plugin.lastRan.map { Words.Plugins.summaryFailed($0.short) } ?? Words.Plugins.summaryCouldntRun
+        case nil: return plugin.triggers
+        }
     }
 
     // What people call a device, as the Devices page shows it.
@@ -79,16 +101,6 @@ struct PluginsPage: View {
             return device.state.label
         }
         return device.peers.first { $0.name == name }?.shownName ?? name
-    }
-
-    @ViewBuilder
-    private func actions(_ plugin: Plugin, at place: String) -> some View {
-        Button(Words.Plugins.runNow) {
-            act { try await device.run(plugin, device: place) }
-        }
-        Button(Words.Common.remove, role: .destructive) {
-            act { try await device.remove(plugin, device: place) }
-        }
     }
 
     // The switch shows the change at once.
@@ -118,143 +130,40 @@ struct PluginsPage: View {
     }
 }
 
-// What it does and what sets it off, its prompt or tools, when it last ran
-// and why that failed, a permission its trigger lacks here, and its switch;
-// opening it shows its last runs.
+// A trigger's icon, the plugin's title, with Thinks when it has a prompt,
+// one line under it, and its switch. A ring warns that it needs the person.
 private struct PluginRow: View {
     let plugin: Plugin
-    let notes: String // e.g. "Paused · On mac"
-    let here: Bool // on this device, whose permissions it can check
-    let openPermissions: () -> Void
-    let runs: () async throws -> [Ran]
+    let summary: String
+    let fix: Bool
     let turn: (Bool) -> Void
+    @ScaledMetric private var size: CGFloat = 36
 
     var body: some View {
-        DisclosureGroup {
-            Runs(load: runs)
-                .font(.look(.caption))
-        } label: {
-            HStack(alignment: .top) {
-                about
-                Spacer()
-                Toggle(plugin.title, isOn: Binding(get: { plugin.on }, set: turn))
-                    .labelsHidden()
-            }
-        }
-    }
-
-    private var about: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(plugin.title)
-            Group {
-                Text(caption)
-                Text(plugin.about)
-                if let prompt = plugin.prompt {
-                    Text("“" + prompt + "”")
-                } else {
-                    Text(Words.Plugins.uses((plugin.tools ?? []).map(toolName).joined(separator: ", ")))
-                }
-                Text(plugin.lastRan.map { Words.Plugins.ran($0.formatted(date: .numeric, time: .shortened)) } ?? Words.Plugins.neverRan)
-            }
-            .font(.look(.caption))
-            .foregroundStyle(Look.quiet)
-            if let problem = plugin.problem {
-                Text(Words.Plugins.failed(Word.say(problem)))
-                    .font(.look(.caption))
-                    .foregroundStyle(Look.fail)
-            }
-            if let lacking {
-                Button(Words.Plugins.needs(lacking.title), action: openPermissions)
-                    .font(.look(.caption))
-                    .buttonStyle(.borderless)
-                    .foregroundStyle(Look.link)
-            }
-        }
-    }
-
-    private var caption: String {
-        let kind = plugin.prompt == nil ? Words.Plugins.runsCode : Words.Plugins.thinks
-        return ([notes, kind, triggers].filter { !$0.isEmpty }).joined(separator: " · ")
-    }
-
-    private var triggers: String {
-        plugin.when.map(said).joined(separator: " · ")
-    }
-
-    // A schedule has no on.
-    private func said(_ trigger: Plugin.When) -> String {
-        switch trigger.on {
-        case "run": Words.Plugins.onRun
-        case "reply": Words.Plugins.onReply
-        case "notice": Words.Plugins.onNotice
-        case "notice_removed": Words.Plugins.onNoticeRemoved
-        case "power": Words.Plugins.onPower
-        case "screen": Words.Plugins.onScreen
-        case "place": Words.Plugins.onPlace
-        case "bluetooth": Words.Plugins.onBluetooth
-        case "focus": Words.Plugins.onFocus
-        case "signal": Words.Plugins.onSignal
-        case "presence": Words.Plugins.onPresence
-        case "motion": Words.Plugins.onMotion
-        default: Words.Plugins.onTime
-        }
-    }
-
-    // Only a place needs a permission here, and it needs Always.
-    private var lacking: Access? {
-        here && plugin.when.contains { $0.on == "place" } && !Access.locationAlways.granted ? .locationAlways : nil
-    }
-}
-
-// A plugin's last runs, newest first, read each time the row opens: how each ended
-// and when, why, and the tools it used.
-private struct Runs: View {
-    let load: () async throws -> [Ran]
-    @State private var runs: [Ran]?
-    @State private var failure: String?
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: Look.Space.xs) {
-            if let failure {
-                Text(failure)
-                    .foregroundStyle(Look.fail)
-            } else if runs?.isEmpty == true {
-                Text(Words.Plugins.neverRan)
-            }
-            ForEach(Array((runs ?? []).enumerated()), id: \.offset) { _, run in
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(ended(run))
-                    Group {
-                        if let why = run.why {
-                            Text(Word.say(why))
-                        }
-                        if let tools = run.tools, !tools.isEmpty {
-                            Text(Words.Plugins.uses(tools.map(toolName).joined(separator: ", ")))
-                        }
+        HStack(spacing: Look.Space.m) {
+            Image(plugin.icon)
+                .foregroundStyle(Look.ink)
+                .frame(width: size, height: size)
+                .background(Look.container, in: Circle())
+                .overlay { Circle().strokeBorder(fix ? Look.fail : Look.outline, lineWidth: 2) }
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) {
+                HStack(spacing: Look.Space.s) {
+                    Text(plugin.title)
+                    if plugin.prompt != nil {
+                        Text(Words.Plugins.thinks)
+                            .font(.look(.caption))
+                            .foregroundStyle(Look.quiet)
                     }
-                    .foregroundStyle(Look.quiet)
                 }
+                Text(summary)
+                    .font(.look(.caption))
+                    .foregroundStyle(fix ? Look.fail : Look.quiet)
+                    .lineLimit(2)
             }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .task {
-            do {
-                runs = try await load()
-            } catch {
-                failure = error.said
-            }
-        }
-    }
-
-    private func ended(_ run: Ran) -> String {
-        let when = run.when?.formatted(date: .numeric, time: .shortened) ?? run.at
-        switch run.outcome {
-        case "ran": return Words.Plugins.runRan(when)
-        case "late": return Words.Plugins.runLate(when)
-        case "skipped": return Words.Plugins.runSkipped(when)
-        case "failed": return Words.Plugins.runFailed(when)
-        case "refused": return Words.Plugins.runRefused(when)
-        default: return Words.Plugins.runRan(when) // an outcome newer than this app, with its why below
+            Spacer(minLength: Look.Space.s)
+            Toggle(plugin.title, isOn: Binding(get: { plugin.on }, set: turn))
+                .labelsHidden()
         }
     }
 }

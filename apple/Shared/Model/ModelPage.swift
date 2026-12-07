@@ -100,7 +100,7 @@ private struct ThisDevice: View {
     private func icon(_ source: Source) -> String {
         switch source.kind {
         case "account": "person"
-        case "cloud": "key"
+        case "cloud", "endpoint": "key"
         default: "chip"
         }
     }
@@ -130,6 +130,8 @@ private struct ThisDevice: View {
             #endif
         case "account":
             return source.model.isEmpty ? source.email : Words.Model.accountOf(source.name)
+        case "endpoint":
+            return Words.Model.endpointOf(source.name)
         default:
             return source.model.isEmpty ? Words.Model.key : Words.Model.keyOf(source.name)
         }
