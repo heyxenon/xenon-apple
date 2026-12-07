@@ -38,8 +38,8 @@ struct PluginsPage: View {
                         }
                     }
                 }
-                ForEach(devices.filter { !$0.plugins.isEmpty || !$0.online || $0.problem != nil }) { listed in
-                    Section(listed.online ? label(listed.device) : Words.Plugins.away(label(listed.device))) {
+                ForEach(devices.filter { !$0.plugins.isEmpty || $0.problem != nil }) { listed in
+                    Section(label(listed.device)) {
                         plugins(listed, at: place(listed))
                     }
                 }
