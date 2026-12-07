@@ -41,12 +41,12 @@ struct Do: Tool {
                 front = try? FrontWindow()
             }
         }
-        return try await elements.settled().json
+        return await elements.look(did: "Took all \(steps.count) steps")
     }
 
     // stopped ends the run early: the screen as it is, with what stopped it.
     private func stopped(_ failure: String) async throws -> [String: Any] {
-        var screen = try await elements.settled().json
+        var screen = await elements.look(did: nil)
         screen["failure"] = failure
         return screen
     }
@@ -55,6 +55,8 @@ struct Do: Tool {
     // the one its label names on the screen the step before left.
     @MainActor
     private func take(_ kind: String, _ value: String, tapping element: Elements.Element?) async throws {
+        elements.stepping = true
+        defer { elements.stepping = false }
         switch kind {
         case "tap":
             let tap = Tap(elements: elements)

@@ -6,9 +6,7 @@ struct ReadScreen: Tool {
     let elements: Elements
 
     func run(_: [String: Any]) async throws -> [String: Any] {
-        var screen = try elements.read().json
-        screen["picture"] = try await FrontWindow().picture()
-        return screen
+        await elements.look(did: nil, read: { try await elements.read() })
     }
 }
 #endif
