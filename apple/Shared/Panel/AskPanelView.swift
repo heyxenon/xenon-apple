@@ -42,9 +42,10 @@ struct AskPanelView: View {
         }
     }
 
-    // The reply the last turn ended with, once it has ended.
+    // The reply the last turn ended with, once it has ended; while talking,
+    // xenon says it.
     private var answer: String? {
-        guard !chat.running, chat.turn?.state == .done, let entry = chat.entries.last, entry.author == "xenon" else { return nil }
+        guard !chat.running, !device.voice.talking, chat.turn?.state == .done, let entry = chat.entries.last, entry.author == "xenon" else { return nil }
         return entry.text.isEmpty ? nil : entry.text
     }
 
@@ -100,7 +101,8 @@ private struct PanelAnswer: View {
     }
 }
 
-// The orb, the line or the field, how long the turn has run, and Stop or Close.
+// The mic, the orb, the line or the field, how long the turn has run, and
+// Stop or Close.
 private struct PanelRow: View {
     let device: Device
     @Bindable var chat: OpenChat
@@ -109,7 +111,13 @@ private struct PanelRow: View {
 
     var body: some View {
         HStack(spacing: Look.Space.m) {
-            Orb(mood: mood)
+            MicButton(voice: device.voice)
+                .disabled(device.needsModel && !device.voice.talking) // nothing would answer, but talking can always stop
+            if talking {
+                VoiceOrb(voice: device.voice, working: chat.running)
+            } else {
+                Orb(mood: mood)
+            }
             if state.typing {
                 TextField(Words.Chat.askLabel, text: $chat.draft, prompt: Text(Words.Chat.ask))
                     .textFieldStyle(.plain)
@@ -131,21 +139,28 @@ private struct PanelRow: View {
                     Label(Words.Chat.stopShortcut, image: "stop")
                 }
                 .buttonStyle(.round)
+                .accessibilityLabel(Words.Chat.stopShortcut)
             } else {
                 Button(action: AskPanel.close) {
                     Label(Words.Common.close, image: "close")
                 }
                 .buttonStyle(.round)
+                .accessibilityLabel(Words.Common.close)
             }
         }
     }
 
-    // Most urgent first: what xenon needs, what it's doing, Done, a problem, or the prompt.
+    // Most urgent first: what xenon needs, what it's doing, why hearing stopped, Done, a problem, or the prompt.
     @ViewBuilder private var line: some View {
         if device.gate.card != nil {
             Text(Words.Panel.needsSetting)
+        } else if talking {
+            VoiceLine(voice: device.voice, chat: chat)
         } else if chat.running {
             Text(chat.currentTool.map(toolName) ?? Words.Chat.working)
+        } else if let why = device.voice.line {
+            Text(why)
+                .foregroundStyle(Look.quiet)
         } else if chat.turn?.state == .done {
             Text(Words.Common.done)
         } else if let problem = chat.failure ?? chat.turn?.error.map(Word.say) {
@@ -157,8 +172,15 @@ private struct PanelRow: View {
         }
     }
 
+    // Talking, unless xenon needs the person first.
+    private var talking: Bool {
+        device.voice.talking && device.gate.card == nil
+    }
+
     @ViewBuilder private var meta: some View {
-        if let since = chat.runningSince, chat.running, !state.typing {
+        if talking {
+            EmptyView()
+        } else if let since = chat.runningSince, chat.running, !state.typing {
             TimelineView(.periodic(from: since, by: 1)) { context in
                 Text(Words.Panel.escToStop(Duration.seconds(context.date.timeIntervalSince(since)).formatted(.units(width: .narrow))))
             }
@@ -184,44 +206,6 @@ private struct PanelRow: View {
         guard !device.needsModel else { return }
         Task { await device.chats.sendDraft() }
         state.typing = false
-    }
-}
-
-// xenon's mark as a status light: breathing amber while it works, a violet
-// ring while it needs the person, and dimmed while idle.
-private struct Orb: View {
-    enum Mood {
-        case idle, working, asking
-    }
-
-    let mood: Mood
-    @State private var breathing = false
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    var body: some View {
-        ZStack {
-            if mood == .working {
-                Circle()
-                    .fill(Look.work)
-                    .blur(radius: 6)
-                    .opacity(breathing ? 0.8 : 0.2)
-            }
-            if mood == .asking {
-                Circle()
-                    .strokeBorder(Look.ask, lineWidth: 2)
-            }
-            Mark(size: 20)
-                .opacity(mood == .idle ? 0.5 : 1)
-        }
-        .frame(width: 24, height: 24)
-        .accessibilityHidden(true)
-        .onChange(of: mood, initial: true) {
-            breathing = false
-            guard mood == .working, !reduceMotion else { return }
-            withAnimation(.easeInOut(duration: Look.Motion.breathe / 2).repeatForever(autoreverses: true)) {
-                breathing = true
-            }
-        }
     }
 }
 #endif

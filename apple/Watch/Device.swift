@@ -41,6 +41,7 @@ final class Device: Host, @unchecked Sendable {
     var name: String?
     var peers: [Peer] = []
     let chat = Chat()
+    let talk = Talk()
 
     // The device that answers, kept for the next launch.
     var thinkOn = UserDefaults.standard.string(forKey: "thinkOn") ?? "" {
@@ -51,6 +52,9 @@ final class Device: Host, @unchecked Sendable {
 
     init() {
         start()
+        #if HEARS_FILES
+        talk.hearFiles { [unowned self] in thinkOn }
+        #endif
     }
 
     // Joins on a thread of its own, as joining waits for the code to be typed.
@@ -59,6 +63,7 @@ final class Device: Host, @unchecked Sendable {
         let watch = Watch(settings: Settings(hostname: hostname, label: WKInterfaceDevice.current().name), host: self)
         self.watch = watch
         chat.watch = watch
+        talk.watch = watch
         Thread {
             do {
                 try watch.start()
@@ -68,12 +73,28 @@ final class Device: Host, @unchecked Sendable {
         }.start()
     }
 
+    // A join cut short by a suspension finishes with the keys it kept; links may be stale.
+    func woke() {
+        if name == nil, error != nil { return start() }
+        watch?.woke()
+    }
+
     // The device thought on, while it's online.
     var answerer: Peer? {
         peers.first { $0.name == thinkOn }
     }
 
     func event(topic: String, body: String) {
+        // What the device talked to says keeps its order with its speech, so it goes straight to the sound.
+        switch topic {
+        case "speak":
+            let said = (try? JSONSerialization.jsonObject(with: Data(body.utf8)) as? [String: Any])?["text"] as? String
+            return talk.sound.say(said ?? "")
+        case "hush":
+            return talk.sound.hush()
+        default:
+            break
+        }
         let body = Data(body.utf8)
         DispatchQueue.main.async { [self] in
             switch topic {
@@ -89,6 +110,8 @@ final class Device: Host, @unchecked Sendable {
                 peers = (try? JSONDecoder().decode([Peer].self, from: body)) ?? []
             case "turn", "step", "reply":
                 chat.onEvent(topic, body)
+            case "talk", "speaking", "hearing":
+                talk.onEvent(topic, body)
             default:
                 break
             }
@@ -110,6 +133,17 @@ final class Device: Host, @unchecked Sendable {
             return try keys.removeObject(forKey: name)
         }
         try keys.setString(secret, forKey: name)
+    }
+}
+
+// The core's Host.Speech and Host.Played: the voice of the device talked to.
+extension Device {
+    func speech(pcm: Data) {
+        talk.sound.play(pcm)
+    }
+
+    func played() -> Int64 {
+        talk.sound.played()
     }
 }
 

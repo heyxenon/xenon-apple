@@ -43,6 +43,10 @@ targetTemplates:
     settings:
       base:
         KEYCHAIN_GROUP: dev.xenon
+      configs:
+        # Debug and Test builds hear recordings for tests: Voice.hearFile.
+        Debug: { SWIFT_ACTIVE_COMPILATION_CONDITIONS: $(inherited) HEARS_FILES }
+        Test: { SWIFT_ACTIVE_COMPILATION_CONDITIONS: $(inherited) HEARS_FILES }
     info:
       path: build/Info-${target_name}.plist
       properties:
@@ -51,6 +55,10 @@ targetTemplates:
         CFBundleVersion: $(CURRENT_PROJECT_VERSION) # each TestFlight upload needs a higher one
         # macOS and iOS show this when xenon first reaches a device on the local network.
         NSLocalNetworkUsageDescription: xenon connects straight to your other devices on this network, so their screens and control stay quick.
+        NSMicrophoneUsageDescription: xenon hears you when you talk to it or say “Hey xenon”.
+        # The Shortcuts app calls back to xenon://shortcut/… with a shortcut's text; Debug and Test builds hear recordings from xenon://hear.
+        CFBundleURLTypes:
+          - CFBundleURLSchemes: [xenon]
 targets:
   XenonMac:
     platform: macOS
@@ -66,6 +74,16 @@ targets:
           copyFiles:
             destination: frameworks
         attributes: [CodeSignOnCopy]
+      # Hearing's libraries, which Go opens from the Frameworks folder too.
+      - path: Vendor/hearing-macos
+        optional: true
+        buildPhase:
+          copyFiles:
+            destination: frameworks
+        attributes: [CodeSignOnCopy]
+    entitlements:
+      properties:
+        com.apple.security.device.audio-input: true # the mic, under the hardened runtime
     dependencies:
       # run_command and run_shortcut stop a program with all it started.
       - package: Subprocess
@@ -81,7 +99,7 @@ targets:
         ATSApplicationFontsPath: .
         NSBluetoothAlwaysUsageDescription: xenon on this Mac wakes xenon on your iPhone and types on it over Bluetooth when it needs the iPhone.
         # Sparkle checks once a day and downloads a newer xenon quietly; the list and
-        # the download are signed by the key in shared/libxenon/xenon.json.
+        # the download are signed by the key in shared/libxenon/xenon.jsonc.
         SUFeedURL: https://heyxenon.com/files/appcast.xml
         SUPublicEDKey: 8EHDWCTxX9nDFo8mreAirZA7c/5iIhDEEGrx5oJqc4Y=
         SURequireSignedFeed: true
@@ -99,8 +117,14 @@ targets:
       configs:
         Release:
           SELF_UPDATE: YES
-        # Test is a build to try on a Mac beside a dev build: its own name, id
-        # and keychain group keep its permission grants and its device apart.
+        # Debug and Test builds have their own name, id and keychain group, so
+        # opening xenon:// reaches them and not the installed xenon, and their
+        # permission grants and device stay apart.
+        Debug:
+          PRODUCT_NAME: Xenon Debug
+          APP_DISPLAY_NAME: xenon debug
+          PRODUCT_BUNDLE_IDENTIFIER: dev.xenon.mac.debug
+          KEYCHAIN_GROUP: dev.xenon.debug
         Test:
           PRODUCT_NAME: Xenon Test
           APP_DISPLAY_NAME: xenon test
@@ -115,6 +139,11 @@ targets:
       - target: XenonWatch
       # llama-server for local models, run inside the app: shared/libxenon/build.sh apple.
       - framework: Vendor/llama.xcframework
+      # Hearing's libraries, which Go opens at run time: shared/libxenon/build.sh apple.
+      - framework: Vendor/SherpaOnnxC.xcframework
+        link: false
+      - framework: Vendor/onnxruntime.xcframework
+        link: false
     entitlements:
       properties:
         com.apple.security.application-groups: [group.dev.xenon.ios] # the broadcast extension's frames come through it
@@ -131,13 +160,10 @@ targets:
           - UIInterfaceOrientationLandscapeLeft
           - UIInterfaceOrientationLandscapeRight
         UIAppFonts: [Inter.ttf]
-        # audio keeps xenon running for the picture in the corner over other apps, and while it shows this screen;
-        # bluetooth-central has iOS wake it when another device rings its doorbell.
+        # audio keeps xenon running while talking goes on behind Home, for the picture in the corner over other apps,
+        # and while it shows this screen; bluetooth-central has iOS wake it when another device rings its doorbell.
         UIBackgroundModes: [audio, bluetooth-central]
         NSBluetoothAlwaysUsageDescription: Your other devices wake xenon here over Bluetooth when one needs this iPhone.
-        # The Shortcuts app calls back to xenon://shortcut/… with a shortcut's text.
-        CFBundleURLTypes:
-          - CFBundleURLSchemes: [xenon]
         NSCalendarsFullAccessUsageDescription: xenon reads and adds events when you ask.
         NSRemindersFullAccessUsageDescription: xenon reads and adds reminders when you ask.
         NSContactsUsageDescription: xenon finds people when you ask.
@@ -159,6 +185,8 @@ targets:
     sources:
       - Watch
       - Shared/App/Word.swift
+      - Shared/App/AudioSession.swift
+      - Shared/Voice/Sound.swift
       - Shared/FirstRun/Mark.swift
       - Shared/FirstRun/Splash.swift
       # Written by common/generate on the first build.
@@ -185,10 +213,15 @@ targets:
         WKApplication: true
         WKCompanionAppBundleIdentifier: dev.xenon.ios
         WKRunsIndependentlyOfCompanionApp: true # it joins the network itself
+        NSMicrophoneUsageDescription: xenon sends what you say to the device that answers you.
+        UIBackgroundModes: [audio] # a talk goes on with the wrist down, while the audio session is active
     settings:
       base:
         PRODUCT_NAME: XenonWatch
         PRODUCT_BUNDLE_IDENTIFIER: dev.xenon.ios.watchkitapp
+      configs:
+        # Debug builds hear recordings for tests: Talk.hearFiles.
+        Debug: { SWIFT_ACTIVE_COMPILATION_CONDITIONS: $(inherited) HEARS_FILES }
   # Captures this iPhone's screen once the person starts it, as iOS allows only
   # a broadcast extension to, and hands the frames to the app.
   XenonBroadcast:

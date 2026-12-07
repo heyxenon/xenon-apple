@@ -33,8 +33,12 @@ final class HeldDevice: Sendable {
     }
 }
 
+// The app's shortcuts, all in one, as an app may list them only once.
 struct XenonShortcuts: AppShortcutsProvider {
     static var appShortcuts: [AppShortcut] {
         AppShortcut(intent: TellXenon(), phrases: ["Tell \(.applicationName)"], shortTitle: LocalizedStringResource("plugins.tell_xenon", table: "Words"), systemImageName: "bolt")
+        #if os(iOS)
+        AppShortcut(intent: TalkIntent(), phrases: ["Talk to \(.applicationName)"], shortTitle: "Talk to xenon", systemImageName: "mic")
+        #endif
     }
 }

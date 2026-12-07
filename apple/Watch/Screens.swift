@@ -58,10 +58,45 @@ private struct Joined: View {
                     Row(Words.Chat.askLabel, detail: Words.Model.answers(answerer.shownName))
                 }
             }
+            if !device.thinkOn.isEmpty {
+                TalkButton(talk: device.talk, device: device.thinkOn, answerer: device.answerer?.shownName ?? device.thinkOn)
+            }
             NavigationLink(value: Place.devices) {
                 Row(Words.Devices.title, detail: Words.Devices.onlineCount(device.peers.count))
             }
         }
+    }
+}
+
+// Talks to the device that answers; the line under it says how the talk is, or why it failed.
+private struct TalkButton: View {
+    let talk: Talk
+    let device: String
+    let answerer: String
+
+    var body: some View {
+        Button {
+            talk.talk(!talk.talking, to: device)
+        } label: {
+            Label {
+                VStack(alignment: .leading) {
+                    Text(talk.talking ? Words.Voice.stopTalking : Words.Voice.talk)
+                    Text(state)
+                        .font(.footnote)
+                        .foregroundStyle(talk.line == nil ? Look.quiet : Look.fail)
+                        .lineLimit(3)
+                }
+            } icon: {
+                Image(systemName: talk.talking ? "stop.fill" : "mic")
+            }
+        }
+    }
+
+    private var state: String {
+        if let line = talk.line { return line }
+        if talk.speaking { return Words.Voice.speaking }
+        if talk.talking { return Words.Voice.listening }
+        return Words.Model.answers(answerer)
     }
 }
 

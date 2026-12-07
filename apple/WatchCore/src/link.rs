@@ -15,6 +15,7 @@ use hyper::{Request, Response, StatusCode, header};
 use hyper_util::rt::TokioIo;
 use serde::{Deserialize, Serialize};
 use tokio::io::{AsyncRead, AsyncWrite};
+use tokio::sync::{Notify, mpsc};
 use tokio_tungstenite::WebSocketStream;
 use tokio_tungstenite::tungstenite::Message as Frame;
 use tokio_tungstenite::tungstenite::handshake::derive_accept_key;
@@ -39,30 +40,47 @@ const MOST_READ: usize = 1 << 20;
 /// One thing a device tells another over their link.
 #[derive(Serialize, Deserialize)]
 struct Message {
-    kind: String, // "state", "chats", "chat" or "step"
+    kind: String, // "state", "chats", "chat", "step", or talk's "voice_…"
     body: serde_json::Value,
 }
 
 /// The link to each device, opening or open, by its number, so that a link
-/// that closes after a newer one replaced it forgets nothing.
+/// that closes after a newer one replaced it forgets nothing; an open one
+/// with what is sent on it.
 #[derive(Default)]
 pub struct Links {
-    current: Mutex<HashMap<String, u64>>,
+    current: Mutex<HashMap<String, (u64, Option<mpsc::UnboundedSender<String>>)>>,
     count: AtomicU64,
+    woke: Notify,
 }
 
 impl Links {
     /// Numbers a new link to device, which replaces any before it.
     fn begin(&self, device: &str) -> u64 {
         let number = self.count.fetch_add(1, Ordering::Relaxed);
-        self.current.lock().unwrap().insert(device.into(), number);
+        self.current.lock().unwrap().insert(device.into(), (number, None));
         number
+    }
+
+    /// Lets link number to device take what is sent, if it is still the current one.
+    fn opened(&self, device: &str, number: u64, sent: mpsc::UnboundedSender<String>) {
+        if let Some(link) = self.current.lock().unwrap().get_mut(device).filter(|link| link.0 == number) {
+            link.1 = Some(sent);
+        }
+    }
+
+    /// Sends device body as a message of kind, after every message sent to it
+    /// before, and says whether a link to it was open to take it.
+    pub fn send(&self, device: &str, kind: &str, body: &impl Serialize) -> bool {
+        let current = self.current.lock().unwrap();
+        let Some((_, Some(sent))) = current.get(device) else { return false };
+        sent.send(message(kind, body)).is_ok()
     }
 
     /// Lets go of link number to device, and says whether it was the current one.
     fn end(&self, device: &str, number: u64) -> bool {
         let mut current = self.current.lock().unwrap();
-        let ended = current.get(device) == Some(&number);
+        let ended = current.get(device).is_some_and(|link| link.0 == number);
         if ended {
             current.remove(device);
         }
@@ -71,6 +89,23 @@ impl Links {
 
     fn has(&self, device: &str) -> bool {
         self.current.lock().unwrap().contains_key(device)
+    }
+
+    /// Waits up to LINK_WAIT for the link to device to open.
+    pub async fn wait(&self, device: &str) {
+        let open = || matches!(self.current.lock().unwrap().get(device), Some((_, Some(_))));
+        let _ = tokio::time::timeout(LINK_WAIT, async {
+            while !open() {
+                tokio::time::sleep(Duration::from_millis(100)).await;
+            }
+        })
+        .await;
+    }
+
+    /// After a suspension links may look open though the other side closed them, so they open anew.
+    pub fn redial(&self) {
+        self.current.lock().unwrap().clear();
+        self.woke.notify_one();
     }
 }
 
@@ -84,7 +119,10 @@ pub async fn keep_linked(net: Arc<Net>) {
                 tokio::spawn(dial(net.clone(), device, number));
             }
         }
-        tokio::time::sleep(LINK_CHECK).await;
+        tokio::select! {
+            () = tokio::time::sleep(LINK_CHECK) => {}
+            () = net.links.woke.notified() => {}
+        }
     }
 }
 
@@ -132,8 +170,8 @@ fn limits() -> WebSocketConfig {
     WebSocketConfig::default().max_message_size(Some(MOST_READ))
 }
 
-/// Tells device the watch's state over link, then takes what device tells
-/// until the link closes or goes silent.
+/// Tells device the watch's state over link, then sends what is sent to
+/// device and takes what device tells, until the link closes or goes silent.
 async fn use_link<S: AsyncRead + AsyncWrite + Unpin>(net: &Arc<Net>, device: &str, number: u64, mut link: WebSocketStream<S>) {
     // The watch keeps no chats, so it has none for device to catch up with.
     let opening = [message("state", &net.state), message("chats", &[(); 0])];
@@ -143,13 +181,33 @@ async fn use_link<S: AsyncRead + AsyncWrite + Unpin>(net: &Arc<Net>, device: &st
             return;
         }
     }
-    // Reading also answers the pings that keep the link open.
-    while let Ok(Some(Ok(frame))) = tokio::time::timeout(LINK_SILENCE, link.next()).await {
-        if let Frame::Text(text) = frame {
-            take(net, device, &text);
+    let (sent, mut sending) = mpsc::unbounded_channel();
+    net.links.opened(device, number, sent);
+    let silence = tokio::time::sleep(LINK_SILENCE);
+    tokio::pin!(silence);
+    loop {
+        tokio::select! {
+            // Reading also answers the pings that keep the link open.
+            frame = link.next() => match frame {
+                Some(Ok(frame)) => {
+                    silence.as_mut().reset(tokio::time::Instant::now() + LINK_SILENCE);
+                    if let Frame::Text(text) = frame {
+                        take(net, device, &text);
+                    }
+                }
+                _ => break,
+            },
+            text = sending.recv() => {
+                let Some(text) = text else { break }; // redial let go of it
+                if !matches!(tokio::time::timeout(LINK_WAIT, link.send(Frame::text(text))).await, Ok(Ok(()))) {
+                    break;
+                }
+            }
+            () = &mut silence => break,
         }
     }
     if net.links.end(device, number) {
+        net.talk.lost(net, device);
         net.peers.forget(net, device);
     }
 }
@@ -178,6 +236,7 @@ fn take(net: &Arc<Net>, device: &str, text: &str) {
                 net.chats.take_step(net, device, step);
             }
         }
+        "voice_event" | "voice_speech" | "voice_beat" => net.talk.take(net, device, &kind, body),
         _ => {} // "chats": the watch keeps none to catch up on
     }
 }

@@ -48,15 +48,19 @@ enum AskPanel {
         }
     }
 
-    // Clicking elsewhere hides the panel only when nothing runs or stays.
+    // Clicking elsewhere hides the panel only when nothing runs, talks or stays.
     static func hide(always: Bool = false) {
-        let running = device?.chats.open.running == true
-        guard always || mainInFront || (!running && !kept) else { return }
+        let busy = device?.chats.open.running == true || device?.voice.talking == true
+        guard always || mainInFront || (!busy && !kept) else { return }
         AskPanelState.shared.hint = ""
         panel?.orderOut(nil)
     }
 
+    // Closing ends talking too.
     static func close() {
+        if device?.voice.talking == true {
+            device?.voice.talk(false)
+        }
         kept = false
         hide(always: true)
     }
@@ -86,10 +90,12 @@ enum AskPanel {
         window?.identifier?.rawValue.hasPrefix("xenon") == true
     }
 
-    // Shows itself while a turn runs with the main window behind, and keeps the answer.
+    // Shows itself while a turn runs or xenon talks with the main window
+    // behind, and keeps the answer.
     private static func followTurns() {
         withObservationTracking {
             _ = device?.chats.open.running
+            _ = device?.voice.talking
         } onChange: {
             Task { @MainActor in
                 turnChanged()
@@ -100,7 +106,7 @@ enum AskPanel {
 
     private static func turnChanged() {
         guard let panel, let device else { return }
-        if device.chats.open.running {
+        if device.chats.open.running || device.voice.talking {
             if !mainInFront {
                 show()
             }

@@ -27,6 +27,9 @@ struct XenonApp: App {
         Window(Words.App.name, id: "xenon") {
             MainView(device: device)
                 .environment(updater)
+                #if HEARS_FILES
+                .onOpenURL(perform: device.voice.hearFile)
+                #endif
         }
         .defaultSize(width: 900, height: 640)
         .commands {
@@ -44,7 +47,12 @@ struct XenonApp: App {
     var body: some Scene {
         WindowGroup {
             MainView(device: device)
-                .onOpenURL(perform: RunShortcut.returned)
+                .onOpenURL { url in
+                    RunShortcut.returned(url)
+                    #if HEARS_FILES
+                    device.voice.hearFile(url)
+                    #endif
+                }
         }
     }
     #endif

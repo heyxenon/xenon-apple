@@ -244,10 +244,14 @@ final class PictureView: UIView {
 
     required init?(coder: NSCoder) { nil }
 
+    deinit {
+        AudioSession.need(.alongside, false)
+    }
+
     // keepInCorner lets the picture go on in a small window over other apps
     // once the person leaves xenon, which iOS allows only while audio plays.
     private func keepInCorner() {
-        AVAudioSession.playAlongside()
+        AudioSession.need(.alongside, true)
         corner.canStartPictureInPictureAutomaticallyFromInline = true
     }
 

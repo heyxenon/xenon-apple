@@ -96,6 +96,7 @@ final class Device: NSObject, BindHostProtocol {
 
     let chats = Chats()
     let gate = Gate()
+    let voice = Voice()
     @ObservationIgnored weak var player: Player? // the remote's, for frame to feed
     @ObservationIgnored private(set) var xenon: BindXenon?
     @ObservationIgnored private var runningTools: [String: Task<Void, Never>] = [:] // the tool calls under way, by id
@@ -128,6 +129,7 @@ final class Device: NSObject, BindHostProtocol {
     override init() {
         welcomed = UserDefaults.standard.bool(forKey: "welcomed") || UserDefaults.standard.string(forKey: "provider") != nil
         super.init()
+        voice.chats = chats
         UNUserNotificationCenter.current().delegate = self
         #if os(macOS)
         NotificationCenter.default.addObserver(self, selector: #selector(activated), name: NSApplication.didBecomeActiveNotification, object: nil)
@@ -166,8 +168,9 @@ final class Device: NSObject, BindHostProtocol {
             "source": Bundle.main.appStoreReceiptURL?.lastPathComponent == "receipt" ? "store" : "direct", // TestFlight and other builds have "sandboxReceipt"
         ]
         settings["model"] = who(thinkOn: thinkOn)
+        // Hearing's libraries, and on the Mac llama-server for local models.
+        settings["libs"] = Bundle.main.privateFrameworksPath
         #if os(macOS)
-        settings["libs"] = Bundle.main.privateFrameworksPath // llama-server for local models
         settings["doorbell"] = true // it serves one for an iPhone's xenon (Bell)
         settings["buddy"] = true // an iPhone's Bluetooth keyboard and mouse (Keyboard)
         settings["touch"] = false // a keyboard and mouse, not a touchscreen
@@ -183,6 +186,7 @@ final class Device: NSObject, BindHostProtocol {
         announce(xenon)
         self.xenon = xenon
         chats.xenon = xenon
+        voice.xenon = xenon
         powerChanged()
         Task { await loadPlugins() } // the places to watch
         Thread {
@@ -369,6 +373,17 @@ final class Device: NSObject, BindHostProtocol {
         }
     }
 
+    // Go's Host.Speech and Host.Played: the natural voice's sound, and how
+    // far the person heard what xenon said since the last hush, in both
+    // voices.
+    func speech(_ pcm: Data?) {
+        if let pcm { voice.sound.play(pcm) }
+    }
+
+    func played() -> Int64 {
+        voice.sound.played()
+    }
+
     #if os(iOS)
     // Runs llama-server for Go's "serve_model" {"args":[…]}, its flags
     // without its name, and tells Go "model_ended" {"why":…} once it returns.
@@ -449,6 +464,15 @@ final class Device: NSObject, BindHostProtocol {
 
     func event(_ topic: String?, body: String?) {
         let body = Data((body ?? "").utf8)
+        // What xenon says keeps Go's order: its sound comes on Go's thread, so these do too.
+        switch topic {
+        case "speak":
+            return voice.sound.say((try? JSONDecoder().decode([String: String].self, from: body))?["text"] ?? "")
+        case "hush":
+            return voice.sound.hush()
+        default:
+            break
+        }
         DispatchQueue.main.async { [self] in
             switch topic {
             case "link":
@@ -458,6 +482,7 @@ final class Device: NSObject, BindHostProtocol {
                 link = nil
                 name = (try? JSONSerialization.jsonObject(with: body) as? [String: Any])?["Name"] as? String
                 chats.thisDevice = name ?? ""
+                voice.joined()
             case "peers":
                 peers = (try? JSONDecoder().decode([Peer].self, from: body)) ?? []
                 #if os(iOS)
@@ -511,6 +536,8 @@ final class Device: NSObject, BindHostProtocol {
                 }
             case "chats", "history", "step", "turn", "queue":
                 chats.onEvent(topic ?? "", body)
+            case "hearing", "heard", "woke", "talk", "speaking", "owner", "taught", "not_owner":
+                voice.onEvent(topic ?? "", body)
             #if os(iOS)
             case "serve_model":
                 serveModel(body)

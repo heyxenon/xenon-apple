@@ -83,7 +83,7 @@ index 13a2b44..ffc38ad 100644
          let client = complete_connection(url, machine_keys, conn).await?;
  
 diff --git a/crates/net/underlay/ts_derp/src/client.rs b/crates/net/underlay/ts_derp/src/client.rs
-index 726ddb6..7ab7ad6 100644
+index 726ddb6..b9535f1 100644
 --- a/crates/net/underlay/ts_derp/src/client.rs
 +++ b/crates/net/underlay/ts_derp/src/client.rs
 @@ -34,11 +34,13 @@ pub struct Client<Io> {
@@ -102,6 +102,16 @@ index 726ddb6..7ab7ad6 100644
  
      let client = ts_http_util::http1::connect(conn).await?;
  
+@@ -214,7 +216,8 @@ impl Client<DefaultIo> {
+         region: impl IntoIterator<Item = &'c ServerConnInfo>,
+         node_keypair: &NodeKeyPair,
+     ) -> Result<Self, Error> {
+-        let conn = connect(region).await?.unwrap();
++        // no server reachable is an error to retry, not a panic
++        let conn = connect(region).await?.ok_or_else(|| Error::IoFailure(std::io::ErrorKind::NotConnected.into()))?;
+ 
+         Client::handshake(conn, node_keypair).await
+     }
 diff --git a/crates/net/underlay/ts_derp/src/dial.rs b/crates/net/underlay/ts_derp/src/dial.rs
 index 94ff2f8..97a4ae1 100644
 --- a/crates/net/underlay/ts_derp/src/dial.rs
@@ -232,6 +242,34 @@ index d483a66..e90ed08 100644
 +    peer_tracker::PeerByAcceptedRoute,
 +    peer_tracker::Peers,
  );
+diff --git a/crates/ts_runtime/src/multiderp/uniderp.rs b/crates/ts_runtime/src/multiderp/uniderp.rs
+index 9354414..96c416d 100644
+--- a/crates/ts_runtime/src/multiderp/uniderp.rs
++++ b/crates/ts_runtime/src/multiderp/uniderp.rs
+@@ -230,13 +230,21 @@ struct Runner {
+ 
+ impl Runner {
+     const INACTIVITY_TIMEOUT: Duration = Duration::from_secs(10);
++    const RETRY_DELAY: Duration = Duration::from_secs(1);
+ 
+     #[tracing::instrument(skip_all, fields(region_id = %self.region_id))]
+     async fn run(&mut self) -> Result<(), ts_derp::Error> {
+         loop {
+             let pending = self.wait_for_activity().await;
+-            let transport = self.connect(pending).await?;
+-            self.run_transport(transport).await?;
++            // a lost or unreachable server is tried again, as phones and watches drop connections
++            let ran = match self.connect(pending).await {
++                Ok(transport) => self.run_transport(transport).await,
++                Err(e) => Err(e),
++            };
++            if let Err(e) = ran {
++                tracing::warn!(error = %e, region_id = %self.region_id, "derp connection lost, retrying");
++                tokio::time::sleep(Self::RETRY_DELAY).await;
++            }
+         }
+     }
+ 
 diff --git a/crates/ts_runtime/src/peer_tracker/mod.rs b/crates/ts_runtime/src/peer_tracker/mod.rs
 index b2ff18e..308e6d4 100644
 --- a/crates/ts_runtime/src/peer_tracker/mod.rs

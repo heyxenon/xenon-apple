@@ -87,7 +87,7 @@ private struct Joined: View {
             case .chat, nil:
                 // One case for both, so a new chat stays the same view once
                 // its first message gives it an ID.
-                ChatView(chats: device.chats, gate: device.gate, answerNeed: device.answerNeed, status: device.status?.said, needsModel: device.needsModel, shownName: device.shownName(of:), local: device.local, runModel: { start in Task { try? await device.runModel(start: start) } }) { page = .model }
+                ChatView(chats: device.chats, gate: device.gate, answerNeed: device.answerNeed, status: device.status?.said, needsModel: device.needsModel, shownName: device.shownName(of:), local: device.local, runModel: { start in Task { try? await device.runModel(start: start) } }, voice: device.voice) { page = .model }
                     .navigationTitle(chatTitle)
                     #if os(iOS)
                     .navigationBarTitleDisplayMode(.inline)
@@ -108,6 +108,7 @@ private struct Joined: View {
             await device.loadAccounts()
         }
         .focusedSceneValue(\.newChat, newChat)
+        .teaches(device.voice)
         .onChange(of: device.requestedPage) { _, wanted in
             guard let wanted else { return }
             open(wanted)
