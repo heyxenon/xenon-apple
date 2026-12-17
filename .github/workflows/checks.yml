@@ -1,13 +1,22 @@
 name: checks
 
 on:
+  # Runs once per pull request; with squash merges of up-to-date branches,
+  # main gets exactly what the pull request tested.
   pull_request:
-  push:
-    branches: [main]
+    paths-ignore: ['**.md', 'docs/**', '.github/media/**', 'LICENSE']
+  workflow_dispatch:
 
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
 jobs:
   lint:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - run: swift --version
