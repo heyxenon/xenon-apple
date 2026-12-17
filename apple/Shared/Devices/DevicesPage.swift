@@ -83,15 +83,15 @@ private struct ThisScreen: View {
     @ViewBuilder private var showing: some View {
         let watchers = device.watchers.formatted()
         #if os(macOS)
-        LabeledContent(Words.Share.showingMac(watchers)) {
-            Button(Words.Share.stopShowing, action: device.stopShowing)
-        }
-        #else
-        if device.broadcast.on {
-            LabeledContent(Words.Share.showingPhone(watchers)) {
+            LabeledContent(Words.Share.showingMac(watchers)) {
                 Button(Words.Share.stopShowing, action: device.stopShowing)
             }
-        }
+        #else
+            if device.broadcast.on {
+                LabeledContent(Words.Share.showingPhone(watchers)) {
+                    Button(Words.Share.stopShowing, action: device.stopShowing)
+                }
+            }
         #endif
     }
 }

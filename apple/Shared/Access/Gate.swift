@@ -21,10 +21,10 @@ final class Gate {
     @MainActor
     func granted(_ accesses: [String]) throws -> [String: Any] {
         #if os(iOS)
-        // macOS asks for each protected folder itself; an iPhone app has only its own.
-        if accesses.contains("files") {
-            throw ToolError(word: "tools.files_own_folder")
-        }
+            // macOS asks for each protected folder itself; an iPhone app has only its own.
+            if accesses.contains("files") {
+                throw ToolError(word: "tools.files_own_folder")
+            }
         #endif
         var said: [String: Any] = [:]
         for access in Access.allCases where accesses.contains(access.what) {
@@ -60,9 +60,9 @@ final class Gate {
     @MainActor
     func tapped(_ id: String) {
         #if os(macOS)
-        if id == "access" || id == "question" {
-            AskPanel.openMain()
-        }
+            if id == "access" || id == "question" {
+                AskPanel.openMain()
+            }
         #endif
     }
 
@@ -91,8 +91,8 @@ func showNotification(_ content: UNNotificationContent, as id: String) async {
 @MainActor
 var inFront: Bool {
     #if os(macOS)
-    NSApplication.shared.isActive
+        NSApplication.shared.isActive
     #else
-    UIApplication.shared.applicationState == .active
+        UIApplication.shared.applicationState == .active
     #endif
 }

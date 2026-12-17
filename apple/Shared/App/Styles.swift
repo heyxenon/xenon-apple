@@ -62,11 +62,11 @@ extension ButtonStyle where Self == RoundButtonStyle {
 }
 
 #if os(macOS)
-private let target = Look.Target.mac
-private let roundSize = Look.Target.desktop
+    private let target = Look.Target.mac
+    private let roundSize = Look.Target.desktop
 #else
-private let target = Look.Target.iphone
-private let roundSize = Look.Target.iphone
+    private let target = Look.Target.iphone
+    private let roundSize = Look.Target.iphone
 #endif
 
 extension View {

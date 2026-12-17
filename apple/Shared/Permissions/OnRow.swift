@@ -7,7 +7,7 @@ struct OnRow: View {
     let icon: String
     let title: String
     let allowed: Bool
-    var then: String? // what a click does instead of turning it on, e.g. Reopen
+    var then: String?  // what a click does instead of turning it on, e.g. Reopen
     var turnsOff = false
     let action: () -> Void
 

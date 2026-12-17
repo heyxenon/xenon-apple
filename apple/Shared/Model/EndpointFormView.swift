@@ -28,8 +28,8 @@ struct EndpointFormView: View {
         TextField(Words.Model.endpointUrlLabel, text: $form.url)
             .autocorrectionDisabled()
             #if os(iOS)
-            .textInputAutocapitalization(.never)
-            .keyboardType(.URL)
+                .textInputAutocapitalization(.never)
+                .keyboardType(.URL)
             #endif
             .onChange(of: form.url) { listed = [] }
         Picker(Words.Model.endpointProtocolLabel, selection: $form.protocolName) {
@@ -41,7 +41,7 @@ struct EndpointFormView: View {
             TextField(Words.Model.endpointModel, text: $form.model)
                 .autocorrectionDisabled()
                 #if os(iOS)
-                .textInputAutocapitalization(.never)
+                    .textInputAutocapitalization(.never)
                 #endif
         } else {
             Picker(Words.Model.endpointModel, selection: $form.model) {
@@ -50,7 +50,9 @@ struct EndpointFormView: View {
         }
         Button(Words.Model.endpointFind) { Task { await find() } }
             .disabled(form.url.isEmpty)
-        KeyEntry(key: $form.key, keySaved: keySaved, canSave: !form.url.isEmpty, paste: Words.Model.endpointKeyOptional) { Task { await save() } }
+        KeyEntry(key: $form.key, keySaved: keySaved, canSave: !form.url.isEmpty, paste: Words.Model.endpointKeyOptional) {
+            Task { await save() }
+        }
         FailureLabel(failure: failure)
     }
 

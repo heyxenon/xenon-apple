@@ -4,7 +4,7 @@ import SwiftUI
 // waiting, kept scrolled to its end.
 struct Conversation: View {
     let chat: OpenChat
-    let thisDevice: String // to tell messages queued on other devices
+    let thisDevice: String  // to tell messages queued on other devices
     let shownName: (String) -> String
 
     var body: some View {
@@ -81,10 +81,10 @@ struct Conversation: View {
 
 // One row of the stored entries.
 private enum Row: Identifiable {
-    case said(id: String, text: String) // the person's message
-    case reply(id: String, text: String) // what xenon wrote
-    case work(id: String, items: [WorkItem]) // xenon's thoughts and tool calls between replies
-    case stopped(id: String) // under a reply whose turn was stopped
+    case said(id: String, text: String)  // the person's message
+    case reply(id: String, text: String)  // what xenon wrote
+    case work(id: String, items: [WorkItem])  // xenon's thoughts and tool calls between replies
+    case stopped(id: String)  // under a reply whose turn was stopped
 
     var id: String {
         switch self {
@@ -184,7 +184,7 @@ private struct WorkRow: View {
                 }
             }
             .padding(.top, Look.Space.xs)
-            .frame(maxWidth: .infinity, alignment: .leading) // the list sits under its line, not centred
+            .frame(maxWidth: .infinity, alignment: .leading)  // the list sits under its line, not centred
         } label: {
             summary
         }
@@ -233,7 +233,7 @@ private struct Answering: View {
 // How the last turn ended, when it didn't simply answer.
 private struct TurnEnd: View {
     let turn: Turn
-    let device: String // the device it ran on, as people call it
+    let device: String  // the device it ran on, as people call it
 
     var body: some View {
         Group {

@@ -72,7 +72,8 @@ struct PluginsPage: View {
     private func plugins(_ listed: DevicePlugins, at place: String) -> some View {
         ForEach(listed.plugins) { plugin in
             NavigationLink(value: PluginRef(place: place, name: plugin.name)) {
-                PluginRow(plugin: plugin, summary: summary(plugin, here: place.isEmpty), fix: plugin.fix(here: place.isEmpty) != nil) { on in
+                PluginRow(plugin: plugin, summary: summary(plugin, here: place.isEmpty), fix: plugin.fix(here: place.isEmpty) != nil) {
+                    on in
                     act { try await device.turn(plugin, on: on, device: place) }
                 }
             }

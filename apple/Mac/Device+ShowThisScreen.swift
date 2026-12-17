@@ -25,13 +25,14 @@ extension Device {
         }
         Task { @MainActor [self] in
             do {
-                let started = try await Sharing(longest: longest, bitrate: bitrate, sent: { [xenon] in xenon?.shareFrame($0, micros: $1) },
-                                                stopped: { self.stopShowing() })
-                guard encoding else { return started.stop() } // the watchers left while it started
+                let started = try await Sharing(
+                    longest: longest, bitrate: bitrate, sent: { [xenon] in xenon?.shareFrame($0, micros: $1) },
+                    stopped: { self.stopShowing() })
+                guard encoding else { return started.stop() }  // the watchers left while it started
                 sharing?.stop()
                 sharing = started
             } catch {
-                stopShowing(why: error.localizedDescription) // the watchers would wait for a picture that isn't coming
+                stopShowing(why: error.localizedDescription)  // the watchers would wait for a picture that isn't coming
                 said = error.localizedDescription
             }
         }

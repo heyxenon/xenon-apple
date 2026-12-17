@@ -9,10 +9,10 @@ struct Notice: Decodable {
     let title: String
     let text: String
     let buttons: [String]?
-    let reply: String? // the reply box's hint; no box without one
+    let reply: String?  // the reply box's hint; no box without one
 }
 
-private let replyAction = "reply" // a button's action is its index
+private let replyAction = "reply"  // a button's action is its index
 
 // A plugin's notice goes back to Go; the others are the gate's.
 extension Device: UNUserNotificationCenterDelegate {
@@ -26,7 +26,9 @@ extension Device: UNUserNotificationCenterDelegate {
     }
 
     // The gate's notifications come only while xenon isn't in front.
-    func userNotificationCenter(_: UNUserNotificationCenter, willPresent notification: UNNotification) async -> UNNotificationPresentationOptions {
+    func userNotificationCenter(_: UNUserNotificationCenter, willPresent notification: UNNotification) async
+        -> UNNotificationPresentationOptions
+    {
         isNotice(notification) ? [.banner, .list] : []
     }
 }
@@ -43,7 +45,8 @@ extension Device {
         content.body = Word.say(notice.text)
         content.userInfo = ["plugin": notice.plugin ?? "", "notice": notice.id, "buttons": notice.buttons ?? []]
         content.categoryIdentifier = notice.id
-        setCategory(UNNotificationCategory(identifier: notice.id, actions: actions(notice), intentIdentifiers: [], options: .customDismissAction))
+        setCategory(
+            UNNotificationCategory(identifier: notice.id, actions: actions(notice), intentIdentifiers: [], options: .customDismissAction))
         await showNotification(content, as: notice.id)
     }
 
@@ -77,9 +80,14 @@ extension Device {
     }
 
     private func actions(_ notice: Notice) -> [UNNotificationAction] {
-        var actions = (notice.buttons ?? []).enumerated().map { UNNotificationAction(identifier: String($0.offset), title: Word.say($0.element)) }
+        var actions = (notice.buttons ?? []).enumerated().map {
+            UNNotificationAction(identifier: String($0.offset), title: Word.say($0.element))
+        }
         if let hint = notice.reply {
-            actions.append(UNTextInputNotificationAction(identifier: replyAction, title: Words.Plugins.reply, textInputButtonTitle: Words.Plugins.reply, textInputPlaceholder: hint))
+            actions.append(
+                UNTextInputNotificationAction(
+                    identifier: replyAction, title: Words.Plugins.reply, textInputButtonTitle: Words.Plugins.reply,
+                    textInputPlaceholder: hint))
         }
         return actions
     }

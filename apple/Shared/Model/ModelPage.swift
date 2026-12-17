@@ -19,7 +19,7 @@ struct ModelPage: View {
                 }
                 .pickerStyle(.segmented)
                 .labelsHidden()
-                .frame(maxWidth: .infinity) // centred on the Mac, where a segmented control keeps its own width
+                .frame(maxWidth: .infinity)  // centred on the Mac, where a segmented control keeps its own width
             }
             .listRowBackground(Color.clear)
             .listRowInsets(EdgeInsets())
@@ -43,9 +43,9 @@ struct ModelPage: View {
         }
         .onAppear { tab = device.thinkOn == nil ? .here : .another }
         .task {
-            _ = await device.models() // for the models' names
+            _ = await device.models()  // for the models' names
             await device.loadSources()
-            await device.loadAccounts() // first run shows this page before the main window loads them
+            await device.loadAccounts()  // first run shows this page before the main window loads them
         }
     }
 }
@@ -65,7 +65,9 @@ private struct ThisDevice: View {
                     .foregroundStyle(Look.quiet)
             }
             ForEach(yours) { source in
-                ChoiceRow(icon: icon(source), title: title(source), detail: detail(source), failed: source.state == "failed", mark: mark(source)) {
+                ChoiceRow(
+                    icon: icon(source), title: title(source), detail: detail(source), failed: source.state == "failed", mark: mark(source)
+                ) {
                     use(source)
                 } trailing: {
                     if source.id == device.local?.id {
@@ -124,9 +126,9 @@ private struct ThisDevice: View {
         switch source.kind {
         case "local":
             #if os(macOS)
-            return device.withSize(source.model, Words.Model.onThisMac)
+                return device.withSize(source.model, Words.Model.onThisMac)
             #else
-            return device.withSize(source.model, Words.Model.onThisPhone)
+                return device.withSize(source.model, Words.Model.onThisPhone)
             #endif
         case "account":
             return source.model.isEmpty ? source.email : Words.Model.accountOf(source.name)

@@ -17,7 +17,7 @@ struct AddDevice: View {
         .alert(Words.Devices.addTitle, isPresented: $asking) {
             TextField(Words.Devices.addCode, text: $code)
                 #if os(iOS)
-                .keyboardType(.numberPad)
+                    .keyboardType(.numberPad)
                 #endif
             Button(Words.Devices.add) { device.call("devices.add", ["code": code]) }
             Button(Words.Common.cancel, role: .cancel) {}

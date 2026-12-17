@@ -32,8 +32,8 @@ func replyText(_ markdown: String) -> AttributedString {
     return shown
 }
 
-private extension PresentationIntent {
-    var isHeading: Bool {
+extension PresentationIntent {
+    fileprivate var isHeading: Bool {
         components.contains { component in
             if case .header = component.kind {
                 return true
@@ -42,7 +42,7 @@ private extension PresentationIntent {
         }
     }
 
-    var isCodeBlock: Bool {
+    fileprivate var isCodeBlock: Bool {
         components.contains { component in
             if case .codeBlock = component.kind {
                 return true
@@ -53,7 +53,7 @@ private extension PresentationIntent {
 
     // The components run from the innermost block out, so the list holding
     // the item comes after it.
-    var listMarker: String? {
+    fileprivate var listMarker: String? {
         for (index, component) in components.enumerated() {
             guard case .listItem(let ordinal) = component.kind else { continue }
             let list = components[(index + 1)...].first { $0.kind == .orderedList || $0.kind == .unorderedList }

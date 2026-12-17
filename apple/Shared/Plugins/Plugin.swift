@@ -13,7 +13,7 @@ struct Plugin: Decodable, Identifiable, Equatable {
     let on: Bool
     let ran: String?
     let problem: String?
-    let next: String? // when its next schedule comes, while it is on
+    let next: String?  // when its next schedule comes, while it is on
     var id: String { name }
 
     // One thing that sets it off: a schedule, at, or what it is on, as
@@ -57,7 +57,7 @@ extension Plugin.When {
         case ("presence", "came"): Words.Plugins.onPresenceCame
         case ("presence", _): Words.Plugins.onPresenceWent
         case ("motion", _): Words.Plugins.onMotion
-        default: Words.Plugins.onTime // a schedule has no on
+        default: Words.Plugins.onTime  // a schedule has no on
         }
     }
 
@@ -76,7 +76,10 @@ extension Plugin.When {
 
 extension Plugin {
     // What the person must look at, in the order a row says it.
-    enum Fix { case permission(Access), failed }
+    enum Fix {
+        case permission(Access)
+        case failed
+    }
 
     // Only a place needs a permission here, and it needs Always.
     func fix(here: Bool) -> Fix? {
@@ -127,8 +130,8 @@ private let goTime = (
     whole: ISO8601DateFormatter([.withInternetDateTime])
 )
 
-private extension ISO8601DateFormatter {
-    convenience init(_ options: ISO8601DateFormatter.Options) {
+extension ISO8601DateFormatter {
+    fileprivate convenience init(_ options: ISO8601DateFormatter.Options) {
         self.init()
         formatOptions = options
     }

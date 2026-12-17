@@ -19,40 +19,40 @@ extension Tool {
 // Tools are the tools this app offers, one per line in alphabetical order.
 enum Tools {
     #if os(macOS)
-    private static let elements = Elements()
-    private static let all: [any Tool] = [
-        DeviceState(),
-        Do(elements: elements),
-        Drag(elements: elements),
-        FocusWindow(elements: elements),
-        ListApps(),
-        ListWindows(),
-        LockScreen(),
-        Media(),
-        OpenApp(elements: elements),
-        PressKey(elements: elements),
-        ReadScreen(elements: elements),
-        RunCommand(),
-        RunShortcut(),
-        Scroll(elements: elements),
-        Tap(elements: elements),
-        TapAt(elements: elements),
-        TypeText(elements: elements),
-        WaitFor(elements: elements),
-        Zoom(elements: elements),
-    ]
+        private static let elements = Elements()
+        private static let all: [any Tool] = [
+            DeviceState(),
+            Do(elements: elements),
+            Drag(elements: elements),
+            FocusWindow(elements: elements),
+            ListApps(),
+            ListWindows(),
+            LockScreen(),
+            Media(),
+            OpenApp(elements: elements),
+            PressKey(elements: elements),
+            ReadScreen(elements: elements),
+            RunCommand(),
+            RunShortcut(),
+            Scroll(elements: elements),
+            Tap(elements: elements),
+            TapAt(elements: elements),
+            TypeText(elements: elements),
+            WaitFor(elements: elements),
+            Zoom(elements: elements),
+        ]
     #else
-    private static let all: [any Tool] = [
-        AddEvent(),
-        AddReminder(),
-        DeviceState(),
-        FindContacts(),
-        ListEvents(),
-        ListReminders(),
-        RunShortcut(),
-        Vibrate(),
-        WhereAmI(),
-    ]
+        private static let all: [any Tool] = [
+            AddEvent(),
+            AddReminder(),
+            DeviceState(),
+            FindContacts(),
+            ListEvents(),
+            ListReminders(),
+            RunShortcut(),
+            Vibrate(),
+            WhereAmI(),
+        ]
     #endif
 
     static var names: [String] { all.map(\.name) }

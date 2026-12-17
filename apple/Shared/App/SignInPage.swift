@@ -1,8 +1,9 @@
 import AuthenticationServices
+
 #if os(macOS)
-import AppKit
+    import AppKit
 #else
-import UIKit
+    import UIKit
 #endif
 
 // SignInPage shows a sign-in page in xenon's own sheet, because an iPhone
@@ -18,7 +19,7 @@ final class SignInPage: NSObject, ASWebAuthenticationPresentationContextProvidin
         // person or close ends the sheet.
         let opened = ASWebAuthenticationSession(url: url, callbackURLScheme: "xenon") { [weak self] _, _ in
             Task { @MainActor in
-                guard let self, self.session != nil else { return } // close ended it
+                guard let self, self.session != nil else { return }  // close ended it
                 self.session = nil
                 cancelled()
             }
@@ -40,9 +41,9 @@ final class SignInPage: NSObject, ASWebAuthenticationPresentationContextProvidin
     nonisolated func presentationAnchor(for session: ASWebAuthenticationSession) -> ASPresentationAnchor {
         MainActor.assumeIsolated {
             #if os(macOS)
-            NSApp.keyWindow ?? NSApp.windows.first ?? ASPresentationAnchor()
+                NSApp.keyWindow ?? NSApp.windows.first ?? ASPresentationAnchor()
             #else
-            UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.keyWindow }.first ?? ASPresentationAnchor()
+                UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.keyWindow }.first ?? ASPresentationAnchor()
             #endif
         }
     }

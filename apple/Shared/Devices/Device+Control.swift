@@ -84,8 +84,8 @@ extension Device {
 // Go's "encode", which asks this device for its screen.
 struct Encode: Decodable {
     let on: Bool
-    let bitrate: Int? // bits a second, while on
-    let size: Int? // the long side of the largest picture a watcher shows, when one said
+    let bitrate: Int?  // bits a second, while on
+    let size: Int?  // the long side of the largest picture a watcher shows, when one said
 }
 
 private struct WatchCall: Encodable {
@@ -96,11 +96,10 @@ private struct WatchCall: Encodable {
 // The long side of this device's screen in pixels, the largest picture the watch view shows.
 private var largestPicture: Int {
     #if os(macOS)
-    guard let screen = NSScreen.main else { return 0 }
-    return Int(max(screen.frame.width, screen.frame.height) * screen.backingScaleFactor)
+        guard let screen = NSScreen.main else { return 0 }
+        return Int(max(screen.frame.width, screen.frame.height) * screen.backingScaleFactor)
     #else
-    let size = UIScreen.main.nativeBounds.size
-    return Int(max(size.width, size.height))
+        let size = UIScreen.main.nativeBounds.size
+        return Int(max(size.width, size.height))
     #endif
 }
-

@@ -49,9 +49,9 @@ struct JoinScreen: View {
 
     private var about: String {
         #if os(macOS)
-        return Words.Join.aboutMac
+            return Words.Join.aboutMac
         #else
-        return Words.Join.aboutIphone
+            return Words.Join.aboutIphone
         #endif
     }
 }

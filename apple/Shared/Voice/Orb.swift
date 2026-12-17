@@ -6,7 +6,7 @@ import SwiftUI
 struct Orb: View {
     enum Mood: Equatable {
         case idle, working, asking, speaking
-        case hearing(Float) // how loud, 0 to 1
+        case hearing(Float)  // how loud, 0 to 1
     }
 
     let mood: Mood

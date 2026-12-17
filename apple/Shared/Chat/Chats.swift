@@ -8,16 +8,16 @@ import Xenon
 struct Chat: Decodable, Identifiable {
     let id: String
     let title: String
-    var turn: Turn? // its last turn, which may still be running
+    var turn: Turn?  // its last turn, which may still be running
 }
 
 // One stored step of a chat: what the person said, or what xenon wrote,
 // thought or called.
 struct Entry: Decodable, Identifiable {
     let id: String
-    let author: String // "user" or "xenon"
+    let author: String  // "user" or "xenon"
     let parts: [Part]
-    let stopped: Bool? // true on what a reply had written when it was stopped
+    let stopped: Bool?  // true on what a reply had written when it was stopped
 
     // What it says, without its thoughts.
     var text: String {
@@ -39,7 +39,7 @@ struct Part: Decodable {
 struct Queued: Decodable, Identifiable {
     let id: String
     let text: String
-    let from: String // the device it was sent from
+    let from: String  // the device it was sent from
 }
 
 struct Turn: Decodable {
@@ -57,7 +57,7 @@ struct Turn: Decodable {
 @Observable
 final class Chats {
     private(set) var list: [Chat] = []
-    private(set) var listed = false // the list was read, so empty means no chats
+    private(set) var listed = false  // the list was read, so empty means no chats
     private(set) var open = OpenChat(id: "", turn: nil, xenon: nil)
     // Why the list couldn't be read or a chat couldn't be deleted.
     private(set) var failure: String?
@@ -167,11 +167,11 @@ final class Chats {
 // for its next turn.
 @Observable
 final class OpenChat {
-    private(set) var id: String // "" until the first message starts the chat
+    private(set) var id: String  // "" until the first message starts the chat
     private(set) var entries: [Entry] = []
     private(set) var turn: Turn?
-    private(set) var runningSince: Date? // when this screen saw the running turn start
-    private(set) var lastTook: Duration? // how long the last turn this screen saw took
+    private(set) var runningSince: Date?  // when this screen saw the running turn start
+    private(set) var lastTook: Duration?  // how long the last turn this screen saw took
     private(set) var queue: [Queued] = []
     // Messages the running turn took off the queue, shown until their entry
     // is stored so they don't vanish.
@@ -185,8 +185,8 @@ final class OpenChat {
     // The message on its way; send can take about 20 seconds when another
     // device runs the chat.
     private(set) var sending: Queued?
-    private(set) var readFailure: String? // why the chat couldn't be read
-    private(set) var failure: String? // why the last send, stop or unqueue failed
+    private(set) var readFailure: String?  // why the chat couldn't be read
+    private(set) var failure: String?  // why the last send, stop or unqueue failed
     @ObservationIgnored var xenon: BindXenon?
     // Events that came before a new chat's first send answered with its ID.
     @ObservationIgnored private var early: [(topic: String, body: Data)] = []
@@ -223,7 +223,7 @@ final class OpenChat {
         self.id = id
         self.turn = turn
         self.xenon = xenon
-        loading = !id.isEmpty // load clears it when done
+        loading = !id.isEmpty  // load clears it when done
         runningSince = turn?.state == .running ? .now : nil
     }
 

@@ -4,13 +4,13 @@ import Foundation
 // time, each answered with what came before.
 @Observable
 final class Chat {
-    var asked = "" // the question being answered, or answered last
-    var reply = "" // as it is written, then whole
+    var asked = ""  // the question being answered, or answered last
+    var reply = ""  // as it is written, then whole
     var answering = false
     var failure: String?
     @ObservationIgnored var watch: Watch?
     @ObservationIgnored private var id = UUID().uuidString
-    @ObservationIgnored private var message = "" // sent again as it is after an error, so it isn't answered twice
+    @ObservationIgnored private var message = ""  // sent again as it is after an error, so it isn't answered twice
 
     func send(_ text: String, to device: String) {
         message = UUID().uuidString
@@ -66,10 +66,10 @@ final class Chat {
 
     private struct Event: Decodable {
         let chat: String
-        let state: String? // a turn's
-        let error: String? // a failed turn's
-        let parts: [Part]? // a step's
-        let text: String? // a reply's
+        let state: String?  // a turn's
+        let error: String?  // a failed turn's
+        let parts: [Part]?  // a step's
+        let text: String?  // a reply's
     }
 
     private struct Part: Decodable {

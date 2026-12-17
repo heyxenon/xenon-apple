@@ -1,8 +1,9 @@
 import CoreLocation
+
 #if os(macOS)
-import IOKit.ps
+    import IOKit.ps
 #else
-import UIKit
+    import UIKit
 #endif
 
 // What this device hears for its plugins: the power, the screen on a Mac,
@@ -13,20 +14,22 @@ extension Device: CLLocationManagerDelegate {
     func listen() {
         locations.delegate = self
         #if os(macOS)
-        let source = IOPSNotificationCreateRunLoopSource({ device in
-            Unmanaged<Device>.fromOpaque(device!).takeUnretainedValue().powerChanged()
-        }, Unmanaged.passUnretained(self).toOpaque()).takeRetainedValue()
-        CFRunLoopAddSource(CFRunLoopGetMain(), source, .defaultMode)
-        for (name, state) in ["com.apple.screenIsLocked": "locked", "com.apple.screenIsUnlocked": "unlocked"] {
-            DistributedNotificationCenter.default().addObserver(forName: .init(name), object: nil, queue: .main) { [weak self] _ in
-                self?.heard(["kind": "screen", "state": state])
+            let source = IOPSNotificationCreateRunLoopSource(
+                { device in
+                    Unmanaged<Device>.fromOpaque(device!).takeUnretainedValue().powerChanged()
+                }, Unmanaged.passUnretained(self).toOpaque()
+            ).takeRetainedValue()
+            CFRunLoopAddSource(CFRunLoopGetMain(), source, .defaultMode)
+            for (name, state) in ["com.apple.screenIsLocked": "locked", "com.apple.screenIsUnlocked": "unlocked"] {
+                DistributedNotificationCenter.default().addObserver(forName: .init(name), object: nil, queue: .main) { [weak self] _ in
+                    self?.heard(["kind": "screen", "state": state])
+                }
             }
-        }
         #else
-        UIDevice.current.isBatteryMonitoringEnabled = true
-        for name in [UIDevice.batteryStateDidChangeNotification, UIDevice.batteryLevelDidChangeNotification] {
-            NotificationCenter.default.addObserver(self, selector: #selector(powerChanged), name: name, object: nil)
-        }
+            UIDevice.current.isBatteryMonitoringEnabled = true
+            for name in [UIDevice.batteryStateDidChangeNotification, UIDevice.batteryLevelDidChangeNotification] {
+                NotificationCenter.default.addObserver(self, selector: #selector(powerChanged), name: name, object: nil)
+            }
         #endif
     }
 
@@ -75,9 +78,9 @@ extension Device: CLLocationManagerDelegate {
 
 // The events Go may wait for here, told to it as it starts.
 #if os(macOS)
-let hears = ["power", "screen", "place"] // macOS lets no app read another's notices
+    let hears = ["power", "screen", "place"]  // macOS lets no app read another's notices
 #else
-let hears = ["power", "place"] // iOS lets no app read another's notices, nor tells a suspended one of the screen
+    let hears = ["power", "place"]  // iOS lets no app read another's notices, nor tells a suspended one of the screen
 #endif
 
 // The one location manager, which watches places and outlives its dialogs.
@@ -90,25 +93,26 @@ struct Power {
 
 // CLRegion's own equality is undocumented.
 private func same(_ a: CLCircularRegion, _ b: CLCircularRegion) -> Bool {
-    a.identifier == b.identifier && a.radius == b.radius && a.center.latitude == b.center.latitude && a.center.longitude == b.center.longitude
+    a.identifier == b.identifier && a.radius == b.radius && a.center.latitude == b.center.latitude
+        && a.center.longitude == b.center.longitude
 }
 
 #if os(macOS)
-// A Mac without a battery counts as full.
-private func power() -> Power {
-    let info = IOPSCopyPowerSourcesInfo().takeRetainedValue()
-    let plugged = IOPSGetProvidingPowerSourceType(info).takeUnretainedValue() as String == kIOPSACPowerValue
-    let sources = IOPSCopyPowerSourcesList(info).takeRetainedValue() as Array
-    let battery = sources.compactMap { IOPSGetPowerSourceDescription(info, $0).takeUnretainedValue() as? [String: Any] }
-        .first { $0[kIOPSTypeKey] as? String == kIOPSInternalBatteryType }
-    guard let now = battery?[kIOPSCurrentCapacityKey] as? Int, let most = battery?[kIOPSMaxCapacityKey] as? Int, most > 0 else {
-        return Power(plugged: plugged, percent: 100)
+    // A Mac without a battery counts as full.
+    private func power() -> Power {
+        let info = IOPSCopyPowerSourcesInfo().takeRetainedValue()
+        let plugged = IOPSGetProvidingPowerSourceType(info).takeUnretainedValue() as String == kIOPSACPowerValue
+        let sources = IOPSCopyPowerSourcesList(info).takeRetainedValue() as Array
+        let battery = sources.compactMap { IOPSGetPowerSourceDescription(info, $0).takeUnretainedValue() as? [String: Any] }
+            .first { $0[kIOPSTypeKey] as? String == kIOPSInternalBatteryType }
+        guard let now = battery?[kIOPSCurrentCapacityKey] as? Int, let most = battery?[kIOPSMaxCapacityKey] as? Int, most > 0 else {
+            return Power(plugged: plugged, percent: 100)
+        }
+        return Power(plugged: plugged, percent: now * 100 / most)
     }
-    return Power(plugged: plugged, percent: now * 100 / most)
-}
 #else
-private func power() -> Power {
-    let battery = UIDevice.current
-    return Power(plugged: [.charging, .full].contains(battery.batteryState), percent: Int((battery.batteryLevel * 100).rounded()))
-}
+    private func power() -> Power {
+        let battery = UIDevice.current
+        return Power(plugged: [.charging, .full].contains(battery.batteryState), percent: Int((battery.batteryLevel * 100).rounded()))
+    }
 #endif

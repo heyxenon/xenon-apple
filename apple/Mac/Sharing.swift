@@ -3,7 +3,7 @@ import ScreenCaptureKit
 // Sharing captures the main display and encodes it while Go asks for frames.
 // Capture and encoding run on one queue.
 final class Sharing: NSObject, SCStreamOutput, SCStreamDelegate {
-    let longest: Int // pixels on the long side
+    let longest: Int  // pixels on the long side
     private let queue = DispatchQueue(label: "xenon-share")
     private let stopped: () -> Void
     private var stream: SCStream?

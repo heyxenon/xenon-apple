@@ -27,7 +27,7 @@ struct ControlsThis: View {
 // One device that controls this one, and who controls this one through it now.
 private struct KeyboardRow: View {
     let row: Device.Row
-    let name: String // the device's, as people call it
+    let name: String  // the device's, as people call it
     let busy: String
 
     var body: some View {
@@ -43,11 +43,11 @@ private struct KeyboardRow: View {
 // Words that name this device, which differ between a Mac and an iPhone, and
 // whether to say how to pair, which only an iPhone needs.
 #if os(macOS)
-private let showsHelp = false
-private let controlsThis = Words.Control.controlsThisMac
-private func busyThroughThis(_ device: String) -> String { Words.Control.busyThroughMac(device) }
+    private let showsHelp = false
+    private let controlsThis = Words.Control.controlsThisMac
+    private func busyThroughThis(_ device: String) -> String { Words.Control.busyThroughMac(device) }
 #else
-private let showsHelp = true
-private let controlsThis = Words.Control.controlsThisIphone
-private func busyThroughThis(_ device: String) -> String { Words.Control.busyThroughIphone(device) }
+    private let showsHelp = true
+    private let controlsThis = Words.Control.controlsThisIphone
+    private func busyThroughThis(_ device: String) -> String { Words.Control.busyThroughIphone(device) }
 #endif

@@ -7,8 +7,8 @@ import SwiftUI
 // Go listens for each take by itself.
 struct TeachingScreen: View {
     let voice: Voice
-    @State private var shown = 0 // the take on screen; it moves on once the last one's tick has shown
-    @State private var good = false // the take on screen was kept
+    @State private var shown = 0  // the take on screen; it moves on once the last one's tick has shown
+    @State private var good = false  // the take on screen was kept
     @Environment(\.dismiss) private var dismiss
 
     private enum Stage { case intro, take, done }
@@ -40,7 +40,7 @@ struct TeachingScreen: View {
         .padding(Look.Space.xl)
         .background(Look.canvas)
         #if os(macOS)
-        .frame(width: 520, height: 600)
+            .frame(width: 520, height: 600)
         #endif
         .onChange(of: lesson.takes) { was, now in
             if now > was { kept() } else { shown = now }
@@ -202,7 +202,9 @@ struct TeachingScreen: View {
                 shown = lesson.takes
             }
             if !lesson.done {
-                AccessibilityNotification.Announcement(Words.Voice.teachGood + ". " + Words.Voice.teachStep(String(shown + 1), String(lesson.of))).post()
+                AccessibilityNotification.Announcement(
+                    Words.Voice.teachGood + ". " + Words.Voice.teachStep(String(shown + 1), String(lesson.of))
+                ).post()
             }
         }
     }
@@ -215,9 +217,9 @@ private struct MicSettingsButton: View {
     var body: some View {
         Button(Words.Common.openSettings) {
             #if os(macOS)
-            openURL(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone")!)
+                openURL(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone")!)
             #else
-            openURL(URL(string: UIApplication.openSettingsURLString)!)
+                openURL(URL(string: UIApplication.openSettingsURLString)!)
             #endif
         }
     }
@@ -229,9 +231,9 @@ extension View {
     func teaches(_ voice: Voice) -> some View {
         let shown = Binding(get: { voice.showsTeaching }, set: { voice.showsTeaching = $0 })
         #if os(macOS)
-        return sheet(isPresented: shown) { TeachingScreen(voice: voice) }
+            return sheet(isPresented: shown) { TeachingScreen(voice: voice) }
         #else
-        return fullScreenCover(isPresented: shown) { TeachingScreen(voice: voice) }
+            return fullScreenCover(isPresented: shown) { TeachingScreen(voice: voice) }
         #endif
     }
 }

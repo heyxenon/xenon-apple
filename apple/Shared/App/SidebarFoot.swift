@@ -45,11 +45,11 @@ private struct FootRow: View {
     var body: some View {
         Button(action: action) {
             Label(title, image: icon)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, Look.Space.m)
-            .padding(.vertical, Look.Space.s)
-            .background(selected ? Look.selection : .clear, in: RoundedRectangle(cornerRadius: Look.Radius.control, style: .continuous))
-            .contentShape(Rectangle())
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, Look.Space.m)
+                .padding(.vertical, Look.Space.s)
+                .background(selected ? Look.selection : .clear, in: RoundedRectangle(cornerRadius: Look.Radius.control, style: .continuous))
+                .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(selected ? .isSelected : [])

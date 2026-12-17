@@ -7,10 +7,10 @@ import ReplayKit
 final class SampleHandler: RPBroadcastSampleHandler {
     private let queue = DispatchQueue(label: "xenon-broadcast")
     private var link: BroadcastLink?
-    private var asked: BroadcastLink.Ask? // what the app asks now; nil until it asks to encode
+    private var asked: BroadcastLink.Ask?  // what the app asks now; nil until it asks to encode
     private var encoder: Encoder?
-    private var longest = 0 // the long side encoder encodes at
-    private var source = (width: 0, height: 0) // the size of the pictures encoder takes, which turns with the screen
+    private var longest = 0  // the long side encoder encodes at
+    private var source = (width: 0, height: 0)  // the size of the pictures encoder takes, which turns with the screen
     private let upright = Upright()
     private var finished = false
 
@@ -24,13 +24,13 @@ final class SampleHandler: RPBroadcastSampleHandler {
                 guard let ask = try? JSONDecoder().decode(BroadcastLink.Ask.self, from: message) else { continue }
                 queue.async { self.hear(ask) }
             }
-            finish(Words.Share.openXenon) // xenon quit
+            finish(Words.Share.openXenon)  // xenon quit
         }.start()
     }
 
     override func broadcastFinished() {
         queue.sync {
-            finished = true // the link closing below isn't xenon quitting
+            finished = true  // the link closing below isn't xenon quitting
             encoder?.stop()
             encoder = nil
         }
@@ -55,7 +55,7 @@ final class SampleHandler: RPBroadcastSampleHandler {
         asked = ask
         if let bitrate = ask.bitrate, Encoder.longest(fitting: ask.size) == longest {
             encoder?.retune(bitrate)
-        } else { // the next frame starts one at the new size
+        } else {  // the next frame starts one at the new size
             encoder?.stop()
             encoder = nil
         }
@@ -63,7 +63,8 @@ final class SampleHandler: RPBroadcastSampleHandler {
 
     private func encode(_ image: CVImageBuffer) {
         guard let bitrate = asked?.bitrate else { return }
-        let width = CVPixelBufferGetWidth(image), height = CVPixelBufferGetHeight(image)
+        let width = CVPixelBufferGetWidth(image)
+        let height = CVPixelBufferGetHeight(image)
         if encoder == nil || source != (width, height) {
             encoder?.stop()
             source = (width, height)

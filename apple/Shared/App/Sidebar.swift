@@ -18,7 +18,7 @@ struct Sidebar: View {
     @State private var renaming: Chat?
     @State private var title = ""
     #if os(iOS)
-    @State private var askingTitle = false
+        @State private var askingTitle = false
     #endif
 
     var body: some View {
@@ -27,13 +27,13 @@ struct Sidebar: View {
                 ForEach(device.chats.list) { chat in
                     NavigationLink(value: Page.chat(chat.id)) {
                         #if os(macOS)
-                        if renaming?.id == chat.id {
-                            TitleField(title: $title, save: { rename(chat) }, cancel: { renaming = nil })
-                        } else {
-                            ChatRow(chat: chat)
-                        }
+                            if renaming?.id == chat.id {
+                                TitleField(title: $title, save: { rename(chat) }, cancel: { renaming = nil })
+                            } else {
+                                ChatRow(chat: chat)
+                            }
                         #else
-                        ChatRow(chat: chat)
+                            ChatRow(chat: chat)
                         #endif
                     }
                     .contextMenu {
@@ -72,11 +72,11 @@ struct Sidebar: View {
             Text(Words.Chat.deleteEverywhere)
         }
         #if os(iOS)
-        .alert(Words.Chat.renameAsk, isPresented: $askingTitle, presenting: renaming) { chat in
-            TextField(Words.Chat.renameField, text: $title)
-            Button(Words.Chat.rename) { rename(chat) }
-            Button(Words.Common.cancel, role: .cancel) { renaming = nil }
-        }
+            .alert(Words.Chat.renameAsk, isPresented: $askingTitle, presenting: renaming) { chat in
+                TextField(Words.Chat.renameField, text: $title)
+                Button(Words.Chat.rename) { rename(chat) }
+                Button(Words.Common.cancel, role: .cancel) { renaming = nil }
+            }
         #endif
     }
 
@@ -85,7 +85,7 @@ struct Sidebar: View {
         title = chat.title
         renaming = chat
         #if os(iOS)
-        askingTitle = true
+            askingTitle = true
         #endif
     }
 
@@ -110,26 +110,26 @@ struct Sidebar: View {
 }
 
 #if os(macOS)
-// Return saves the title, and Esc or clicking away keeps the old one.
-private struct TitleField: View {
-    @Binding var title: String
-    let save: () -> Void
-    let cancel: () -> Void
-    @FocusState private var focused: Bool
+    // Return saves the title, and Esc or clicking away keeps the old one.
+    private struct TitleField: View {
+        @Binding var title: String
+        let save: () -> Void
+        let cancel: () -> Void
+        @FocusState private var focused: Bool
 
-    var body: some View {
-        TextField(Words.Chat.renameField, text: $title)
-            .focused($focused)
-            .onSubmit(save)
-            .onExitCommand(perform: cancel)
-            .onAppear { focused = true }
-            .onChange(of: focused) { _, now in
-                if !now {
-                    cancel()
+        var body: some View {
+            TextField(Words.Chat.renameField, text: $title)
+                .focused($focused)
+                .onSubmit(save)
+                .onExitCommand(perform: cancel)
+                .onAppear { focused = true }
+                .onChange(of: focused) { _, now in
+                    if !now {
+                        cancel()
+                    }
                 }
-            }
+        }
     }
-}
 #endif
 
 // A chat's title, with a spinner while it answers.

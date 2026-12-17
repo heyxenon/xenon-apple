@@ -4,8 +4,8 @@ import SwiftUI
 // itself in a launch plays the intro, unless Reduce Motion is on.
 struct Mark: View {
     let size: CGFloat
-    private let draws: Bool // the first screen's mark, which the splash lands on
-    @State private var drawn: CGFloat // how much of each wave shows, 0 to 1
+    private let draws: Bool  // the first screen's mark, which the splash lands on
+    @State private var drawn: CGFloat  // how much of each wave shows, 0 to 1
     @State private var glow = 0.0
     @State private var spread: CGFloat = 0.3
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
