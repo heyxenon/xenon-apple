@@ -1,0 +1,21 @@
+name: checks
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: swift-actions/setup-swift@v2
+        with:
+          swift-version: "6.2"
+      - run: swift format lint --strict -r apple
+      - name: rustfmt
+        working-directory: apple/WatchCore
+        run: |
+          sh fetch-tailscale-rs.sh
+          cargo fmt --check
