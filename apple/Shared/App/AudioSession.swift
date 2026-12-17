@@ -26,7 +26,8 @@
                     // Playing too, for xenon's voice: out loud, not the earpiece, with other sound
                     // lowered but on; a voice chat, so the echo of xenon's voice is cancelled.
                     #if os(watchOS)
-                        try? session.setCategory(.playAndRecord, mode: .voiceChat, options: .duckOthers)  // the watch plays on its own speaker
+                        // the watch plays on its own speaker
+                        try? session.setCategory(.playAndRecord, mode: .voiceChat, options: .duckOthers)
                     #else
                         try? session.setCategory(
                             .playAndRecord, mode: .voiceChat, options: [.defaultToSpeaker, .allowBluetoothHFP, .duckOthers])

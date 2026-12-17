@@ -12,7 +12,7 @@ enum ModelServer {
         let thread = Thread {
             var argv = (["llama-server"] + flags).map { strdup($0) }
             let code = llama_server_c(Int32(argv.count), &argv)
-            argv.forEach { free($0) }
+            for arg in argv { free(arg) }
             // The server answers Ctrl-C itself while it runs; nothing does once it returned.
             signal(SIGTERM, SIG_DFL)
             signal(SIGINT, SIG_DFL)

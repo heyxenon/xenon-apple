@@ -120,8 +120,9 @@ final class Voice {
             failed: {
                 self.teachFirst($0)
                 self.listen()
-            }
-        ) { _ in self.talked(on) }
+            },
+            done: { _ in self.talked(on) }
+        )
     }
 
     // openTeaching shows the teaching screen from its start.
@@ -157,11 +158,12 @@ final class Voice {
             failed: {
                 self.teachFirst($0, asked: asked)
                 then()
+            },
+            done: { _ in
+                self.forgetTeachFirst()
+                then()
             }
-        ) { _ in
-            self.forgetTeachFirst()
-            then()
-        }
+        )
     }
 
     // forgetTeachFirst takes the teach-first line away once it no longer

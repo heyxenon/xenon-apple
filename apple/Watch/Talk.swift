@@ -40,7 +40,13 @@ final class Talk {
             return
         }
         AVAudioApplication.requestRecordPermission { allowed in
-            DispatchQueue.main.async { allowed ? self.start(device) : (self.line = Words.Voice.noMic) }
+            DispatchQueue.main.async {
+                if allowed {
+                    self.start(device)
+                } else {
+                    self.line = Words.Voice.noMic
+                }
+            }
         }
     }
 

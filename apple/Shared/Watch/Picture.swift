@@ -136,7 +136,7 @@ private let moveEvery = 0.1
                 self, selector: #selector(resigned), name: NSWindow.didResignKeyNotification, object: window)
         }
 
-        @objc private func resigned() { keys.forEach { key($0, down: false) } }
+        @objc private func resigned() { for code in keys { key(code, down: false) } }
 
         override func mouseMoved(with event: NSEvent) { mouse(event, held) }
         override func mouseDragged(with event: NSEvent) { mouse(event, held) }

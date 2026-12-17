@@ -72,7 +72,7 @@ struct XenonApp: App {
         func applicationDidFinishLaunching(_ notification: Notification) {
             let launch = NSAppleEventManager.shared().currentAppleEvent
             if launch?.paramDescriptor(forKeyword: keyAEPropData)?.enumCodeValue == keyAELaunchedAsLogInItem {
-                NSApp.windows.forEach { $0.close() }
+                for window in NSApp.windows { window.close() }
             }
         }
 
