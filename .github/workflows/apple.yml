@@ -36,9 +36,6 @@ jobs:
           gomobile bind -target=ios,macos -tags=ts_omit_peerapiserver -o ../../apple/Vendor/Xenon.xcframework ./bind
       - run: cd core/common/generate && go run .
       - run: cd apple && xcodegen
-      - run: |
-          cd apple
-          for scheme in XenonMac XenonPhone; do
-            dest=$([ $scheme = XenonMac ] && echo 'generic/platform=macOS' || echo 'generic/platform=iOS')
-            xcodebuild -project Xenon.xcodeproj -scheme $scheme -configuration Release -destination "$dest" CODE_SIGNING_ALLOWED=NO build
-          done
+      # The iPhone and watch apps link llama, speech and the watch core, which are
+      # long native builds made on our own Macs; the Mac app compiles all shared code.
+      - run: cd apple && xcodebuild -project Xenon.xcodeproj -scheme XenonMac -configuration Release -destination 'generic/platform=macOS' CODE_SIGNING_ALLOWED=NO build
