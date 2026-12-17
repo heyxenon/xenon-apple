@@ -24,12 +24,16 @@ jobs:
             core/libxenon/go.sum
             core/common/generate/go.sum
       - run: brew install xcodegen
+      # The xcodebuild steps need only iOS and macOS, and fewer parallel Go
+      # builds keep the runner within its memory.
       - name: Go library (llama-server is left out)
+        env:
+          GOFLAGS: -p=2
         run: |
           go install golang.org/x/mobile/cmd/gomobile@latest
           gomobile init
           cd core/libxenon
-          gomobile bind -target=ios,iossimulator,macos -tags=ts_omit_peerapiserver -o ../../apple/Vendor/Xenon.xcframework ./bind
+          gomobile bind -target=ios,macos -tags=ts_omit_peerapiserver -o ../../apple/Vendor/Xenon.xcframework ./bind
       - run: cd core/common/generate && go run .
       - run: cd apple && xcodegen
       - run: |
