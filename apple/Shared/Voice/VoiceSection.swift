@@ -17,10 +17,10 @@ struct VoiceSection: View {
             Toggle(Words.Voice.onlyMine, isOn: Binding(get: { voice.onlyMine }, set: voice.setOnlyMine))
             Button(voice.taught ? Words.Voice.teachRedo : Words.Voice.teach, action: voice.openTeaching)
             #if os(macOS)
-            Toggle(isOn: Binding(get: { voice.natural }, set: voice.setNatural)) {
-                Text(Words.Voice.natural)
-                Text(voice.noNatural ?? Words.Voice.naturalAbout)
-            }
+                Toggle(isOn: Binding(get: { voice.natural }, set: voice.setNatural)) {
+                    Text(Words.Voice.natural)
+                    Text(voice.noNatural ?? Words.Voice.naturalAbout)
+                }
             #endif
         } header: {
             Text(Words.Voice.title)
@@ -33,9 +33,9 @@ struct VoiceSection: View {
     // listens only while open, and on the Mac, that it listens.
     private var wakeLine: String? {
         #if os(iOS)
-        voice.line ?? Words.Voice.wakeWhileOpen
+            voice.line ?? Words.Voice.wakeWhileOpen
         #else
-        voice.line ?? (voice.wake ? Words.Voice.listeningForWake : nil)
+            voice.line ?? (voice.wake ? Words.Voice.listeningForWake : nil)
         #endif
     }
 }

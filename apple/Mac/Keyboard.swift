@@ -16,7 +16,8 @@ struct RadioOp: Decodable {
     }
 
     enum CodingKeys: String, CodingKey {
-        case action = "do", device, descriptor, reports, bell, answer
+        case action = "do"
+        case device, descriptor, reports, bell, answer
     }
 }
 
@@ -30,9 +31,9 @@ struct RadioOp: Decodable {
 final class Keyboard: NSObject {
     private static let controlPSM: BluetoothL2CAPPSM = 0x11
     private static let interruptPSM: BluetoothL2CAPPSM = 0x13
-    private static let keyboardClass: UInt32 = 0x0025C0 // limited discoverable, peripheral, keyboard and pointer
+    private static let keyboardClass: UInt32 = 0x0025C0  // limited discoverable, peripheral, keyboard and pointer
     private static let classLasts = 3600.0
-    private static let reportSizes: [UInt8: Int] = [1: 8, 2: 4, 3: 2] // keyboard, mouse and media, as Go's descriptor has them
+    private static let reportSizes: [UInt8: Int] = [1: 8, 2: 4, 3: 2]  // keyboard, mouse and media, as Go's descriptor has them
     private static let linkWait = 30.0
 
     private var descriptor: Data?
@@ -42,7 +43,7 @@ final class Keyboard: NSObject {
     private var control: IOBluetoothL2CAPChannel?
     private var interrupt: IOBluetoothL2CAPChannel?
     private var open = Set<BluetoothL2CAPPSM>()
-    private var callers: [String: IOBluetoothDevice] = [:] // the devices that opened a HID channel to this Mac, by address
+    private var callers: [String: IOBluetoothDevice] = [:]  // the devices that opened a HID channel to this Mac, by address
 
     private var link: IOBluetoothDevice? { interrupt?.device ?? control?.device }
 
@@ -216,7 +217,8 @@ final class Keyboard: NSObject {
     // (major class 5), are left to macOS.
     @objc private func opened(_ notification: IOBluetoothUserNotification, channel: IOBluetoothL2CAPChannel) {
         guard channel.psm == Self.controlPSM || channel.psm == Self.interruptPSM,
-              let device = channel.device, (device.classOfDevice >> 8) & 0x1F != 0x05 else { return }
+            let device = channel.device, (device.classOfDevice >> 8) & 0x1F != 0x05
+        else { return }
         adopt(channel)
         if channel.isIncoming() {
             callers[device.addressString ?? ""] = device
@@ -234,7 +236,9 @@ final class Keyboard: NSObject {
 
     // record is the SDP record of a HID keyboard and mouse whose reports descriptor tells.
     private static func record(_ descriptor: Data) -> [AnyHashable: Any] {
-        func number(_ value: Int, _ size: Int) -> NSDictionary { ["DataElementType": 1, "DataElementSize": size, "DataElementValue": value] }
+        func number(_ value: Int, _ size: Int) -> NSDictionary {
+            ["DataElementType": 1, "DataElementSize": size, "DataElementValue": value]
+        }
         func uuid(_ value: UInt16) -> NSData { NSData(bytes: [UInt8(value >> 8), UInt8(value & 0xff)], length: 2) }
         func flag(_ on: Bool) -> NSDictionary { ["DataElementType": 5, "DataElementSize": 1, "DataElementValue": on ? 1 : 0] }
         let map: NSDictionary = ["DataElementType": 4, "DataElementValue": descriptor as NSData]
@@ -267,11 +271,11 @@ final class Keyboard: NSObject {
 extension Keyboard: IOBluetoothL2CAPChannelDelegate {
     func l2capChannelOpenComplete(_ channel: IOBluetoothL2CAPChannel!, status: IOReturn) {
         guard status == kIOReturnSuccess else {
-            _ = channel.close() // else IOBluetooth tries again every few seconds
+            _ = channel.close()  // else IOBluetooth tries again every few seconds
             return
         }
         guard same(channel, control) || same(channel, interrupt) else {
-            _ = channel.close() // a request from an earlier link, completing late
+            _ = channel.close()  // a request from an earlier link, completing late
             return
         }
         open.insert(channel.psm)
@@ -301,13 +305,13 @@ extension Keyboard: IOBluetoothL2CAPChannelDelegate {
         let kind = bytes[0]
         var answer: [UInt8]
         switch kind >> 4 {
-        case 0x1: // a control message, such as virtual cable unplug, wants no answer
+        case 0x1:  // a control message, such as virtual cable unplug, wants no answer
             return
         case 0x4:
             let id = bytes.count > 1 ? bytes[1] : 1
             answer = Self.reportSizes[id].map { [0xA0 | (kind & 0x03), id] + Array(repeating: 0, count: $0) } ?? [0x02]
         case 0x6:
-            answer = [0xA0, 0x01] // report protocol
+            answer = [0xA0, 0x01]  // report protocol
         case 0x5, 0x7, 0x9:
             answer = [0x00]
         default:

@@ -5,15 +5,15 @@ import SwiftUI
 struct WatchView: View {
     let device: Device
     @State private var barShown = true
-    @State private var pokes = 0 // each poke restarts the bar's fade
-    @State private var typing = false // the iPhone's typing field shows
+    @State private var pokes = 0  // each poke restarts the bar's fade
+    @State private var typing = false  // the iPhone's typing field shows
 
     private var name: String { device.remote ?? "" }
 
     var body: some View {
         ZStack(alignment: .bottom) {
             Look.video
-                .ignoresSafeArea() // else the iPhone's status bar sits on a white band
+                .ignoresSafeArea()  // else the iPhone's status bar sits on a white band
             // A new picture for each watch, so nothing of the last one shows.
             Picture(device: device)
                 .id(device.watched)
@@ -34,20 +34,20 @@ struct WatchView: View {
                 .opacity(barShown || device.watchEnded != nil ? 1 : 0)
                 .animation(.easeOut(duration: Look.Motion.move), value: barShown)
             #if os(iOS)
-            if typing, let controlled = device.controlled {
-                Typing(device: device, controlled: controlled)
-                    .frame(maxHeight: .infinity, alignment: .top)
-            }
+                if typing, let controlled = device.controlled {
+                    Typing(device: device, controlled: controlled)
+                        .frame(maxHeight: .infinity, alignment: .top)
+                }
             #endif
         }
         .font(.look(.body))
         .tint(Look.strong)
         #if os(macOS)
-        .onContinuousHover { _ in poke() }
-        // While only watching, the picture moves the floating window; while controlling, clicks go to the device.
-        .gesture(WindowDragGesture(), including: device.controlled == nil ? .all : .none)
+            .onContinuousHover { _ in poke() }
+            // While only watching, the picture moves the floating window; while controlling, clicks go to the device.
+            .gesture(WindowDragGesture(), including: device.controlled == nil ? .all : .none)
         #else
-        .simultaneousGesture(TapGesture().onEnded(poke))
+            .simultaneousGesture(TapGesture().onEnded(poke))
         #endif
         .task(id: pokes) { await fadeBar() }
         .task(id: device.watched) { await giveUpOnSilence() }
@@ -107,7 +107,7 @@ private struct WatchBar: View {
                 .font(.look(.caption))
                 .lineLimit(1)
                 #if os(macOS)
-                .gesture(WindowDragGesture()) // the name always moves the floating window
+                    .gesture(WindowDragGesture())  // the name always moves the floating window
                 #endif
             if controlling || canControl {
                 icon("control", controlling ? Words.Watching.stopControlling : Words.Watching.takeControl, accent: controlling) {
@@ -119,15 +119,18 @@ private struct WatchBar: View {
                 }
             }
             #if os(iOS)
-            if controlling {
-                icon("keyboard", Words.Watching.keyboard, accent: typing) { typing.toggle() }
-            }
-            icon("pip", Words.Control.small) { device.player?.startCorner?() }
+                if controlling {
+                    icon("keyboard", Words.Watching.keyboard, accent: typing) { typing.toggle() }
+                }
+                icon("pip", Words.Control.small) { device.player?.startCorner?() }
             #else
-            icon(WatchPanel.shared.isFull ? "pip" : "full-screen", WatchPanel.shared.isFull ? Words.Control.small : Words.Watching.fullScreen) {
-                WatchPanel.shared.toggleFullScreen()
-            }
-            .keyboardShortcut("f", modifiers: [.control, .command])
+                icon(
+                    WatchPanel.shared.isFull ? "pip" : "full-screen",
+                    WatchPanel.shared.isFull ? Words.Control.small : Words.Watching.fullScreen
+                ) {
+                    WatchPanel.shared.toggleFullScreen()
+                }
+                .keyboardShortcut("f", modifiers: [.control, .command])
             #endif
             icon("close", Words.Common.close, action: device.close)
         }
@@ -173,43 +176,43 @@ private struct Ended: View {
 }
 
 #if os(iOS)
-// Types on the device controlled, as Android's remote does: the field sends
-// what changes in it, and the buttons press the keys a phone's keyboard lacks.
-private struct Typing: View {
-    let device: Device
-    let controlled: String
-    @State private var typed = ""
+    // Types on the device controlled, as Android's remote does: the field sends
+    // what changes in it, and the buttons press the keys a phone's keyboard lacks.
+    private struct Typing: View {
+        let device: Device
+        let controlled: String
+        @State private var typed = ""
 
-    var body: some View {
-        VStack {
-            TextField(Words.Control.typeOn(device.shownName(of: controlled)), text: $typed)
-                .textFieldStyle(.roundedBorder)
-                .onChange(of: typed) { was, now in
-                    let same = zip(was, now).prefix { $0 == $1 }.count
-                    for _ in 0..<(was.count - same) { press("backspace") }
-                    if now.count > same { device.send(["text": String(now.dropFirst(same))]) }
+        var body: some View {
+            VStack {
+                TextField(Words.Control.typeOn(device.shownName(of: controlled)), text: $typed)
+                    .textFieldStyle(.roundedBorder)
+                    .onChange(of: typed) { was, now in
+                        let same = zip(was, now).prefix { $0 == $1 }.count
+                        for _ in 0..<(was.count - same) { press("backspace") }
+                        if now.count > same { device.send(["text": String(now.dropFirst(same))]) }
+                    }
+                HStack {
+                    Button(Words.Common.back) { press("back") }
+                    Button(Words.Control.home) { press("home") }
+                    Button(Words.Control.enter) {
+                        press("enter")
+                        typed = ""
+                    }
                 }
-            HStack {
-                Button(Words.Common.back) { press("back") }
-                Button(Words.Control.home) { press("home") }
-                Button(Words.Control.enter) {
-                    press("enter")
-                    typed = ""
-                }
+                .buttonStyle(.bordered)
             }
-            .buttonStyle(.bordered)
+            .padding(Look.Space.m)
         }
-        .padding(Look.Space.m)
+
+        private func press(_ name: String) {
+            device.send(["key": ["name": name, "down": true]])
+            device.send(["key": ["name": name, "down": false]])
+        }
     }
 
-    private func press(_ name: String) {
-        device.send(["key": ["name": name, "down": true]])
-        device.send(["key": ["name": name, "down": false]])
-    }
-}
-
-// Touch fades the bar later than the pointer does.
-private let barFade = 4.0
+    // Touch fades the bar later than the pointer does.
+    private let barFade = 4.0
 #else
-private let barFade = 3.0
+    private let barFade = 3.0
 #endif

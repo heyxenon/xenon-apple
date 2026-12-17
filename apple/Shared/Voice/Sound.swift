@@ -1,6 +1,7 @@
 import AVFoundation
+
 #if os(macOS)
-import CoreAudio
+    import CoreAudio
 #endif
 
 // Sound is xenon's ears and mouth on this device: one audio engine whose mic,
@@ -10,13 +11,13 @@ import CoreAudio
 // its own threads.
 final class Sound: NSObject, @unchecked Sendable {
     var heard: (Data) -> Void = { _ in }
-    var reopened: (_ cantHear: String?) -> Void = { _ in } // the mic opened again, after a call, a new mic or a switch
-    var loudness: (Float) -> Void = { _ in } // the mic's level, 0 to 1, every levelSamples
+    var reopened: (_ cantHear: String?) -> Void = { _ in }  // the mic opened again, after a call, a new mic or a switch
+    var loudness: (Float) -> Void = { _ in }  // the mic's level, 0 to 1, every levelSamples
     private(set) var cancelsEcho = false
 
     private static let spoken = AVAudioFormat(standardFormatWithSampleRate: 24_000, channels: 1)!
     private static let hearing = AVAudioFormat(standardFormatWithSampleRate: 16_000, channels: 1)!
-    private static let levelSamples = 800 // 50 ms of the mic: often enough for the level to look live
+    private static let levelSamples = 800  // 50 ms of the mic: often enough for the level to look live
     private static let device = AVSpeechSynthesisVoice.speechVoices()
         .filter { $0.language == AVSpeechSynthesisVoice.currentLanguageCode() && $0.gender == .female }
         .max { $0.quality.rawValue < $1.quality.rawValue }
@@ -27,40 +28,51 @@ final class Sound: NSObject, @unchecked Sendable {
     private var engine = AVAudioEngine()
     private var player = AVAudioPlayerNode()
     private var listening = false
-    private var hushes = 0 // a buffer scheduled before the last hush counts for nothing
-    private var made: Int64 = 0 // natural voice samples scheduled since the last hush
-    private var samples: Int64 = 0 // of those, played
-    private var given: Int64 = 0 // device voice characters given since the last hush
-    private var told: Int64 = 0 // of those, handed to the synthesizer
-    private var characters: Int64 = 0 // of those, spoken
-    private var unsaid: [String] = [] // for the device voice, the first being made now
+    private var hushes = 0  // a buffer scheduled before the last hush counts for nothing
+    private var made: Int64 = 0  // natural voice samples scheduled since the last hush
+    private var samples: Int64 = 0  // of those, played
+    private var given: Int64 = 0  // device voice characters given since the last hush
+    private var told: Int64 = 0  // of those, handed to the synthesizer
+    private var characters: Int64 = 0  // of those, spoken
+    private var unsaid: [String] = []  // for the device voice, the first being made now
     private var converter: AVAudioConverter?
     private var deaf: String?
-    private var squares: Float = 0, measured = 0 // the mic's level so far, on the feeding queue
+    private var squares: Float = 0, measured = 0  // the mic's level so far, on the feeding queue
 
     override init() {
         super.init()
         build()
         NotificationCenter.default.addObserver(self, selector: #selector(changed), name: .AVAudioEngineConfigurationChange, object: nil)
         #if !os(macOS)
-        // A call or another app's sound stops the engine; one started while it lasts fails, so it starts once it ends.
-        NotificationCenter.default.addObserver(forName: AVAudioSession.interruptionNotification, object: nil, queue: nil) { [weak self] note in
-            let type = (note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt).flatMap(AVAudioSession.InterruptionType.init)
-            if type == .ended { self?.rebuild() }
-        }
-        NotificationCenter.default.addObserver(forName: AVAudioSession.routeChangeNotification, object: nil, queue: .main) { [weak self] note in
-            let reason = (note.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt).flatMap(AVAudioSession.RouteChangeReason.init)
-            if reason == .newDeviceAvailable || reason == .oldDeviceUnavailable { self?.moved() }
-        }
+            // A call or another app's sound stops the engine; one started while it lasts fails, so it starts once it ends.
+            NotificationCenter.default.addObserver(forName: AVAudioSession.interruptionNotification, object: nil, queue: nil) {
+                [weak self] note in
+                let type = (note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt).flatMap(AVAudioSession.InterruptionType.init)
+                if type == .ended { self?.rebuild() }
+            }
+            NotificationCenter.default.addObserver(forName: AVAudioSession.routeChangeNotification, object: nil, queue: .main) {
+                [weak self] note in
+                let reason = (note.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt).flatMap(AVAudioSession.RouteChangeReason.init)
+                if reason == .newDeviceAvailable || reason == .oldDeviceUnavailable { self?.moved() }
+            }
         #else
-        var address = AudioObjectPropertyAddress(mSelector: kAudioHardwarePropertyDefaultInputDevice, mScope: kAudioObjectPropertyScopeGlobal, mElement: kAudioObjectPropertyElementMain)
-        AudioObjectAddPropertyListenerBlock(AudioObjectID(kAudioObjectSystemObject), &address, .main) { [weak self] _, _ in self?.moved() }
+            var address = AudioObjectPropertyAddress(
+                mSelector: kAudioHardwarePropertyDefaultInputDevice, mScope: kAudioObjectPropertyScopeGlobal,
+                mElement: kAudioObjectPropertyElementMain)
+            AudioObjectAddPropertyListenerBlock(AudioObjectID(kAudioObjectSystemObject), &address, .main) { [weak self] _, _ in
+                self?.moved()
+            }
         #endif
     }
 
     // listen opens or closes the mic.
     func listen(_ on: Bool) {
-        guard lock.withLock({ defer { listening = on }; return listening != on }) else { return }
+        guard
+            lock.withLock({
+                defer { listening = on }
+                return listening != on
+            })
+        else { return }
         rebuild()
     }
 
@@ -97,26 +109,33 @@ final class Sound: NSObject, @unchecked Sendable {
         }
         var words: [(offset: Int, at: Int64)] = []
         var made = 0
-        synthesizer.write(utterance, toBufferCallback: { [self] sound in
-            guard let sound = sound as? AVAudioPCMBuffer else { return }
-            let next: String? = lock.withLock {
-                guard mine == hushes else { return nil }
-                guard sound.frameLength == 0 else {
-                    made += Int(sound.frameLength * sound.format.streamDescription.pointee.mBytesPerFrame)
-                    let end = made
-                    if let converted = convert(sound) { schedule(converted) { self.characters = from + (words.last { $0.offset < end }?.at ?? 0) } }
-                    return nil
+        synthesizer.write(
+            utterance,
+            toBufferCallback: { [self] sound in
+                guard let sound = sound as? AVAudioPCMBuffer else { return }
+                let next: String? = lock.withLock {
+                    guard mine == hushes else { return nil }
+                    guard sound.frameLength == 0 else {
+                        made += Int(sound.frameLength * sound.format.streamDescription.pointee.mBytesPerFrame)
+                        let end = made
+                        if let converted = convert(sound) {
+                            schedule(converted) { self.characters = from + (words.last { $0.offset < end }?.at ?? 0) }
+                        }
+                        return nil
+                    }
+                    schedule(AVAudioPCMBuffer(floats: Data(count: 4), format: Self.spoken)!) { self.characters = from + count }
+                    unsaid.removeFirst()
+                    return unsaid.first
                 }
-                schedule(AVAudioPCMBuffer(floats: Data(count: 4), format: Self.spoken)!) { self.characters = from + count }
-                unsaid.removeFirst()
-                return unsaid.first
-            }
-            if let next { render(next) }
-        }, toMarkerCallback: { [self] marks in
-            lock.withLock {
-                words += marks.map { ($0.byteSampleOffset, Int64(String(text.utf16.prefix($0.textRange.location))?.unicodeScalars.count ?? 0)) }
-            }
-        })
+                if let next { render(next) }
+            },
+            toMarkerCallback: { [self] marks in
+                lock.withLock {
+                    words += marks.map {
+                        ($0.byteSampleOffset, Int64(String(text.utf16.prefix($0.textRange.location))?.unicodeScalars.count ?? 0))
+                    }
+                }
+            })
     }
 
     // hush stops what xenon says, at once.
@@ -190,17 +209,21 @@ final class Sound: NSObject, @unchecked Sendable {
         engine.attach(player)
         engine.connect(player, to: engine.mainMixerNode, format: Self.spoken)
         #if !os(macOS)
-        AudioSession.need(.mic, listening)
+            AudioSession.need(.mic, listening)
         #endif
         deaf = nil
         guard listening else { return }
         let input = engine.inputNode
         cancelsEcho = (try? input.setVoiceProcessingEnabled(true)) != nil
         let mic = AVAudioFormat(standardFormatWithSampleRate: input.outputFormat(forBus: 0).sampleRate, channels: 1)!
-        guard mic.sampleRate > 0, let toHearing = AVAudioConverter(from: mic, to: Self.hearing) else { deaf = Self.cantHear(); return }
+        guard mic.sampleRate > 0, let toHearing = AVAudioConverter(from: mic, to: Self.hearing) else {
+            deaf = Self.cantHear()
+            return
+        }
         let sink = AVAudioSinkNode { [self] _, frames, list in
             guard let first = UnsafeMutableAudioBufferListPointer(UnsafeMutablePointer(mutating: list)).first?.mData,
-                  let buffer = AVAudioPCMBuffer(pcmFormat: mic, frameCapacity: frames) else { return noErr }
+                let buffer = AVAudioPCMBuffer(pcmFormat: mic, frameCapacity: frames)
+            else { return noErr }
             buffer.frameLength = frames
             memcpy(buffer.floatChannelData![0], first, Int(frames) * 4)
             feeding.async { [self] in
@@ -223,16 +246,16 @@ final class Sound: NSObject, @unchecked Sendable {
         measured += samples.count
         guard measured >= Self.levelSamples else { return }
         let loud = (squares / Float(measured)).squareRoot()
-        loudness(min(1, (loud * 10).squareRoot())) // speech is quiet next to full scale, so it's lifted
+        loudness(min(1, (loud * 10).squareRoot()))  // speech is quiet next to full scale, so it's lifted
         (squares, measured) = (0, 0)
     }
 
     // The mic's name, as the person knows it.
     static var mic: String? {
         #if !os(macOS)
-        AVAudioSession.sharedInstance().currentRoute.inputs.first?.portName
+            AVAudioSession.sharedInstance().currentRoute.inputs.first?.portName
         #else
-        AVCaptureDevice.default(for: .audio)?.localizedName
+            AVCaptureDevice.default(for: .audio)?.localizedName
         #endif
     }
 

@@ -9,17 +9,17 @@ final class BroadcastLink {
 
     // What the app asks of the extension.
     struct Ask: Codable {
-        var bitrate: Int? // encode at this, while Go asks for frames
-        var size: Int? // the long side of the largest picture a watcher shows
+        var bitrate: Int?  // encode at this, while Go asks for frames
+        var size: Int?  // the long side of the largest picture a watcher shows
         var keyFrame = false
-        var stop: String? // end the broadcast, with why for iOS to show
+        var stop: String?  // end the broadcast, with why for iOS to show
     }
 
     private let socket: Int32
 
     private init(_ socket: Int32) {
         self.socket = socket
-        var on: Int32 = 1 // a write after the other end left fails rather than killing the process
+        var on: Int32 = 1  // a write after the other end left fails rather than killing the process
         setsockopt(socket, SOL_SOCKET, SO_NOSIGPIPE, &on, socklen_t(MemoryLayout<Int32>.size))
     }
 

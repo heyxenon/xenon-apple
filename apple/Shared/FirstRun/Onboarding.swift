@@ -37,7 +37,7 @@ struct Onboarding: View {
                 PermissionsPage(device: device)
                     .toolbar {
                         ToolbarItem(placement: .confirmationAction) {
-                            Button(Words.Common.continue, action: finish) // never waits for a permission
+                            Button(Words.Common.continue, action: finish)  // never waits for a permission
                         }
                     }
             }
@@ -50,7 +50,7 @@ extension Onboarding {
     private func finish() {
         device.welcome()
         #if os(macOS)
-        AskPanel.show(hint: Words.Start.shortcutHint(GlobalShortcut.shown))
+            AskPanel.show(hint: Words.Start.shortcutHint(GlobalShortcut.shown))
         #endif
     }
 }

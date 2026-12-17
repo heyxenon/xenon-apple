@@ -5,11 +5,11 @@ import SwiftUI
 // Start or a chevron.
 struct ChoiceRow<Trailing: View>: View {
     var device: String?
-    var icon: String? // an icon's image name, such as "key", where a device's badge goes
+    var icon: String?  // an icon's image name, such as "key", where a device's badge goes
     var online = true
     let title: String
     let detail: String?
-    var failed = false // the line says why it failed
+    var failed = false  // the line says why it failed
     let mark: ChoiceMark
     let action: () -> Void
     @ViewBuilder var trailing: () -> Trailing
@@ -49,9 +49,13 @@ struct ChoiceRow<Trailing: View>: View {
 }
 
 extension ChoiceRow where Trailing == EmptyView {
-    init(device: String? = nil, icon: String? = nil, online: Bool = true, title: String, detail: String?,
-         failed: Bool = false, mark: ChoiceMark, action: @escaping () -> Void) {
-        self.init(device: device, icon: icon, online: online, title: title, detail: detail, failed: failed, mark: mark, action: action) { EmptyView() }
+    init(
+        device: String? = nil, icon: String? = nil, online: Bool = true, title: String, detail: String?,
+        failed: Bool = false, mark: ChoiceMark, action: @escaping () -> Void
+    ) {
+        self.init(device: device, icon: icon, online: online, title: title, detail: detail, failed: failed, mark: mark, action: action) {
+            EmptyView()
+        }
     }
 }
 

@@ -4,7 +4,7 @@ import llama
 // ModelServer runs llama.cpp's server inside the app for Go's local model, as
 // iOS lets an app start no other program.
 enum ModelServer {
-    private static let stack = 8 << 20 // the server needs more than a thread's usual 512 KB
+    private static let stack = 8 << 20  // the server needs more than a thread's usual 512 KB
 
     // serve runs the server with Go's flags on a thread of its own, then
     // tells ended why it returned: "" when it stopped as asked, else "crashed".

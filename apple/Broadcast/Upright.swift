@@ -7,16 +7,21 @@ import VideoToolbox
 final class Upright {
     private var session: VTPixelRotationSession?
     private var pool: CVPixelBufferPool?
-    private var pooled = (width: 0, height: 0) // the size of pool's buffers
+    private var pooled = (width: 0, height: 0)  // the size of pool's buffers
 
     // turned is sample's picture as the screen shows it.
     func turned(_ sample: CMSampleBuffer) -> CVImageBuffer? {
         guard let image = sample.imageBuffer else { return nil }
         let said = CMGetAttachment(sample, key: RPVideoSampleOrientationKey as CFString, attachmentModeOut: nil) as? NSNumber
-        guard let rotation = said.flatMap({ CGImagePropertyOrientation(rawValue: $0.uint32Value) }).flatMap(Self.rotation) else { return image }
-        let width = CVPixelBufferGetWidth(image), height = CVPixelBufferGetHeight(image)
+        guard let rotation = said.flatMap({ CGImagePropertyOrientation(rawValue: $0.uint32Value) }).flatMap(Self.rotation) else {
+            return image
+        }
+        let width = CVPixelBufferGetWidth(image)
+        let height = CVPixelBufferGetHeight(image)
         let quarter = rotation != kVTRotation_180
-        guard let out = buffer(width: quarter ? height : width, height: quarter ? width : height, like: image), let session = session(rotation) else { return image }
+        guard let out = buffer(width: quarter ? height : width, height: quarter ? width : height, like: image),
+            let session = session(rotation)
+        else { return image }
         return VTPixelRotationSessionRotateImage(session, image, out) == noErr ? out : image
     }
 

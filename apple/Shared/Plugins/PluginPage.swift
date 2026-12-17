@@ -5,7 +5,7 @@ import SwiftUI
 struct PluginPage: View {
     let device: Device
     let plugin: Plugin
-    let place: String // "" for this device
+    let place: String  // "" for this device
     let paused: Bool
     @State private var removing = false
     @State private var runs: [Ran]?
@@ -33,7 +33,9 @@ struct PluginPage: View {
                 }
             }
             Section {
-                Toggle(Words.Plugins.on, isOn: Binding(get: { plugin.on }, set: { on in attempt { try await device.turn(plugin, on: on, device: place) } }))
+                Toggle(
+                    Words.Plugins.on,
+                    isOn: Binding(get: { plugin.on }, set: { on in attempt { try await device.turn(plugin, on: on, device: place) } }))
                 if paused {
                     Text(Words.Plugins.pausedAll)
                         .font(.look(.caption))
@@ -166,7 +168,7 @@ private struct Runs: View {
         case "skipped": return Words.Plugins.runSkipped(when)
         case "failed": return Words.Plugins.runFailed(when)
         case "refused": return Words.Plugins.runRefused(when)
-        default: return Words.Plugins.runRan(when) // ran, or an outcome newer than this app, with its why below
+        default: return Words.Plugins.runRan(when)  // ran, or an outcome newer than this app, with its why below
         }
     }
 }

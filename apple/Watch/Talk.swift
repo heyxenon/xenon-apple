@@ -7,18 +7,18 @@ import Foundation
 final class Talk {
     var talking = false
     var speaking = false
-    var line: String? // why talking failed
+    var line: String?  // why talking failed
     @ObservationIgnored var watch: Watch?
     @ObservationIgnored let sound = Sound()
-    @ObservationIgnored private var opening = false // the core gives no "talk" event for a talk not yet open
+    @ObservationIgnored private var opening = false  // the core gives no "talk" event for a talk not yet open
     #if HEARS_FILES
-    @ObservationIgnored var playingFile = false // the mic's sound is not sent
+        @ObservationIgnored var playingFile = false  // the mic's sound is not sent
     #endif
 
     init() {
         sound.heard = { [weak self] pcm in
             #if HEARS_FILES
-            if self?.playingFile == true { return }
+                if self?.playingFile == true { return }
             #endif
             self?.watch?.hear(pcm: pcm)
         }
@@ -32,8 +32,11 @@ final class Talk {
     func talk(_ on: Bool, to device: String) {
         line = nil
         guard on else {
-            if opening { opening = false; return ended() } // hung up once it opens
-            watch?.stopTalking() // which tells "talk" ended
+            if opening {
+                opening = false
+                return ended()
+            }  // hung up once it opens
+            watch?.stopTalking()  // which tells "talk" ended
             return
         }
         AVAudioApplication.requestRecordPermission { allowed in
@@ -42,7 +45,7 @@ final class Talk {
     }
 
     private func start(_ device: String) {
-        sound.listen(true) // before the talk opens, which says whether the mic cancels the echo
+        sound.listen(true)  // before the talk opens, which says whether the mic cancels the echo
         talking = true
         opening = true
         let (watch, cancelsEcho) = (watch, sound.cancelsEcho)

@@ -11,7 +11,7 @@ final class Updater: NSObject, SPUUpdaterDelegate {
     }
 
     private(set) var check: Check?
-    private(set) var ready: String? // the downloaded version, installed on quit or by restart()
+    private(set) var ready: String?  // the downloaded version, installed on quit or by restart()
     private(set) var installing = false
     @ObservationIgnored private var controller: SPUStandardUpdaterController!
     @ObservationIgnored private var installNow: (() -> Void)?
@@ -33,12 +33,14 @@ final class Updater: NSObject, SPUUpdaterDelegate {
     func restart() {
         guard let installNow else { return }
         installing = true
-        Delegate.reopening = true // the update quits xenon, which shouldn't ask first
+        Delegate.reopening = true  // the update quits xenon, which shouldn't ask first
         installNow()
     }
 
-    func updater(_ updater: SPUUpdater, willInstallUpdateOnQuit item: SUAppcastItem,
-                 immediateInstallationBlock: @escaping () -> Void) -> Bool {
+    func updater(
+        _ updater: SPUUpdater, willInstallUpdateOnQuit item: SUAppcastItem,
+        immediateInstallationBlock: @escaping () -> Void
+    ) -> Bool {
         installNow = immediateInstallationBlock
         ready = item.displayVersionString
         if check == .checking {
@@ -69,7 +71,7 @@ final class Updater: NSObject, SPUUpdaterDelegate {
 
     private static func said(_ code: SUError?) -> String {
         switch code {
-        case .appcastParseError: // what a list without xenon's signature fails with
+        case .appcastParseError:  // what a list without xenon's signature fails with
             return Words.General.updateUnsigned
         case .appcastError, .downloadError:
             return Words.General.updateUnreachable

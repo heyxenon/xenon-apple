@@ -8,14 +8,14 @@ import CoreBluetooth
 final class Bell: NSObject {
     private static let service = CBUUID(string: "C7971390-1DA0-4F59-9690-138E1A4FACC4")
     private static let bellID = CBUUID(string: "369E7DCB-08B1-42DE-B212-8A8842BBE7BB")
-    private static let answerWait: TimeInterval = 10 // iOS gives a woken app about 10 s
+    private static let answerWait: TimeInterval = 10  // iOS gives a woken app about 10 s
 
     private let queue = DispatchQueue(label: "xenon-bell")
     private var manager: CBPeripheralManager?
     private var bell: CBMutableCharacteristic?
-    private var subscribed: Set<UUID> = [] // the iPhones listening now
-    private var waiting: [Data: DispatchSemaphore] = [:] // each ring's waiter, by the answer it waits for
-    private var unsent: Data? // a ring that found the send queue full, sent once it has room
+    private var subscribed: Set<UUID> = []  // the iPhones listening now
+    private var waiting: [Data: DispatchSemaphore] = [:]  // each ring's waiter, by the answer it waits for
+    private var unsent: Data?  // a ring that found the send queue full, sent once it has room
 
     // serve opens the bell once Bluetooth is on, asking for Bluetooth the first time.
     func serve() {

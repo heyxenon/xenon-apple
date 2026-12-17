@@ -16,7 +16,7 @@ struct KeyForm: View {
             ForEach(providers) { Text($0.name).tag(Optional($0.id)) }
         }
         .onChange(of: provider) { model = chosen?.models.first?.id }
-        .task { providers = await device.models().filter(\.needsKey) } // accounts have their own row
+        .task { providers = await device.models().filter(\.needsKey) }  // accounts have their own row
         if let models = chosen?.models {
             Picker(Words.Model.label, selection: $model) {
                 ForEach(models) { Text($0.name).tag(Optional($0.id)) }
@@ -44,7 +44,7 @@ struct KeyForm: View {
             key = ""
             picked()
         } catch {
-            failure = error.said // Go's reason, such as a key that doesn't work
+            failure = error.said  // Go's reason, such as a key that doesn't work
         }
     }
 }

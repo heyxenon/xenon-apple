@@ -28,7 +28,7 @@ final class Device: Host, @unchecked Sendable {
         var label = ""
         var kind = ""
         var platform = ""
-        var model = "" // the model it answers with, or "" when it can't answer
+        var model = ""  // the model it answers with, or "" when it can't answer
     }
 
     private struct Code: Decodable {
@@ -36,8 +36,8 @@ final class Device: Host, @unchecked Sendable {
     }
 
     var error: String?
-    var code: String? // to type on a device in the network, which adds this watch
-    var removed = false // the network stopped taking this watch's keys
+    var code: String?  // to type on a device in the network, which adds this watch
+    var removed = false  // the network stopped taking this watch's keys
     var name: String?
     var peers: [Peer] = []
     let chat = Chat()
@@ -53,7 +53,7 @@ final class Device: Host, @unchecked Sendable {
     init() {
         start()
         #if HEARS_FILES
-        talk.hearFiles { [unowned self] in thinkOn }
+            talk.hearFiles { [unowned self] in thinkOn }
         #endif
     }
 
@@ -161,14 +161,14 @@ extension Device {
             fetched = Fetched(status: UInt16((response as? HTTPURLResponse)?.statusCode ?? 0), body: data ?? Data())
             done.signal()
         }.resume()
-        done.wait() // the core calls it off its async threads, and waits for the answer
+        done.wait()  // the core calls it off its async threads, and waits for the answer
         return fetched
     }
 }
 
 // What the core said went wrong, in the person's language.
 func said(_ error: Error) -> String {
-    if case let WatchError.Failed(why) = error {
+    if case WatchError.Failed(let why) = error {
         return Word.say(why)
     }
     return error.localizedDescription

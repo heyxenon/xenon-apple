@@ -4,8 +4,8 @@ import AppKit
 // would, at 0..1 of the main display. Go calls it on its own thread, one input
 // at a time.
 final class Presser {
-    private static let nearby = 4.0 // points between two clicks that still make a double click
-    private static let unitsPerKeyEvent = 20 // the most a key event's unicode string carries
+    private static let nearby = 4.0  // points between two clicks that still make a double click
+    private static let unitsPerKeyEvent = 20  // the most a key event's unicode string carries
     private static let kinds: [(bit: UInt8, button: CGMouseButton, down: CGEventType, drag: CGEventType, up: CGEventType)] = [
         (1, .left, .leftMouseDown, .leftMouseDragged, .leftMouseUp),
         (2, .right, .rightMouseDown, .rightMouseDragged, .rightMouseUp),
@@ -21,7 +21,9 @@ final class Presser {
         "up": 126, "down": 125, "left": 123, "right": 124,
         "shift": 56, "ctrl": 59, "alt": 58, "cmd": 55,
     ]
-    private static let modifiers: [String: CGEventFlags] = ["shift": .maskShift, "ctrl": .maskControl, "alt": .maskAlternate, "cmd": .maskCommand]
+    private static let modifiers: [String: CGEventFlags] = [
+        "shift": .maskShift, "ctrl": .maskControl, "alt": .maskAlternate, "cmd": .maskCommand,
+    ]
 
     private struct Input: Decodable {
         let text: String?

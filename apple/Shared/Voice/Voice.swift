@@ -13,29 +13,29 @@ final class Voice {
     private(set) var onlyMine = UserDefaults.standard.object(forKey: "onlyMine") as? Bool ?? true
     private(set) var natural = UserDefaults.standard.bool(forKey: "natural")
     private(set) var talking = false
-    private(set) var speaking = false // until the person heard all xenon said, as Go says
-    private(set) var level: Float = 0 // how loud the mic is, 0 to 1, while open
+    private(set) var speaking = false  // until the person heard all xenon said, as Go says
+    private(set) var level: Float = 0  // how loud the mic is, 0 to 1, while open
     private(set) var teaching = false
-    private(set) var taught = false // xenon knows the person's voice, as Go says
-    private(set) var lesson = Lesson() // how far teaching xenon the person's voice is
-    var showsTeaching = false { // the teaching screen is up
+    private(set) var taught = false  // xenon knows the person's voice, as Go says
+    private(set) var lesson = Lesson()  // how far teaching xenon the person's voice is
+    var showsTeaching = false {  // the teaching screen is up
         didSet { if !showsTeaching { forgetTeachFirst() } }
     }
-    private(set) var words = "" // what the person is saying, as Go hears it
-    private(set) var notYou = false // the last wake or turn wasn't the person's voice
-    private(set) var line: String? // how hearing gets ready, or why xenon can't hear
-    private(set) var noNatural: String? // why the natural voice doesn't speak
+    private(set) var words = ""  // what the person is saying, as Go hears it
+    private(set) var notYou = false  // the last wake or turn wasn't the person's voice
+    private(set) var line: String?  // how hearing gets ready, or why xenon can't hear
+    private(set) var noNatural: String?  // why the natural voice doesn't speak
     @ObservationIgnored let sound = Sound()
-    @ObservationIgnored weak var chats: Chats? // the chat on screen is the one talking and a wake talk in
+    @ObservationIgnored weak var chats: Chats?  // the chat on screen is the one talking and a wake talk in
     @ObservationIgnored var xenon: BindXenon? {
         didSet { sound.heard = { [xenon] in xenon?.hear($0) } }
     }
     @ObservationIgnored private var away = false
     #if os(macOS)
-    @ObservationIgnored private var listening: NSObjectProtocol? // keeps App Nap from slowing the mic
+        @ObservationIgnored private var listening: NSObjectProtocol?  // keeps App Nap from slowing the mic
     #else
-    // "Talk to xenon", the App Shortcut, asks this way.
-    static let talkAsked = Notification.Name("xenon.talk")
+        // "Talk to xenon", the App Shortcut, asks this way.
+        static let talkAsked = Notification.Name("xenon.talk")
     #endif
 
     init() {
@@ -48,16 +48,16 @@ final class Voice {
         }
         sound.loudness = { [weak self] level in DispatchQueue.main.async { self?.level = level } }
         #if os(iOS)
-        let center = NotificationCenter.default
-        center.addObserver(forName: Self.talkAsked, object: nil, queue: .main) { [weak self] _ in self?.talk(true) }
-        center.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main) { [weak self] _ in
-            self?.away = true
-            self?.listen()
-        }
-        center.addObserver(forName: UIApplication.willEnterForegroundNotification, object: nil, queue: .main) { [weak self] _ in
-            self?.away = false
-            self?.listen()
-        }
+            let center = NotificationCenter.default
+            center.addObserver(forName: Self.talkAsked, object: nil, queue: .main) { [weak self] _ in self?.talk(true) }
+            center.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main) { [weak self] _ in
+                self?.away = true
+                self?.listen()
+            }
+            center.addObserver(forName: UIApplication.willEnterForegroundNotification, object: nil, queue: .main) { [weak self] _ in
+                self?.away = false
+                self?.listen()
+            }
         #endif
     }
 
@@ -115,7 +115,13 @@ final class Voice {
     }
 
     private func askTalk(_ on: Bool) {
-        call("talk", ["chat": chats?.open.id ?? "", "on": on], failed: { self.teachFirst($0); self.listen() }) { _ in self.talked(on) }
+        call(
+            "talk", ["chat": chats?.open.id ?? "", "on": on],
+            failed: {
+                self.teachFirst($0)
+                self.listen()
+            }
+        ) { _ in self.talked(on) }
     }
 
     // openTeaching shows the teaching screen from its start.
@@ -132,7 +138,7 @@ final class Voice {
             if on {
                 self.lesson = (try? JSONDecoder().decode(Lesson.self, from: Data(answer.utf8))) ?? Lesson()
                 self.notYou = false
-                self.line = nil // Go says again if hearing isn't ready
+                self.line = nil  // Go says again if hearing isn't ready
             }
             self.listen()
         }
@@ -143,8 +149,16 @@ final class Voice {
     // anyone's voice is answered, and whether xenon speaks in the natural
     // voice; each time, Go also starts the wake word over.
     private func tellHearing(asked: Bool = false, then: @escaping () -> Void = {}) {
-        let args: [String: Any] = ["wake": wake, "chat": chats?.open.id ?? "", "cancelsEcho": sound.cancelsEcho, "anyone": !onlyMine, "natural": natural]
-        call("hearing", args, failed: { self.teachFirst($0, asked: asked); then() }) { _ in
+        let args: [String: Any] = [
+            "wake": wake, "chat": chats?.open.id ?? "", "cancelsEcho": sound.cancelsEcho, "anyone": !onlyMine, "natural": natural,
+        ]
+        call(
+            "hearing", args,
+            failed: {
+                self.teachFirst($0, asked: asked)
+                then()
+            }
+        ) { _ in
             self.forgetTeachFirst()
             then()
         }
@@ -182,8 +196,8 @@ final class Voice {
         case "heard":
             words = json["words"] as? String ?? ""
             notYou = false
-            if !words.isEmpty { line = nil } // it hears again
-        case "not_owner": // dropped, so what it heard goes too
+            if !words.isEmpty { line = nil }  // it hears again
+        case "not_owner":  // dropped, so what it heard goes too
             words = ""
             notYou = true
         case "woke", "talk":
@@ -192,11 +206,11 @@ final class Voice {
                     chats?.show(chat)
                 }
                 #if os(macOS)
-                if topic == "woke" { AskPanel.show() }
+                    if topic == "woke" { AskPanel.show() }
                 #endif
             }
             talked(topic == "woke" || json["on"] as? Bool == true)
-            if let why = json["why"] as? String { line = Word.say(why) } // the turn heard didn't go
+            if let why = json["why"] as? String { line = Word.say(why) }  // the turn heard didn't go
         case "speaking":
             spoke(json["on"] as? Bool == true)
         case "owner":
@@ -204,14 +218,14 @@ final class Voice {
             guard teaching else { break }
             lesson.takes = json["takes"] as? Int ?? lesson.takes
             if lesson.done {
-                teaching = false // at once, so the hearing told next doesn't end it again
+                teaching = false  // at once, so the hearing told next doesn't end it again
                 line = nil
                 teach(false)
-                setWake(true) // so the person can try it at once
+                setWake(true)  // so the person can try it at once
             }
         case "taught":
             if let read = said(json["read"]) { lesson.lines.append(read) }
-            if let why = json["why"] { line = said(why) } // the take wasn't kept
+            if let why = json["why"] { line = said(why) }  // the take wasn't kept
         default:
             break
         }
@@ -238,9 +252,9 @@ final class Voice {
     // once the person allows it, and closes it after.
     private func listen() {
         #if os(iOS)
-        let wanted = talking || ((wake || teaching) && !away)
+            let wanted = talking || ((wake || teaching) && !away)
         #else
-        let wanted = wake || talking || teaching
+            let wanted = wake || talking || teaching
         #endif
         guard wanted else { return hear(false) }
         Task { @MainActor in
@@ -260,30 +274,30 @@ final class Voice {
         sound.listen(on)
         if !on { level = 0 }
         #if os(macOS)
-        if on, listening == nil {
-            listening = ProcessInfo.processInfo.beginActivity(options: .userInitiated, reason: Words.Voice.listeningForWake)
-        } else if !on, let activity = listening {
-            ProcessInfo.processInfo.endActivity(activity)
-            listening = nil
-        }
+            if on, listening == nil {
+                listening = ProcessInfo.processInfo.beginActivity(options: .userInitiated, reason: Words.Voice.listeningForWake)
+            } else if !on, let activity = listening {
+                ProcessInfo.processInfo.endActivity(activity)
+                listening = nil
+            }
         #endif
     }
 
     #if HEARS_FILES
-    // hearFile is for tests, as Android's HearFile, one ask a link:
-    // xenon://hear?talk=true turns talking on or off, as the mic button does;
-    // xenon://hear?path=Documents/hello.wav has xenon hear a 16 kHz WAV or
-    // .f32 file as if from the mic, at its pace. A path not from / is in the
-    // app's home.
-    func hearFile(_ url: URL) {
-        guard url.scheme == "xenon", url.host == "hear" else { return }
-        let asked = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
-        if let on = asked.first(where: { $0.name == "talk" })?.value {
-            talk(on == "true")
-        } else if let path = asked.first(where: { $0.name == "path" })?.value {
-            call("hear_file", ["path": path.hasPrefix("/") ? path : NSHomeDirectory() + "/" + path]) { _ in }
+        // hearFile is for tests, as Android's HearFile, one ask a link:
+        // xenon://hear?talk=true turns talking on or off, as the mic button does;
+        // xenon://hear?path=Documents/hello.wav has xenon hear a 16 kHz WAV or
+        // .f32 file as if from the mic, at its pace. A path not from / is in the
+        // app's home.
+        func hearFile(_ url: URL) {
+            guard url.scheme == "xenon", url.host == "hear" else { return }
+            let asked = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
+            if let on = asked.first(where: { $0.name == "talk" })?.value {
+                talk(on == "true")
+            } else if let path = asked.first(where: { $0.name == "path" })?.value {
+                call("hear_file", ["path": path.hasPrefix("/") ? path : NSHomeDirectory() + "/" + path]) { _ in }
+            }
         }
-    }
     #endif
 
     // said says a word Go sent inside an event.
@@ -294,7 +308,8 @@ final class Voice {
 
     // call runs a Go call off the main thread, then done on it with Go's
     // answer, or failed with Go's why.
-    private func call(_ name: String, _ args: [String: Any], failed: ((String) -> Void)? = nil, done: @escaping (_ answer: String) -> Void) {
+    private func call(_ name: String, _ args: [String: Any], failed: ((String) -> Void)? = nil, done: @escaping (_ answer: String) -> Void)
+    {
         let json = String(decoding: try! JSONSerialization.data(withJSONObject: args), as: UTF8.self)
         Thread { [xenon] in
             var error: NSError?
@@ -311,8 +326,8 @@ final class Voice {
 // then sentences read out, as Go's teach answered.
 struct Lesson: Decodable {
     var phrases = 0, sentences = 0
-    var takes = 0 // kept so far
-    var lines: [String] = [] // the sentences to read out, as Go names each
+    var takes = 0  // kept so far
+    var lines: [String] = []  // the sentences to read out, as Go names each
 
     var of: Int { phrases + sentences }
     var done: Bool { of > 0 && takes >= of }

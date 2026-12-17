@@ -5,7 +5,7 @@ import SwiftUI
 struct MainView: View {
     let device: Device
     #if os(iOS)
-    @State private var splashing = true // only at launch, since the view lives as long as the app
+        @State private var splashing = true  // only at launch, since the view lives as long as the app
     #endif
 
     var body: some View {
@@ -22,22 +22,26 @@ struct MainView: View {
         }
         .tint(Look.strong)
         .font(.look(.body))
-        .alert(device.question?.question.said ?? "", isPresented: Binding(get: { device.question != nil }, set: { _ in }), presenting: device.question) { question in
+        .alert(
+            device.question?.question.said ?? "", isPresented: Binding(get: { device.question != nil }, set: { _ in }),
+            presenting: device.question
+        ) { question in
             Button(Words.Common.cancel, role: .cancel) { device.answer(false, to: question.id) }
             Button(question.yes.said, role: .destructive) { device.answer(true, to: question.id) }
         }
         #if os(iOS)
-        .environment(\.splashing, splashing)
-        .overlayPreferenceValue(MarkSpot.self) { spot in
-            if splashing {
-                GeometryReader { proxy in
-                    Splash(target: spot.map { proxy[$0] }) { splashing = false }
+            .environment(\.splashing, splashing)
+            .overlayPreferenceValue(MarkSpot.self) { spot in
+                if splashing {
+                    GeometryReader { proxy in
+                        Splash(target: spot.map { proxy[$0] }) { splashing = false }
+                    }
                 }
             }
-        }
-        .fullScreenCover(isPresented: Binding(get: { device.remote != nil || device.watchEnded != nil }, set: { _ in device.close() })) {
-            WatchView(device: device)
-        }
+            .fullScreenCover(isPresented: Binding(get: { device.remote != nil || device.watchEnded != nil }, set: { _ in device.close() }))
+            {
+                WatchView(device: device)
+            }
         #endif
     }
 }
@@ -66,7 +70,7 @@ private struct Joined: View {
     @State private var page: Page?
     @State private var column = NavigationSplitViewColumn.detail
     #if os(iOS)
-    @Environment(\.horizontalSizeClass) private var sizeClass
+        @Environment(\.horizontalSizeClass) private var sizeClass
     #endif
 
     var body: some View {
@@ -87,9 +91,13 @@ private struct Joined: View {
             case .chat, nil:
                 // One case for both, so a new chat stays the same view once
                 // its first message gives it an ID.
-                ChatView(chats: device.chats, gate: device.gate, answerNeed: device.answerNeed, status: device.status?.said, needsModel: device.needsModel, shownName: device.shownName(of:), local: device.local, runModel: { start in Task { try? await device.runModel(start: start) } }, voice: device.voice) { page = .model }
-                    .navigationTitle(chatTitle)
-                    #if os(iOS)
+                ChatView(
+                    chats: device.chats, gate: device.gate, answerNeed: device.answerNeed, status: device.status?.said,
+                    needsModel: device.needsModel, shownName: device.shownName(of:), local: device.local,
+                    runModel: { start in Task { try? await device.runModel(start: start) } }, voice: device.voice
+                ) { page = .model }
+                .navigationTitle(chatTitle)
+                #if os(iOS)
                     .navigationBarTitleDisplayMode(.inline)
                     .toolbar {
                         // The sidebar's New chat is a screen away on iPhone,
@@ -100,7 +108,7 @@ private struct Joined: View {
                             }
                         }
                     }
-                    #endif
+                #endif
             }
         }
         .task {

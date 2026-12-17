@@ -28,7 +28,7 @@ struct VoiceLine: View {
         Group {
             if !voice.words.isEmpty {
                 Text(voice.words)
-                    .truncationMode(.head) // the newest words show
+                    .truncationMode(.head)  // the newest words show
             } else if let quiet {
                 Text(quiet)
                     .foregroundStyle(Look.quiet)

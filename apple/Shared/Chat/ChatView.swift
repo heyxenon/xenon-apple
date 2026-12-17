@@ -5,10 +5,10 @@ struct ChatView: View {
     let chats: Chats
     let gate: Gate
     let answerNeed: @MainActor (_ allow: Bool) -> Void
-    let status: String? // that nothing answers, or that the device thought on is offline
+    let status: String?  // that nothing answers, or that the device thought on is offline
     let needsModel: Bool
-    let shownName: (String) -> String // what people call a device, as Devices shows it
-    let local: Source? // the model on this device in use, while there is one
+    let shownName: (String) -> String  // what people call a device, as Devices shows it
+    let local: Source?  // the model on this device in use, while there is one
     let runModel: (_ start: Bool) -> Void
     let voice: Voice
     let chooseModel: () -> Void
@@ -44,8 +44,8 @@ struct ChatView: View {
                 .frame(maxWidth: .infinity)
                 .background(Look.canvas)
             }
-            .onChange(of: chat.id) { voice.inChat() } // a wake talks in the chat on screen
-            .onChange(of: chat.running) { if !chat.running { voice.forgetTeachFirst() } } // a turn answered
+            .onChange(of: chat.id) { voice.inChat() }  // a wake talks in the chat on screen
+            .onChange(of: chat.running) { if !chat.running { voice.forgetTeachFirst() } }  // a turn answered
     }
 
     @ViewBuilder private var content: some View {
@@ -136,11 +136,11 @@ struct NeedCardView: View {
 // and the voice line instead, until the person taps it to type.
 private struct Composer: View {
     @Bindable var chat: OpenChat
-    let needsModel: Bool // nothing answers, so nothing can be sent
+    let needsModel: Bool  // nothing answers, so nothing can be sent
     let voice: Voice
     let send: () -> Void
     @FocusState private var focused: Bool
-    @State private var writing = false // typing while talking
+    @State private var writing = false  // typing while talking
 
     var body: some View {
         HStack(alignment: .bottom, spacing: Look.Space.s) {
@@ -184,20 +184,22 @@ private struct Composer: View {
     }
 
     private var field: some View {
-        TextField(Words.Chat.askLabel, text: $chat.draft, prompt: Text(needsModel ? Words.Model.chooseWho : Words.Chat.ask), axis: .vertical)
-            .textFieldStyle(.plain)
-            .lineLimit(1...6)
-            .focused($focused)
-            .onSubmit {
-                if !needsModel {
-                    send()
-                }
+        TextField(
+            Words.Chat.askLabel, text: $chat.draft, prompt: Text(needsModel ? Words.Model.chooseWho : Words.Chat.ask), axis: .vertical
+        )
+        .textFieldStyle(.plain)
+        .lineLimit(1...6)
+        .focused($focused)
+        .onSubmit {
+            if !needsModel {
+                send()
             }
-            #if os(macOS)
+        }
+        #if os(macOS)
             // A window opened from the panel's Open in chat starts in the box.
             .defaultFocus($focused, true)
-            #endif
-            .padding(.vertical, Look.Space.xs)
+        #endif
+        .padding(.vertical, Look.Space.xs)
     }
 
     private var talkLine: some View {

@@ -5,16 +5,28 @@ import SwiftUI
 // and run on this device.
 struct AddSections: View {
     let device: Device
-    @Binding var adding: AddSheet.Way? // the way shown on its own, over the page
+    @Binding var adding: AddSheet.Way?  // the way shown on its own, over the page
 
     var body: some View {
         Section(Words.Model.addModel) {
             if let chatGPT {
                 SignInRow(device: device, account: chatGPT)
             }
-            ChoiceRow(icon: "key", title: Words.Model.useKey, detail: nil, mark: .none) { adding = .key } trailing: { RowChevron() }
-            ChoiceRow(icon: "key", title: Words.Model.useServer, detail: nil, mark: .none) { adding = .server } trailing: { RowChevron() }
-            ChoiceRow(icon: "download", title: Words.Model.download, detail: nil, mark: .none) { adding = .download } trailing: { RowChevron() }
+            ChoiceRow(icon: "key", title: Words.Model.useKey, detail: nil, mark: .none) {
+                adding = .key
+            } trailing: {
+                RowChevron()
+            }
+            ChoiceRow(icon: "key", title: Words.Model.useServer, detail: nil, mark: .none) {
+                adding = .server
+            } trailing: {
+                RowChevron()
+            }
+            ChoiceRow(icon: "download", title: Words.Model.download, detail: nil, mark: .none) {
+                adding = .download
+            } trailing: {
+                RowChevron()
+            }
         }
     }
 
@@ -68,7 +80,7 @@ struct AddSheet: View {
             }
         }
         #if os(macOS)
-        .frame(minWidth: 460, minHeight: 420)
+            .frame(minWidth: 460, minHeight: 420)
         #endif
     }
 }
@@ -83,9 +95,11 @@ private struct SignInRow: View {
     @State private var problem: String?
 
     var body: some View {
-        ChoiceRow(icon: "person", title: Words.Account.signInWith(account.name),
-                  detail: signingIn ? Words.Account.waitingFor(account.name) : problem,
-                  failed: !signingIn && problem != nil, mark: .none, action: signIn) {
+        ChoiceRow(
+            icon: "person", title: Words.Account.signInWith(account.name),
+            detail: signingIn ? Words.Account.waitingFor(account.name) : problem,
+            failed: !signingIn && problem != nil, mark: .none, action: signIn
+        ) {
             if signingIn {
                 ProgressView()
                     .controlSize(.small)

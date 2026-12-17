@@ -11,7 +11,8 @@ extension Device {
 
     // Go's "encode".
     func encode(_ asked: Encode) {
-        broadcast.ask(asked.on && asked.bitrate != nil ? .init(bitrate: asked.bitrate, size: asked.size) : .init(stop: Words.Share.nobodyWatching))
+        broadcast.ask(
+            asked.on && asked.bitrate != nil ? .init(bitrate: asked.bitrate, size: asked.size) : .init(stop: Words.Share.nobodyWatching))
     }
 
     // Go's "keyframe".

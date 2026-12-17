@@ -8,15 +8,15 @@ import ReplayKit
 // it Go, which sends the frames on.
 @Observable
 final class Broadcast {
-    private(set) var on = false // the extension is capturing
+    private(set) var on = false  // the extension is capturing
     @ObservationIgnored private var link: BroadcastLink?
     @ObservationIgnored private var listener: BroadcastLink?
-    @ObservationIgnored private var asked: BroadcastLink.Ask? // told again to an extension that starts later
+    @ObservationIgnored private var asked: BroadcastLink.Ask?  // told again to an extension that starts later
     @ObservationIgnored private let audio = AVAudioEngine()
     @ObservationIgnored private let silence = AVAudioPlayerNode()
     @ObservationIgnored private let picker = RPSystemBroadcastPickerView()
-    @ObservationIgnored private var picking = false // the sheet was asked for, and hasn't closed
-    @ObservationIgnored private var skipped = false // a sheet asked for while xenon wasn't in front
+    @ObservationIgnored private var picking = false  // the sheet was asked for, and hasn't closed
+    @ObservationIgnored private var skipped = false  // a sheet asked for while xenon wasn't in front
     // offering hears when the sheet starts and stops showing, for the keyboard to press Start Sharing.
     @ObservationIgnored var offering: (Bool) -> Void = { _ in }
 
@@ -32,10 +32,12 @@ final class Broadcast {
             stayAwake()
         }
         // The sheet runs outside xenon: it takes the front from xenon while it shows, and gives it back once it closes.
-        NotificationCenter.default.addObserver(forName: UIApplication.willResignActiveNotification, object: nil, queue: .main) { [weak self] _ in
+        NotificationCenter.default.addObserver(forName: UIApplication.willResignActiveNotification, object: nil, queue: .main) {
+            [weak self] _ in
             MainActor.assumeIsolated { self?.resignedActive() }
         }
-        NotificationCenter.default.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
+        NotificationCenter.default.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main) {
+            [weak self] _ in
             MainActor.assumeIsolated { self?.becameActive() }
         }
     }
@@ -147,7 +149,9 @@ final class Broadcast {
     private func stayAwake() {
         AudioSession.need(.alongside, true)
         let format = audio.mainMixerNode.outputFormat(forBus: 0)
-        guard let second = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(format.sampleRate)), (try? audio.start()) != nil else { return }
+        guard let second = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(format.sampleRate)),
+            (try? audio.start()) != nil
+        else { return }
         second.frameLength = second.frameCapacity
         silence.scheduleBuffer(second, at: nil, options: .loops)
         silence.play()

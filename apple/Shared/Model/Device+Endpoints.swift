@@ -4,7 +4,7 @@ import Foundation
 struct EndpointPreset: Decodable, Identifiable, Hashable {
     let name: String
     let url: String
-    let protocolName: String // "openai" or "anthropic"
+    let protocolName: String  // "openai" or "anthropic"
     var id: String { name }
 
     private enum CodingKeys: String, CodingKey {

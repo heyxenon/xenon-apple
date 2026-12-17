@@ -29,7 +29,7 @@ extension Device {
         if let problem = account.problem {
             throw ToolError(problem.said)
         }
-        knownModels = [] // the account's models join the list once it's signed in
+        knownModels = []  // the account's models join the list once it's signed in
         guard let first = await models().first(where: { $0.id == provider })?.models.first else {
             throw ToolError(Words.Account.signInFailed(account.name))
         }

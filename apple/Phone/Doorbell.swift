@@ -31,7 +31,7 @@ final class Doorbell: NSObject {
     }
 
     private var central: CBCentralManager?
-    private var doors: [UUID: CBPeripheral] = [:] // the doorbells nearby, connected or connecting
+    private var doors: [UUID: CBPeripheral] = [:]  // the doorbells nearby, connected or connecting
     private var subscribed: Set<UUID> = []
     // Doors whose link dropped before xenon subscribed, as one that also serves
     // an encrypted keyboard asks to pair: never connected to again, so the
@@ -46,7 +46,6 @@ final class Doorbell: NSObject {
         central = CBCentralManager(delegate: self, queue: nil, options: [CBCentralManagerOptionRestoreIdentifierKey: "doorbell"])
     }
 
-
     // rang heard "<number> <signature>" from door. A ring signed for this
     // iPhone with the secret of one of its doorbells, and later than that
     // doorbell's last, gets its signed answer: iOS woke xenon to hear it.
@@ -54,9 +53,10 @@ final class Doorbell: NSObject {
         let parts = String(decoding: value, as: UTF8.self).split(separator: " ").map(String.init)
         let kept = self.kept
         guard parts.count == 2, let number = Int64(parts[0]), let signature = bytes(hex: parts[1]),
-              let signer = kept.bells.first(where: { same(sign($0.value, "ring", kept.device, number), signature) }) else { return }
+            let signer = kept.bells.first(where: { same(sign($0.value, "ring", kept.device, number), signature) })
+        else { return }
         let last = "doorbellRang." + signer.key
-        guard number > Int64(UserDefaults.standard.integer(forKey: last)) else { return } // a ring heard again gets no answer
+        guard number > Int64(UserDefaults.standard.integer(forKey: last)) else { return }  // a ring heard again gets no answer
         UserDefaults.standard.set(number, forKey: last)
         door.writeValue(Data(hex(sign(signer.value, "answer", kept.device, number)).utf8), for: bell, type: .withResponse)
     }
@@ -83,7 +83,7 @@ final class Doorbell: NSObject {
         var at = hex.startIndex
         while at < hex.endIndex {
             let next = hex.index(at, offsetBy: 2)
-            guard let byte = UInt8(hex[at ..< next], radix: 16) else { return nil }
+            guard let byte = UInt8(hex[at..<next], radix: 16) else { return nil }
             data.append(byte)
             at = next
         }
@@ -116,7 +116,8 @@ extension Doorbell: CBCentralManagerDelegate, CBPeripheralDelegate {
 
     // Every doorbell nearby is listened to: rings that don't verify are
     // ignored, so a stranger's can't keep this network's out.
-    func centralManager(_ central: CBCentralManager, didDiscover peripheral: CBPeripheral, advertisementData: [String: Any], rssi: NSNumber) {
+    func centralManager(_ central: CBCentralManager, didDiscover peripheral: CBPeripheral, advertisementData: [String: Any], rssi: NSNumber)
+    {
         if !refused.contains(peripheral.identifier) {
             listen(to: peripheral, on: central)
         }
@@ -134,7 +135,7 @@ extension Doorbell: CBCentralManagerDelegate, CBPeripheralDelegate {
         case .disconnected:
             central.connect(door)
         default:
-            break // connecting
+            break  // connecting
         }
     }
 
