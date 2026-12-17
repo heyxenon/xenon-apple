@@ -5,7 +5,7 @@ on: workflow_dispatch
 
 jobs:
   build:
-    runs-on: macos-15
+    runs-on: macos-26
     steps:
       - uses: actions/checkout@v4
       # The deploy key reads core while it is private; without it the default token does.
@@ -23,7 +23,7 @@ jobs:
           cache-dependency-path: |
             core/libxenon/go.sum
             core/common/generate/go.sum
-      - run: brew install xcodegen
+      - run: xcodebuild -version && brew install xcodegen
       # The xcodebuild steps need only iOS and macOS, and fewer parallel Go
       # builds keep the runner within its memory.
       - name: Go library (llama-server is left out)
