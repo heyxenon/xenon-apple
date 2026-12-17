@@ -189,7 +189,7 @@ fn talk_config() -> &'static TalkTo {
 fn shipped() -> &'static Shipped {
     static SHIPPED: OnceLock<Shipped> = OnceLock::new();
     SHIPPED.get_or_init(|| {
-        jsonc_parser::parse_to_serde_value(include_str!("../../../shared/libxenon/xenon.jsonc"), &Default::default())
+        jsonc_parser::parse_to_serde_value(include_str!("../../../core/libxenon/xenon.jsonc"), &Default::default())
             .expect("xenon.jsonc has the network's settings")
     })
 }

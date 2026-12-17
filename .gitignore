@@ -1,0 +1,12 @@
+scope
+state/
+
+# Written by core/common/generate during the build.
+/apple/Shared/Design/Look.swift
+/apple/Shared/Assets.xcassets/Icons/
+/apple/Shared/Design/Words.swift
+/apple/Shared/Words.xcstrings
+/apple/Shared/AppShortcuts.xcstrings
+/apple/Shared/Assets.xcassets/AppIcon.appiconset/
+/apple/Shared/Fonts/
+/apple/Shared/Assets.xcassets/MenuBarIcon.imageset/

@@ -1,7 +1,7 @@
 import Foundation
 
 // Tool is one tool this app runs. Go describes it to the model, in
-// shared/libxenon/tools/catalogue/<size>/<name>.jsonc.
+// core/libxenon/tools/catalogue/<size>/<name>.jsonc.
 protocol Tool {
     var name: String { get }
 
