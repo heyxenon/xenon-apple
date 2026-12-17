@@ -8,15 +8,8 @@ jobs:
     runs-on: macos-26
     steps:
       - uses: actions/checkout@v7
-      # The deploy key reads core while it is private; without it the default token does.
-      - id: core
-        run: echo "sha=$(git rev-parse HEAD:core)" >> "$GITHUB_OUTPUT"
-      - uses: actions/checkout@v7
         with:
-          repository: heyxenon/xenon-core
-          ref: ${{ steps.core.outputs.sha }}
-          path: core
-          ssh-key: ${{ secrets.CORE_DEPLOY_KEY }}
+          submodules: true
       - uses: actions/setup-go@v7
         with:
           go-version-file: core/libxenon/go.mod
