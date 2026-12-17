@@ -23,14 +23,14 @@ targetTemplates:
   App:
     type: application
     sources: [Shared]
-    # common/generate rewrites only what changed, so Xcode recompiles only after a change in common/.
+    # core/common/generate rewrites only what changed, so Xcode recompiles only after a change in core/common/.
     preBuildScripts:
       - &generate
         name: Write the look, icons, words, logo and font
-        script: cd "$SRCROOT/../common/generate" && PATH="$PATH:/usr/local/go/bin:/opt/homebrew/bin" go run .
+        script: cd "$SRCROOT/../core/common/generate" && PATH="$PATH:/usr/local/go/bin:/opt/homebrew/bin" go run .
         basedOnDependencyAnalysis: false
     dependencies:
-      # Built by shared/libxenon/build.sh apple.
+      # Built by core/libxenon/build.sh apple.
       - framework: Vendor/Xenon.xcframework
         embed: false
       - sdk: libresolv.tbd
@@ -66,7 +66,7 @@ targets:
     sources:
       - Mac
       - Screen/Encoder.swift
-      # llama-server for local models and its libraries, from shared/libxenon/build.sh apple:
+      # llama-server for local models and its libraries, from core/libxenon/build.sh apple:
       # xenon runs it from the Frameworks folder.
       - path: Vendor/llama-macos
         optional: true
@@ -99,7 +99,7 @@ targets:
         ATSApplicationFontsPath: .
         NSBluetoothAlwaysUsageDescription: xenon on this Mac wakes xenon on your iPhone and types on it over Bluetooth when it needs the iPhone.
         # Sparkle checks once a day and downloads a newer xenon quietly; the list and
-        # the download are signed by the key in shared/libxenon/xenon.jsonc.
+        # the download are signed by the key in core/libxenon/xenon.jsonc.
         SUFeedURL: https://heyxenon.com/files/appcast.xml
         SUPublicEDKey: 8EHDWCTxX9nDFo8mreAirZA7c/5iIhDEEGrx5oJqc4Y=
         SURequireSignedFeed: true
@@ -137,9 +137,9 @@ targets:
     dependencies:
       - target: XenonBroadcast
       - target: XenonWatch
-      # llama-server for local models, run inside the app: shared/libxenon/build.sh apple.
+      # llama-server for local models, run inside the app: core/libxenon/build.sh apple.
       - framework: Vendor/llama.xcframework
-      # Hearing's libraries, which Go opens at run time: shared/libxenon/build.sh apple.
+      # Hearing's libraries, which Go opens at run time: core/libxenon/build.sh apple.
       - framework: Vendor/SherpaOnnxC.xcframework
         link: false
       - framework: Vendor/onnxruntime.xcframework
@@ -189,7 +189,7 @@ targets:
       - Shared/Voice/Sound.swift
       - Shared/FirstRun/Mark.swift
       - Shared/FirstRun/Splash.swift
-      # Written by common/generate on the first build.
+      # Written by core/common/generate on the first build.
       - { path: Shared/Design/Look.swift, optional: true }
       - { path: Shared/Design/Words.swift, optional: true }
       - { path: Shared/Words.xcstrings, optional: true }
@@ -230,7 +230,7 @@ targets:
     sources:
       - Broadcast
       - Screen
-      # Written by common/generate on the first build.
+      # Written by core/common/generate on the first build.
       - { path: Shared/Design/Words.swift, optional: true }
       - { path: Shared/Words.xcstrings, optional: true }
     preBuildScripts: [*generate]

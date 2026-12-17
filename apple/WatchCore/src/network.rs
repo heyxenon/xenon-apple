@@ -212,7 +212,7 @@ impl Net {
     }
 }
 
-/// A word from common/words/en.json as JSON, as Go's errors are, e.g.
+/// A word from core/common/words/en.json as JSON, as Go's errors are, e.g.
 /// word("chat.offline", &[("device", "mac")]).
 pub fn word(key: &str, args: &[(&str, &str)]) -> String {
     if args.is_empty() {

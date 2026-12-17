@@ -1,0 +1,4 @@
+[submodule "core"]
+	path = core
+	url = ../xenon-core.git
+	branch = main

@@ -2,7 +2,7 @@ import Foundation
 import Observation
 import Xenon
 
-// The shapes follow shared/libxenon/chats/README.md, keeping only the fields
+// The shapes follow core/libxenon/chats/README.md, keeping only the fields
 // the screens show.
 
 struct Chat: Decodable, Identifiable {

@@ -1,0 +1,33 @@
+name: apple
+
+# macOS runners cost ten times Linux ones, so this runs by hand.
+on: workflow_dispatch
+
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: core/libxenon/go.mod
+          cache-dependency-path: |
+            core/libxenon/go.sum
+            core/common/generate/go.sum
+      - run: brew install xcodegen
+      - name: Go library (llama-server is left out)
+        run: |
+          go install golang.org/x/mobile/cmd/gomobile@latest
+          gomobile init
+          cd core/libxenon
+          gomobile bind -target=ios,iossimulator,macos -tags=ts_omit_peerapiserver -o ../../apple/Vendor/Xenon.xcframework ./bind
+      - run: cd core/common/generate && go run .
+      - run: cd apple && xcodegen
+      - run: |
+          cd apple
+          for scheme in XenonMac XenonPhone; do
+            dest=$([ $scheme = XenonMac ] && echo 'generic/platform=macOS' || echo 'generic/platform=iOS')
+            xcodebuild -project Xenon.xcodeproj -scheme $scheme -configuration Release -destination "$dest" CODE_SIGNING_ALLOWED=NO build
+          done

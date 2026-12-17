@@ -1,7 +1,7 @@
 //! Talking to another device: the watch's mic goes to the device that
 //! answers, over their link, and what it hears, thinks and says comes back
 //! to be played here, as Go's talkto.Caller does. The wire is Go's
-//! (shared/libxenon/voice/talkto/wire.go), so any device answers unchanged.
+//! (core/libxenon/voice/talkto/wire.go), so any device answers unchanged.
 
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
