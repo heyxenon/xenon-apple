@@ -1,8 +1,8 @@
 name: checks
 
 on:
+  # Every pull request runs, docs too, since main requires these checks.
   pull_request:
-  # Public repos run free; main is checked too, which also keeps the badge true.
   push:
     branches: [main]
   workflow_dispatch:
