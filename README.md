@@ -1,8 +1,9 @@
+<!-- v0.1.0 is a prerelease, so /releases/latest/ 404s; switch the links to /releases/latest/ after the first full release. -->
 <div align="center">
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset=".github/media/mark.svg">
-  <img src=".github/media/mark-light.svg" width="96" alt="xenon">
+  <source media="(prefers-color-scheme: dark)" srcset=".github/media/header-dark.svg">
+  <img src=".github/media/header-light.svg" width="760" alt="xenon">
 </picture>
 
 # xenon for Apple
@@ -13,13 +14,17 @@
 
 </div>
 
-<br>
+On the Mac, xenon reads the screen and acts through accessibility, runs commands and Shortcuts, and can act as a Bluetooth keyboard for an iPhone. On the iPhone it answers chats, listens for "Hey xenon", handles reminders, calendar, contacts, Shortcuts and files, runs plugins and broadcasts its screen. iOS lets no app control other apps, so another device does that as the iPhone's paired Bluetooth keyboard. The watch carries its own network core, so you can ask from your wrist with the phone in another room.
 
-On the Mac it reads the screen and acts through accessibility; it can even type on an iPhone as its Bluetooth keyboard. The watch carries its own network core, so you can ask from your wrist with the phone in another room.
+## What it runs on
 
-## Get it
+| Device | Needs | Get it |
+|---|---|---|
+| Mac | macOS 15 | [xenon-mac.dmg](https://github.com/heyxenon/xenon-apple/releases/download/v0.1.0/xenon-mac.dmg), signed and notarized; updates itself with Sparkle |
+| iPhone | iOS 17 | build from source, with your own Apple developer team |
+| Apple Watch | watchOS 10 | build from source, with your own Apple developer team |
 
-The signed, notarized Mac app is on the [releases page](https://github.com/heyxenon/xenon-apple/releases) and at [heyxenon.com/download](https://heyxenon.com/download/). It updates itself with Sparkle. iPhone and Apple Watch build from source for now.
+There is no App Store or TestFlight listing yet. All builds are on the [releases page](https://github.com/heyxenon/xenon-apple/releases) and at [heyxenon.com/download](https://heyxenon.com/download/).
 
 ## Build
 
@@ -29,7 +34,7 @@ git clone --recurse-submodules https://github.com/heyxenon/xenon-apple.git
 
 `core/` is [xenon-core](https://github.com/heyxenon/xenon-core) as a submodule, pinned to the commit this app was built and tested with. After a pull, run `git submodule update` to follow it.
 
-Needs a Mac with Xcode, [XcodeGen](https://github.com/yonaskolb/XcodeGen), Go 1.27.3 or newer and gomobile. The apps target macOS 15, iOS 17 and watchOS 10.
+Needs a Mac with Xcode, [XcodeGen](https://github.com/yonaskolb/XcodeGen), Go 1.27.3 or newer and gomobile.
 
 ```sh
 core/libxenon/build.sh apple
@@ -45,16 +50,15 @@ Open `apple/Xenon.xcodeproj` and build `XenonMac` or `XenonPhone`. The watch app
 |---|---|
 | [`apple/Mac/`](apple/Mac), [`apple/Phone/`](apple/Phone) | the Mac and iPhone apps |
 | [`apple/Shared/`](apple/Shared) | what they share: screens, chat, tools |
-| [`apple/Watch/`](apple/Watch), [`apple/WatchCore/`](apple/WatchCore) | the watch app and its network core, in Rust |
+| [`apple/Broadcast/`](apple/Broadcast), [`apple/Screen/`](apple/Screen) | the iPhone's screen broadcast extension and its encoder |
+| [`apple/Watch/`](apple/Watch), [`apple/WatchCore/`](apple/WatchCore) | the watch app and its network core, in Rust, since Go can't build for watchOS |
 | [`core/`](https://github.com/heyxenon/xenon-core) | the shared Go library, words, icons and look |
 
 The look, icons, words, logo and font are generated from `core/common/` during the build. Edit them there.
 
-Part of [xenon](https://github.com/heyxenon/heyxenon), with [core](https://github.com/heyxenon/xenon-core), [Android](https://github.com/heyxenon/xenon-android) and [desktop](https://github.com/heyxenon/xenon-desktop).
-
 ## Contributing
 
-Pull requests are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md). Report vulnerabilities privately, as in [SECURITY.md](SECURITY.md).
+Pull requests are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md). Build both `XenonMac` and `XenonPhone` before one. Report vulnerabilities privately, as in [SECURITY.md](https://github.com/heyxenon/.github/blob/main/SECURITY.md).
 
 ## Licence
 
