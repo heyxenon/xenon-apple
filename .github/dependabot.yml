@@ -1,15 +1,8 @@
-# Monthly and grouped, so updates come as a few pull requests, not dozens.
+# The core submodule is bumped by renovate. Monthly and grouped, so updates come as a few pull requests, not dozens.
 version: 2
 updates:
   - package-ecosystem: cargo
     directory: /apple/WatchCore
-    schedule:
-      interval: monthly
-    groups:
-      all:
-        patterns: ["*"]
-  - package-ecosystem: gitsubmodule
-    directory: /
     schedule:
       interval: monthly
     groups:
