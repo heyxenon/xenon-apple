@@ -16,6 +16,8 @@ trap 'rm -rf "$tmp"' EXIT
 export WATCHOS_DEPLOYMENT_TARGET=$WATCHOS
 # aws-lc's assembly assumes 64-bit pointers, which arm64_32 doesn't have.
 export CFLAGS_arm64_32_apple_watchos=-DOPENSSL_NO_ASM
+# Panic messages carry source paths; this keeps the builder's home out of them.
+export RUSTFLAGS="--remap-path-prefix=$HOME=~"
 
 for target in $DEVICES $SIMULATOR; do
 	cargo build --release --lib -Zbuild-std=std,panic_abort --target "$target"

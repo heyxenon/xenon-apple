@@ -1,21 +1,30 @@
 import SwiftUI
 
-// The version, and on the Mac its updates; the iPhone updates from the App Store.
+// The version, on the Mac its updates, and the licences; the iPhone updates from the App Store.
 struct GeneralPage: View {
     var body: some View {
-        Form {
-            Section {
-                Label(Words.General.version(Bundle.main.shortVersion), image: "info")
-                #if os(macOS)
-                    if Updater.enabled {
-                        UpdateRows()
+        NavigationStack {
+            Form {
+                Section {
+                    Label(Words.General.version(Bundle.main.shortVersion), image: "info")
+                    #if os(macOS)
+                        if Updater.enabled {
+                            UpdateRows()
+                        }
+                    #endif
+                }
+                Section {
+                    NavigationLink {
+                        LicencesPage()
+                    } label: {
+                        Label(Words.General.licences, image: "document")
                     }
-                #endif
+                }
             }
+            .formStyle(.grouped)
+            .readableWidth()
+            .navigationTitle(Words.General.title)
         }
-        .formStyle(.grouped)
-        .readableWidth()
-        .navigationTitle(Words.General.title)
     }
 }
 
