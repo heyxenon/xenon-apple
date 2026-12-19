@@ -82,10 +82,13 @@ extension Access {
     var asked: String { needs == Words.Access.needs ? title : needs }
 }
 
-func showNotification(_ content: UNNotificationContent, as id: String) async {
+// It answers false when notifications are off for xenon, which the OS asks
+// the person about the first time.
+@discardableResult
+func showNotification(_ content: UNNotificationContent, as id: String) async -> Bool {
     let center = UNUserNotificationCenter.current()
-    guard (try? await center.requestAuthorization(options: [.alert])) == true else { return }
-    try? await center.add(UNNotificationRequest(identifier: id, content: content, trigger: nil))
+    guard (try? await center.requestAuthorization(options: [.alert])) == true else { return false }
+    return (try? await center.add(UNNotificationRequest(identifier: id, content: content, trigger: nil))) != nil
 }
 
 @MainActor

@@ -127,6 +127,15 @@ final class Device: NSObject, BindHostProtocol {
     static let folder = URL.applicationSupportDirectory.appending(
         path: Bundle.main.object(forInfoDictionaryKey: "CFBundleExecutable") as! String)
 
+    // Where files sent here arrive, outside Go's folder, which leaving the
+    // network deletes: Downloads on the Mac, as AirDrop, and on the iPhone
+    // xenon's own folder, which the Files app shows.
+    #if os(macOS)
+        static let received = URL.downloadsDirectory
+    #else
+        static let received = URL.documentsDirectory
+    #endif
+
     // A device that already thinks finished first run before it existed.
     override init() {
         welcomed = UserDefaults.standard.bool(forKey: "welcomed") || UserDefaults.standard.string(forKey: "provider") != nil
@@ -162,6 +171,7 @@ final class Device: NSObject, BindHostProtocol {
     private func start() {
         var settings: [String: Any] = [
             "dir": Device.folder.appending(path: "network").path,
+            "files": Device.received.path,
             "hostname": hostname,
             "label": label,
             "kind": thisDeviceKind,
@@ -404,7 +414,7 @@ final class Device: NSObject, BindHostProtocol {
         }
     #endif
 
-    // Go also asks "granted" and "ask" this way, though they aren't tools.
+    // Go also asks "granted", "ask" and "notify" this way, though they aren't tools.
     // Cancelling the call's task stops it.
     private func runTool(_ body: Data) {
         guard let call = try? JSONSerialization.jsonObject(with: body) as? [String: Any],
@@ -418,6 +428,9 @@ final class Device: NSObject, BindHostProtocol {
                     answer["result"] = try gate.granted((call["arguments"] as? [String: Any])?["accesses"] as? [String] ?? [])
                 } else if name == "ask" {
                     answer["result"] = try await ask(body)
+                } else if name == "notify" {
+                    let notice = try JSONDecoder().decode(NotifyCall.self, from: body).arguments
+                    answer["result"] = ["posted": await show(notice)]
                 } else {
                     answer["result"] = try await Tools.run(name, call["arguments"] as? [String: Any] ?? [:], gate: gate)
                 }
@@ -504,8 +517,6 @@ final class Device: NSObject, BindHostProtocol {
             case "plugins":
                 plugins = (try? JSONDecoder().decode([Plugin].self, from: body)) ?? plugins
                 pluginsTold += 1
-            case "notify":
-                if let notice = try? JSONDecoder().decode(Notice.self, from: body) { Task { await show(notice) } }
             case "status":  // {} while all is well
                 status = try? JSONDecoder().decode(Word.self, from: body)
             case "state":
@@ -585,6 +596,10 @@ private struct NeedAnswer: Encodable {
 
 private struct AskCall: Decodable {
     let arguments: Question
+}
+
+private struct NotifyCall: Decodable {
+    let arguments: Notice
 }
 
 private struct WatchOpened: Decodable {
