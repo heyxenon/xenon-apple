@@ -266,6 +266,13 @@ final class Device: NSObject, BindHostProtocol {
         _ = try await Task.detached { try xenon.call("leave", args: args) }.value
     }
 
+    // Deletes the network for good: every device of it and the person's
+    // account. Go then says "removed", which starts afresh to sign in.
+    @MainActor
+    func deleteAccount() async throws {
+        try await xenon?.runInBackground("network.delete")
+    }
+
     // Takes another device off the network for good, such as a lost phone.
     func remove(_ peer: Peer) {
         call("devices.remove", ["device": peer.name])
@@ -516,8 +523,10 @@ final class Device: NSObject, BindHostProtocol {
             case "up":
                 Task { @MainActor in signInPage.close() }  // the network's sign-in is done
                 link = nil
-                name = (try? JSONSerialization.jsonObject(with: body) as? [String: Any])?["Name"] as? String
+                let up = try? JSONSerialization.jsonObject(with: body) as? [String: Any]
+                name = up?["Name"] as? String
                 chats.thisDevice = name ?? ""
+                chats.account = (up?["Account"] as? [String: Any])?["Email"] as? String ?? ""
                 voice.joined()
             case "peers":
                 peers = (try? JSONDecoder().decode([Peer].self, from: body)) ?? []

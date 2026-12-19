@@ -50,6 +50,9 @@ struct DevicesPage: View {
             }
             ControlsThis(device: device)
             LeaveNetwork(alone: peers.isEmpty, leave: device.leave)
+            #if os(iOS)
+                DeleteAccount(delete: device.deleteAccount)
+            #endif
         }
         .formStyle(.grouped)
         .readableWidth()
@@ -237,6 +240,56 @@ private struct LeaveNetwork: View {
                 refused = true
             }
             leaving = false
+        }
+    }
+}
+
+// Asks first, as it takes every device off the network and deletes its chats.
+private struct DeleteAccount: View {
+    let delete: () async throws -> Void
+    @State private var asking = false
+    @State private var deleting = false
+    @State private var failure: String?
+
+    var body: some View {
+        Section {
+            Button(role: .destructive) {
+                asking = true
+            } label: {
+                if deleting {
+                    HStack(spacing: Look.Space.s) {
+                        ProgressView()
+                            .controlSize(.small)
+                        Text(Words.Leave.deleting)
+                    }
+                } else {
+                    Text(Words.Leave.delete)
+                }
+            }
+            .disabled(deleting)
+        } footer: {
+            if let failure {
+                Label(failure, image: "warning")
+                    .foregroundStyle(Look.fail)
+            }
+        }
+        .confirmationDialog(Words.Leave.deleteAsk, isPresented: $asking, titleVisibility: .visible) {
+            Button(Words.Common.delete, role: .destructive, action: go)
+        } message: {
+            Text(Words.Leave.deleteAbout)
+        }
+    }
+
+    private func go() {
+        deleting = true
+        Task {
+            do {
+                try await delete()
+                failure = nil
+            } catch {
+                failure = error.said
+            }
+            deleting = false
         }
     }
 }

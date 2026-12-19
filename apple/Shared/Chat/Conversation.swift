@@ -15,7 +15,7 @@ struct Conversation: View {
                     case .said(_, let text):
                         Said(text: text)
                     case .reply(_, let text):
-                        Reply(text: text)
+                        Reply(text: text, chat: chat)
                     case .work(_, let items):
                         WorkRow(items: items)
                     case .stopped:
@@ -189,6 +189,8 @@ private struct Said: View {
 
 private struct Reply: View {
     let text: String
+    let chat: OpenChat
+    @State private var reporting = false
 
     var body: some View {
         let shown = replyText(text)
@@ -196,6 +198,84 @@ private struct Reply: View {
             .textSelection(.enabled)
             .frame(maxWidth: .infinity, alignment: .leading)
             .accessibilityLabel(Words.Chat.xenonSaid(String(shown.characters)))
+            #if os(iOS)
+                // The menu takes the place of the copy menu that selection shows.
+                .contextMenu {
+                    Button(Words.Common.copy) { UIPasteboard.general.string = String(shown.characters) }
+                    Button(Words.Chat.report) { reporting = true }
+                }
+                .sheet(isPresented: $reporting) {
+                    ReportSheet(answer: String(shown.characters), chat: chat)
+                }
+            #endif
+    }
+}
+
+// Reporting an answer stays in the app and names the account sending it: the
+// note goes with the answer when the person presses Send.
+private struct ReportSheet: View {
+    let answer: String
+    let chat: OpenChat
+    @State private var note = ""
+    @State private var sending = false
+    @State private var sent = false
+    @State private var failure: String?
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    if !chat.account.isEmpty {
+                        Text(Words.Chat.reportFrom(chat.account))
+                            .font(.look(.headline))
+                    }
+                    TextField(Words.Chat.reportNote, text: $note, axis: .vertical)
+                        .lineLimit(3...8)
+                } footer: {
+                    Text(Words.Chat.reportAbout)
+                }
+                Section {
+                    Text(answer)
+                        .foregroundStyle(Look.quiet)
+                        .lineLimit(6)
+                }
+                if sent {
+                    Text(Words.Chat.reportSent)
+                }
+                if let failure {
+                    Label(failure, image: "warning")
+                        .foregroundStyle(Look.fail)
+                }
+            }
+            .formStyle(.grouped)
+            .navigationTitle(Words.Chat.report)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button(sent ? Words.Common.done : Words.Common.cancel) { dismiss() }
+                }
+                if !sent {
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button(Words.Chat.send, action: go)
+                            .disabled(sending)
+                    }
+                }
+            }
+        }
+    }
+
+    private func go() {
+        sending = true
+        Task {
+            do {
+                try await chat.report(answer, note: note)
+                sent = true
+                failure = nil
+            } catch {
+                failure = Words.Chat.sendFailed(error.said)
+            }
+            sending = false
+        }
     }
 }
 
@@ -241,7 +321,7 @@ private struct Answering: View {
                 WorkRow(items: [.thought(chat.thinking)])
             }
             if !chat.reply.isEmpty {
-                Reply(text: chat.reply)
+                Reply(text: chat.reply, chat: chat)
             }
             HStack(spacing: Look.Space.s) {
                 ProgressView()
