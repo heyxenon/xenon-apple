@@ -37,7 +37,7 @@ jobs:
           go install golang.org/x/mobile/cmd/gomobile@v0.0.0-20261210021432-8278c22f72ca
           gomobile init
           cd core/libxenon
-          gomobile bind -target=macos/arm64 -tags=ts_omit_peerapiserver -o ../../apple/Vendor/Xenon.xcframework ./bind
+          gomobile bind -target=macos/arm64 -trimpath -tags=ts_omit_peerapiserver -o ../../apple/Vendor/Xenon.xcframework ./bind
       - run: cd core/common/generate && go run .
       - run: cd apple && xcodegen
       # The iPhone and watch apps link llama, speech and the watch core, which are
