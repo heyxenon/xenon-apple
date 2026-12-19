@@ -536,7 +536,11 @@ final class Device: NSObject, BindHostProtocol {
             case "state":
                 state = (try? JSONDecoder().decode(State.self, from: body)) ?? State()
             case "control":
+                let before = control
                 control = (try? JSONDecoder().decode(ControlView.self, from: body)) ?? ControlView()
+                #if os(iOS)
+                    Task { @MainActor in showTyping(was: before) }
+                #endif
             case "watchOpened":  // Go watches it already
                 if let opened = try? JSONDecoder().decode(WatchOpened.self, from: body) { open(opened.device, control: opened.control) }
             case "watchers":

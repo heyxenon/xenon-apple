@@ -9,11 +9,13 @@ struct Plugin: Decodable, Identifiable, Equatable {
     let about: String
     let when: [When]
     let tools: [String]?
+    let code: String?
     let prompt: String?
     let on: Bool
     let ran: String?
     let problem: String?
     let next: String?  // when its next schedule comes, while it is on
+    let review: String?  // stands for what the review before On shows; Go turns it on only if unchanged
     var id: String { name }
 
     // One thing that sets it off: a schedule, at, or what it is on, as

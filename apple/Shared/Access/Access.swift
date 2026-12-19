@@ -134,11 +134,28 @@
                 _ = try? await CNContactStore().requestAccess(for: .contacts)
             case .location where locations.authorizationStatus == .notDetermined:
                 locations.requestWhenInUseAuthorization()
-            case .locationAlways where locations.authorizationStatus == .notDetermined:
-                locations.requestAlwaysAuthorization()
+            #if STORE
+                // The App Store wants While Using asked first, and Always only when a place trigger needs it.
+                case .locationAlways where locations.authorizationStatus == .notDetermined:
+                    locations.requestWhenInUseAuthorization()
+                case .locationAlways where locations.authorizationStatus == .authorizedWhenInUse && !askedAlways:
+                    askedAlways = true
+                    locations.requestAlwaysAuthorization()
+            #else
+                case .locationAlways where locations.authorizationStatus == .notDetermined:
+                    locations.requestAlwaysAuthorization()
+            #endif
             default:
                 await UIApplication.shared.open(URL(string: UIApplication.openSettingsURLString)!)
             }
         }
     }
+
+    #if STORE
+        // iOS offers the change to Always only once, so after that Settings is the way.
+        private var askedAlways: Bool {
+            get { UserDefaults.standard.bool(forKey: "askedLocationAlways") }
+            set { UserDefaults.standard.set(newValue, forKey: "askedLocationAlways") }
+        }
+    #endif
 #endif

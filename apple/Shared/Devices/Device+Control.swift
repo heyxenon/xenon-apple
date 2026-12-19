@@ -75,7 +75,7 @@ extension Device {
         said = nil
     }
 
-    // Ends the control of this device by the one pressing on it now.
+    // Ends all control of this device, including every keyboard typing on it.
     func stopControl() {
         call("stopControl", [String: String]())
     }

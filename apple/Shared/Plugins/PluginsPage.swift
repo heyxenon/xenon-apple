@@ -1,9 +1,10 @@
 import SwiftUI
 
 // A plugin on a device: "" is this one, as Go's calls take it.
-struct PluginRef: Hashable {
+struct PluginRef: Hashable, Identifiable {
     let place: String
     let name: String
+    var id: Self { self }
 }
 
 // The programs xenon wrote to run on each device, under Pause all, a row
@@ -13,6 +14,7 @@ struct PluginsPage: View {
     let device: Device
     @State private var everywhere: Everywhere?
     @State private var failure: String?
+    @State private var reviewing: PluginRef?
 
     var body: some View {
         NavigationStack {
@@ -48,12 +50,21 @@ struct PluginsPage: View {
             .readableWidth()
             .navigationTitle(Words.Plugins.title)
             .navigationDestination(for: PluginRef.self) { ref in
-                if let plugin = devices.first(where: { place($0) == ref.place })?.plugins.first(where: { $0.name == ref.name }) {
-                    PluginPage(device: device, plugin: plugin, place: ref.place, paused: paused)
+                if let plugin = plugin(ref) {
+                    PluginPage(device: device, plugin: plugin, place: ref.place, paused: paused, reload: reload)
                 }
             }
         }
         .task(id: device.pluginsTold) { await reload() }
+        .sheet(item: $reviewing) { ref in
+            if let plugin = plugin(ref) {
+                PluginReview(plugin: plugin) { act { try await device.turn(plugin, on: true, device: ref.place) } }
+            }
+        }
+    }
+
+    private func plugin(_ ref: PluginRef) -> Plugin? {
+        devices.first { place($0) == ref.place }?.plugins.first { $0.name == ref.name }
     }
 
     // This device's calls take no device.
@@ -74,7 +85,11 @@ struct PluginsPage: View {
             NavigationLink(value: PluginRef(place: place, name: plugin.name)) {
                 PluginRow(plugin: plugin, summary: summary(plugin, here: place.isEmpty), fix: plugin.fix(here: place.isEmpty) != nil) {
                     on in
-                    act { try await device.turn(plugin, on: on, device: place) }
+                    if on && reviewsBeforeOn {
+                        reviewing = PluginRef(place: place, name: plugin.name)
+                    } else {
+                        act { try await device.turn(plugin, on: on, device: place) }
+                    }
                 }
             }
         }
@@ -118,12 +133,13 @@ struct PluginsPage: View {
         }
     }
 
-    // Go's "plugins" event shows the change, on whichever device.
+    // Read again after a change, so a switch shows it without waiting for Go's "plugins" event.
     private func act(_ action: @escaping () async throws -> Void) {
         Task {
             do {
                 try await action()
                 failure = nil
+                await reload()
             } catch {
                 failure = error.said
             }

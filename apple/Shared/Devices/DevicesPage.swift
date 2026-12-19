@@ -103,37 +103,56 @@ private struct PeerRow: View {
     let peer: Device.Peer
     @State private var asking = false
 
+    // A long name or large text moves the buttons under the name, so neither
+    // squeezes the other into breaking mid-word.
     var body: some View {
-        HStack(spacing: Look.Space.m) {
+        ViewThatFits(in: .horizontal) {
             HStack(spacing: Look.Space.m) {
-                DeviceBadge(icon: peer.icon, online: peer.online)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(peer.shownName)
-                    Group {
-                        if xenonClosed {
-                            Text(Words.Control.openXenon)
-                        } else if peer.online {
-                            Text(Words.Devices.statusOnline)
-                        } else {
-                            Text(Words.Devices.statusOffline)
-                        }
-                    }
-                    .font(.look(.caption))
-                    .foregroundStyle(Look.quiet)
-                }
+                label
+                Spacer(minLength: Look.Space.s)
+                actions
             }
-            .accessibilityElement(children: .combine)
-            Spacer(minLength: Look.Space.s)
-            PeerActions(device: device, peer: peer)
-            Button(Words.Common.remove, role: .destructive) { asking = true }
-                .buttonStyle(.bordered)
-                .controlSize(.small)
+            VStack(alignment: .leading, spacing: Look.Space.s) {
+                label
+                actions
+            }
         }
         .confirmationDialog(Words.Devices.removeAsk(peer.shownName), isPresented: $asking, titleVisibility: .visible) {
             Button(Words.Common.remove, role: .destructive) { device.remove(peer) }
         } message: {
             Text(Words.Devices.removeAbout)
         }
+    }
+
+    private var label: some View {
+        HStack(spacing: Look.Space.m) {
+            DeviceBadge(icon: peer.icon, online: peer.online)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(peer.shownName)
+                Group {
+                    if xenonClosed {
+                        Text(Words.Control.openXenon)
+                    } else if peer.online {
+                        Text(Words.Devices.statusOnline)
+                    } else {
+                        Text(Words.Devices.statusOffline)
+                    }
+                }
+                .font(.look(.caption))
+                .foregroundStyle(Look.quiet)
+            }
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    private var actions: some View {
+        HStack(spacing: Look.Space.s) {
+            PeerActions(device: device, peer: peer)
+            Button(Words.Common.remove, role: .destructive) { asking = true }
+                .buttonStyle(.bordered)
+                .controlSize(.small)
+        }
+        .fixedSize()
     }
 
     // An online device whose xenon isn't open tells nothing about itself.

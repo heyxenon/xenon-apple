@@ -9,6 +9,8 @@ configs:
   Debug: debug
   Release: release
   Test: release
+  # The App Store's iPhone and watch apps: README.md#the-store-build.
+  Store: release
 packages:
   Valet:
     url: https://github.com/square/Valet
@@ -33,8 +35,8 @@ targetTemplates:
         script: cd "$SRCROOT/../core/common/generate" && PATH="$PATH:/usr/local/go/bin:/opt/homebrew/bin" go run .
         basedOnDependencyAnalysis: false
     dependencies:
-      # Built by core/libxenon/build.sh apple.
-      - framework: Vendor/Xenon.xcframework
+      # Built by core/libxenon/build.sh apple; the store build's is in Vendor/store.
+      - framework: $(XENON_GO)/Xenon.xcframework
         embed: false
       - sdk: libresolv.tbd
       - package: Valet
@@ -46,6 +48,7 @@ targetTemplates:
     settings:
       base:
         KEYCHAIN_GROUP: dev.xenon
+        XENON_GO: Vendor
       configs:
         # Debug and Test builds hear recordings for tests: Voice.hearFile.
         Debug: { SWIFT_ACTIVE_COMPILATION_CONDITIONS: $(inherited) HEARS_FILES }
@@ -63,6 +66,8 @@ targetTemplates:
         # The Shortcuts app calls back to xenon://shortcut/… with a shortcut's text; Debug and Test builds hear recordings from xenon://hear.
         CFBundleURLTypes:
           - CFBundleURLSchemes: [xenon]
+        # The network's WireGuard runs in xenon's own code, besides the system's TLS.
+        ITSAppUsesNonExemptEncryption: true
 targets:
   XenonMac:
     platform: macOS
@@ -138,9 +143,10 @@ targets:
   XenonPhone:
     platform: iOS
     templates: [App]
-    sources: [Phone, Screen/BroadcastLink.swift]
+    sources: [Phone, Screen/BroadcastLink.swift, Live/Typing.swift]
     dependencies:
       - target: XenonBroadcast
+      - target: XenonLive
       - target: XenonWatch
       # llama-server for local models, run inside the app: core/libxenon/build.sh apple.
       - framework: Vendor/llama.xcframework
@@ -156,6 +162,8 @@ targets:
         # more address space to map the model file into.
         com.apple.developer.kernel.increased-memory-limit: true
         com.apple.developer.kernel.extended-virtual-addressing: true
+        # The notice that another device is typing here breaks through Focus.
+        com.apple.developer.usernotifications.time-sensitive: true
     info:
       properties:
         UILaunchScreen: {}
@@ -168,6 +176,7 @@ targets:
         # audio keeps xenon running while talking goes on behind Home, for the picture in the corner over other apps,
         # and while it shows this screen; bluetooth-central has iOS wake it when another device rings its doorbell.
         UIBackgroundModes: [audio, bluetooth-central]
+        NSSupportsLiveActivities: true # while another device types on this iPhone
         NSBluetoothAlwaysUsageDescription: Your other devices wake xenon here over Bluetooth when one needs this iPhone.
         NSCalendarsFullAccessUsageDescription: xenon reads and adds events when you ask.
         NSRemindersFullAccessUsageDescription: xenon reads and adds reminders when you ask.
@@ -177,13 +186,16 @@ targets:
         # Files sent to the iPhone arrive in Documents, which the Files app shows as xenon.
         UIFileSharingEnabled: true
         LSSupportsOpeningDocumentsInPlace: true
-        ITSAppUsesNonExemptEncryption: false # only the standard encryption of TLS and WireGuard
     settings:
       base:
         PRODUCT_NAME: xenon
         APP_DISPLAY_NAME: xenon
         PRODUCT_MODULE_NAME: XenonApp
         PRODUCT_BUNDLE_IDENTIFIER: dev.xenon.ios # dev.xenon.phone belongs to another Apple team
+      configs:
+        Store:
+          SWIFT_ACTIVE_COMPILATION_CONDITIONS: $(inherited) STORE
+          XENON_GO: Vendor/store
   # The Apple Watch's app, the iPhone app's companion. Go can't build for
   # watchOS, so it runs a small Rust core of its own; build-watch-core.sh
   # builds it into Vendor.
@@ -224,6 +236,7 @@ targets:
         WKRunsIndependentlyOfCompanionApp: true # it joins the network itself
         NSMicrophoneUsageDescription: xenon sends what you say to the device that answers you.
         UIBackgroundModes: [audio] # a talk goes on with the wrist down, while the audio session is active
+        ITSAppUsesNonExemptEncryption: true # the watch's own core runs WireGuard
     settings:
       base:
         PRODUCT_NAME: XenonWatch
@@ -231,6 +244,30 @@ targets:
       configs:
         # Debug builds hear recordings for tests: Talk.hearFiles.
         Debug: { SWIFT_ACTIVE_COMPILATION_CONDITIONS: $(inherited) HEARS_FILES }
+  # Draws the Live Activity that says another device is typing on this
+  # iPhone, with Stop, outside xenon.
+  XenonLive:
+    type: app-extension
+    platform: iOS
+    sources:
+      - Live
+      # Written by core/common/generate on the first build.
+      - { path: Shared/Design/Words.swift, optional: true }
+      - { path: Shared/Words.xcstrings, optional: true }
+    preBuildScripts: [*generate]
+    info:
+      path: build/Info-XenonLive.plist
+      properties:
+        CFBundleDisplayName: xenon
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    settings:
+      base:
+        PRODUCT_NAME: XenonLive
+        PRODUCT_BUNDLE_IDENTIFIER: dev.xenon.ios.live
+        SWIFT_ACTIVE_COMPILATION_CONDITIONS: $(inherited) WIDGET
   # Captures this iPhone's screen once the person starts it, as iOS allows only
   # a broadcast extension to, and hands the frames to the app.
   XenonBroadcast:

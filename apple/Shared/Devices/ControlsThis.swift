@@ -14,7 +14,7 @@ struct ControlsThis: View {
                     KeyboardRow(row: row, name: device.shownName(of: row.device), busy: busyThroughThis(device.shownName(of: row.busy)))
                 }
                 if showsHelp {
-                    Text(Words.Control.pairHelp)
+                    Text(pairHelp)
                         .foregroundStyle(Look.quiet)
                 }
             } header: {
@@ -44,10 +44,16 @@ private struct KeyboardRow: View {
 // whether to say how to pair, which only an iPhone needs.
 #if os(macOS)
     private let showsHelp = false
+    private let pairHelp = ""
     private let controlsThis = Words.Control.controlsThisMac
     private func busyThroughThis(_ device: String) -> String { Words.Control.busyThroughMac(device) }
 #else
     private let showsHelp = true
+    #if STORE
+        private let pairHelp = Words.Control.pairKeyboardHelp
+    #else
+        private let pairHelp = Words.Control.pairHelp
+    #endif
     private let controlsThis = Words.Control.controlsThisIphone
     private func busyThroughThis(_ device: String) -> String { Words.Control.busyThroughIphone(device) }
 #endif

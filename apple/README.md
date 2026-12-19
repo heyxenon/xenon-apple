@@ -30,3 +30,14 @@ Release Mac builds update themselves with [Sparkle](https://sparkle-project.org)
 xenon accepts only a signed appcast; the release tool writes and signs it, and signs each build. To build a release, set the build number the appcast compares: `CURRENT_PROJECT_VERSION=$(( $(git log -1 --format=%ct) / 60 ))`. See [update](https://github.com/heyxenon/xenon-core/blob/main/libxenon/internal/update/README.md).
 
 iOS lets xenon tap the iPhone's screen only through another of your devices acting as a Bluetooth keyboard, which you pair once in the iPhone's Bluetooth settings. See [control](https://github.com/heyxenon/xenon-core/blob/main/libxenon/control/README.md).
+
+## The store build
+
+The `Store` configuration builds the iPhone and watch apps for the App Store from the same code. Its Swift condition `STORE` changes only how a few things are set up: a plugin turns on only after the person has seen its code or prompt, what sets it off and every tool it may use; location asks While Using first and Always only for a place trigger; and the pairing help leaves out AssistiveTouch. It links the Go library built with xenon-core's `store` tag, which never acts on its own device, from `Vendor/store`:
+
+```sh
+core/libxenon/build.sh apple-store
+xcodebuild -project apple/Xenon.xcodeproj -scheme XenonPhone -configuration Store -destination generic/platform=iOS
+```
+
+The Mac isn't in the store, as the store's sandbox rules out reading and pressing on the screen. It stays a notarized Developer ID app.

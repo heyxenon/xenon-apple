@@ -30,6 +30,7 @@ struct MainView: View {
             Button(question.yes.said, role: .destructive) { device.answer(true, to: question.id) }
         }
         #if os(iOS)
+            .safeAreaInset(edge: .top, spacing: 0) { ControlledBanner(device: device) }
             .environment(\.splashing, splashing)
             .overlayPreferenceValue(MarkSpot.self) { spot in
                 if splashing {
