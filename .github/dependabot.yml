@@ -1,8 +1,12 @@
-# The core submodule is bumped by renovate. WatchCore's crates are left out: they come from a patched
-# tailscale-rs that fetch-tailscale-rs.sh downloads at build time, which Dependabot cannot resolve.
-# Monthly and grouped, so updates come as a few pull requests, not dozens.
+# The core submodule is checked daily so the app never runs far behind core. WatchCore's crates are left out:
+# they come from a patched tailscale-rs that fetch-tailscale-rs.sh downloads at build time, which Dependabot
+# cannot resolve. Other updates are monthly and grouped, so they come as a few pull requests, not dozens.
 version: 2
 updates:
+  - package-ecosystem: gitsubmodule
+    directory: /
+    schedule:
+      interval: daily
   - package-ecosystem: github-actions
     directory: /
     schedule:
