@@ -109,7 +109,7 @@ targets:
         SUAutomaticallyUpdate: $(SELF_UPDATE)
     settings:
       base:
-        PRODUCT_NAME: Xenon
+        PRODUCT_NAME: xenon
         APP_DISPLAY_NAME: xenon
         PRODUCT_MODULE_NAME: XenonApp
         PRODUCT_BUNDLE_IDENTIFIER: dev.xenon.mac
@@ -121,12 +121,12 @@ targets:
         # opening xenon:// reaches them and not the installed xenon, and their
         # permission grants and device stay apart.
         Debug:
-          PRODUCT_NAME: Xenon Debug
+          PRODUCT_NAME: xenon debug
           APP_DISPLAY_NAME: xenon debug
           PRODUCT_BUNDLE_IDENTIFIER: dev.xenon.mac.debug
           KEYCHAIN_GROUP: dev.xenon.debug
         Test:
-          PRODUCT_NAME: Xenon Test
+          PRODUCT_NAME: xenon test
           APP_DISPLAY_NAME: xenon test
           PRODUCT_BUNDLE_IDENTIFIER: dev.xenon.mac.test
           KEYCHAIN_GROUP: dev.xenon.test
@@ -172,7 +172,7 @@ targets:
         ITSAppUsesNonExemptEncryption: false # only the standard encryption of TLS and WireGuard
     settings:
       base:
-        PRODUCT_NAME: Xenon
+        PRODUCT_NAME: xenon
         APP_DISPLAY_NAME: xenon
         PRODUCT_MODULE_NAME: XenonApp
         PRODUCT_BUNDLE_IDENTIFIER: dev.xenon.ios # dev.xenon.phone belongs to another Apple team
