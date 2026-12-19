@@ -11,6 +11,7 @@
 **[xenon](https://github.com/heyxenon/heyxenon) on Mac, iPhone and Apple Watch.**
 
 [![licence: AGPL-3.0](https://img.shields.io/badge/licence-AGPL--3.0-3366e6)](LICENSE)
+[![openssf scorecard](https://img.shields.io/ossf-scorecard/github.com/heyxenon/xenon-apple)](https://scorecard.dev/viewer/?uri=github.com/heyxenon/xenon-apple)
 
 </div>
 
