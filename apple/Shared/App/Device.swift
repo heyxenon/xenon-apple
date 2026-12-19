@@ -127,6 +127,19 @@ final class Device: NSObject, BindHostProtocol {
     static let folder = URL.applicationSupportDirectory.appending(
         path: Bundle.main.object(forInfoDictionaryKey: "CFBundleExecutable") as! String)
 
+    // Chats and the network state stay on this phone: made here, so they are
+    // marked before Go writes into the folder, and the mark covers what is in it.
+    // Not on the Mac: it has no iCloud backup, and Time Machine is the person's own disk.
+    private func keepOutOfBackups() {
+        #if os(iOS)
+            var folder = Device.folder
+            try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            var excluded = URLResourceValues()
+            excluded.isExcludedFromBackup = true
+            try? folder.setResourceValues(excluded)
+        #endif
+    }
+
     // Where files sent here arrive, outside Go's folder, which leaving the
     // network deletes: Downloads on the Mac, as AirDrop, and on the iPhone
     // xenon's own folder, which the Files app shows.
@@ -169,6 +182,7 @@ final class Device: NSObject, BindHostProtocol {
     }
 
     private func start() {
+        keepOutOfBackups()
         var settings: [String: Any] = [
             "dir": Device.folder.appending(path: "network").path,
             "files": Device.received.path,
