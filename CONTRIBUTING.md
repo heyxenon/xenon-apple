@@ -19,8 +19,8 @@ Build as in the [README](README.md#build), and build both `XenonMac` and `XenonP
 - Add a test for logic of ours that nothing else checks. Skip tests of thin wrappers or of library behaviour.
 - Prefer a maintained library to new code of your own.
 
-By contributing you agree to follow the [code of conduct](CODE_OF_CONDUCT.md).
+By contributing you agree to follow the [code of conduct](https://github.com/heyxenon/.github/blob/main/CODE_OF_CONDUCT.md).
 
 ## Licence
 
-By sending a pull request you agree that your contribution is licensed under the [AGPL-3.0](LICENSE), and that the xenon maintainers may also license it under other terms.
+By sending a pull request you agree that your contribution is licensed under the [AGPL-3.0](LICENSE), and you sign the [contributor licence agreement](https://github.com/heyxenon/heyxenon/blob/main/CLA.md) once, by a comment the CLA bot asks for. You keep your copyright.
