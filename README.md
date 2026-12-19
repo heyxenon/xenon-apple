@@ -3,7 +3,7 @@
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset=".github/media/header-dark.svg">
-  <img src=".github/media/header-light.svg" width="361" alt="xenon">
+  <img src=".github/media/header-light.svg" width="720" alt="xenon for Mac, iPhone and Apple Watch">
 </picture>
 
 # xenon for Apple
