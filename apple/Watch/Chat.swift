@@ -52,6 +52,9 @@ final class Chat {
         guard let event = try? JSONDecoder().decode(Event.self, from: body), event.chat == id else { return }
         switch topic {
         case "step":
+            if event.replyWasThought == true {
+                reply = ""
+            }
             reply += (event.parts ?? []).filter { $0.thought != true }.map(\.text).joined()
         case "reply":
             reply = event.text ?? reply
@@ -69,6 +72,7 @@ final class Chat {
         let state: String?  // a turn's
         let error: String?  // a failed turn's
         let parts: [Part]?  // a step's
+        let replyWasThought: Bool?  // a step's, when what came before it was a note beside a tool call
         let text: String?  // a reply's
     }
 

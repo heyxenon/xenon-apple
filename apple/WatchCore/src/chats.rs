@@ -50,6 +50,8 @@ pub struct News {
 #[derive(Deserialize)]
 struct Summary {
     chat: String,
+    #[serde(default)]
+    last: String, // the ID of its last event
 }
 
 /// What the device runs of the chat, as Go's chats.Status.
@@ -80,6 +82,8 @@ struct Part {
     text: String,
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     thought: bool,
+    #[serde(rename = "functionCall", skip_serializing)]
+    function_call: Option<serde_json::Value>,
 }
 
 /// A stored event of a chat, as the device that runs it lists them.
@@ -104,6 +108,8 @@ struct Asked {
     message: String,              // the last message the watch sent
     answering: bool,              // the turn that answers the message began and hasn't ended
     since: Option<DateTime<Utc>>, // the last event the app has the reply of
+    last: String,                 // the ID of the last event its turn stored
+    reply_was_thought: bool,      // the turn stored an event since its last step
 }
 
 #[derive(Default)]
@@ -167,11 +173,14 @@ impl Chats {
     /// Takes news of a chat from caller: the app hears how the turn that
     /// answers the watch's message is, and its reply once it ends.
     pub fn hear(&self, net: &Arc<Net>, caller: &str, news: News) {
-        let chat = news.summary.chat;
+        let (chat, last) = (news.summary.chat, news.summary.last);
         let Some(asked) = self.asked_of(&chat, caller) else { return };
         let status = news.status;
         let waiting = status.queue.iter().any(|m| m.id == asked.message);
         let running = status.turn == "running";
+        if asked.answering && running && last != asked.last {
+            self.update(&chat, |a| (a.last, a.reply_was_thought) = (last, true));
+        }
         // The link keeps news in order, so the message's turn is the first to run once it left the queue.
         if waiting || status.turn.is_empty() || running == asked.answering {
             return; // news of the turn before it, or nothing new
@@ -196,8 +205,13 @@ impl Chats {
             return;
         }
         let parts: Vec<Part> = step.parts.into_iter().filter(|p| !p.text.is_empty()).collect();
-        net.host
-            .event("step".into(), serde_json::json!({ "chat": step.chat, "parts": parts }).to_string());
+        let mut told = serde_json::json!({ "chat": &step.chat, "parts": parts });
+        if asked.reply_was_thought {
+            // The model worked on after what it wrote before, so that was a note beside a tool call, not its reply.
+            told["replyWasThought"] = true.into();
+            self.update(&step.chat, |a| a.reply_was_thought = false);
+        }
+        net.host.event("step".into(), told.to_string());
     }
 
     /// Tells the app the reply runner wrote in chat after the watch's last
@@ -230,10 +244,12 @@ impl Chats {
     }
 }
 
-/// The text xenon wrote after the last of the person's messages in events,
-/// without its thoughts.
+/// The text xenon wrote after the last of the person's messages and its
+/// last tool call in events, without its thoughts: text written with or
+/// before a call is a note of the model at work.
 fn reply(events: &[Event]) -> String {
-    let start = events.iter().rposition(|e| e.author == "user").map_or(0, |i| i + 1);
+    let calls = |e: &Event| e.content.iter().flat_map(|c| &c.parts).any(|p| p.function_call.is_some());
+    let start = events.iter().rposition(|e| e.author == "user" || calls(e)).map_or(0, |i| i + 1);
     let text: Vec<&str> = events[start..]
         .iter()
         .filter(|e| e.author == "xenon")
@@ -261,18 +277,18 @@ mod tests {
     use super::*;
 
     #[test]
-    fn the_reply_is_what_xenon_wrote_after_the_last_message() {
+    fn the_reply_is_what_xenon_wrote_after_the_last_message_and_tool_call() {
         let events: Vec<Event> = serde_json::from_str(
             r#"[
             {"author":"xenon","timestamp":"2026-11-28T10:00:00Z","content":{"parts":[{"text":"an earlier reply"}]}},
             {"author":"user","timestamp":"2026-11-28T10:01:00Z","content":{"parts":[{"text":"what time is it?"}]}},
             {"author":"xenon","timestamp":"2026-11-28T10:01:01Z","content":{"parts":[{"text":"Let me look.","thought":true},{"text":"Checking."}]}},
-            {"author":"xenon","timestamp":"2026-11-28T10:01:02Z","content":{"parts":[{"functionCall":{"name":"local_time","args":{}}}]}},
+            {"author":"xenon","timestamp":"2026-11-28T10:01:02Z","content":{"parts":[{"text":"Refs changed."},{"functionCall":{"name":"local_time","args":{}}}]}},
             {"author":"xenon","timestamp":"2026-11-28T10:01:03Z","content":{"parts":[{"text":"It's ten."}]}}
             ]"#,
         )
         .unwrap();
-        assert_eq!(reply(&events), "Checking.\n\nIt's ten.");
+        assert_eq!(reply(&events), "It's ten.");
         assert_eq!(reply(&[]), "");
     }
 

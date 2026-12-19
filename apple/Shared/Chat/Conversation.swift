@@ -91,6 +91,13 @@ private enum Row: Identifiable {
         case .said(let id, _), .reply(let id, _), .work(let id, _), .stopped(let id): id
         }
     }
+
+    var isSaid: Bool {
+        if case .said = self {
+            return true
+        }
+        return false
+    }
 }
 
 // A thought of xenon's, or a tool it called.
@@ -123,6 +130,9 @@ private func rows(of entries: [Entry]) -> [Row] {
         for (index, part) in entry.parts.enumerated() {
             let id = "\(entry.id)-\(index)"
             if let item = WorkItem(part) {
+                if item.isTool {
+                    replyWasThought(&rows)
+                }
                 if case .work(let first, let earlier) = rows.last {
                     rows[rows.count - 1] = .work(id: first, items: earlier + [item])
                 } else {
@@ -137,6 +147,28 @@ private func rows(of entries: [Entry]) -> [Row] {
         }
     }
     return rows
+}
+
+// Text written before a tool call is the model at work, not its reply: it
+// folds into the turn's steps.
+private func replyWasThought(_ rows: inout [Row]) {
+    let start = (rows.lastIndex(where: \.isSaid) ?? -1) + 1
+    var items: [WorkItem] = []
+    var wrote = false
+    for row in rows[start...] {
+        switch row {
+        case .reply(_, let text):
+            items.append(.thought(text))
+            wrote = true
+        case .work(_, let earlier):
+            items += earlier
+        case .said, .stopped:
+            break
+        }
+    }
+    if wrote {
+        rows.replaceSubrange(start..., with: [.work(id: rows[start].id, items: items)])
+    }
 }
 
 private struct Said: View {
