@@ -229,6 +229,7 @@ targets:
         WKRunsIndependentlyOfCompanionApp: true # it joins the network itself
         NSMicrophoneUsageDescription: xenon sends what you say to the device that answers you.
         UIBackgroundModes: [audio] # a talk goes on with the wrist down, while the audio session is active
+        ITSAppUsesNonExemptEncryption: false # only the standard encryption of TLS and WireGuard
     settings:
       base:
         PRODUCT_NAME: XenonWatch

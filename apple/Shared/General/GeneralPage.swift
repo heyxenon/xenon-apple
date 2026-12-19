@@ -10,6 +10,10 @@ struct GeneralPage: View {
                     if Updater.enabled {
                         UpdateRows()
                     }
+                #else
+                    Link(destination: URL(string: "https://heyxenon.com/privacy/")!) {
+                        Label(Words.General.privacy, image: "lock")
+                    }
                 #endif
             }
         }

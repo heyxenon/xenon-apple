@@ -157,6 +157,7 @@ private struct Said: View {
 
 private struct Reply: View {
     let text: String
+    @Environment(\.openURL) private var openURL
 
     var body: some View {
         let shown = replyText(text)
@@ -164,6 +165,27 @@ private struct Reply: View {
             .textSelection(.enabled)
             .frame(maxWidth: .infinity, alignment: .leading)
             .accessibilityLabel(Words.Chat.xenonSaid(String(shown.characters)))
+            #if os(iOS)
+                // The menu takes the place of the copy menu that selection shows.
+                .contextMenu {
+                    Button(Words.Common.copy) { UIPasteboard.general.string = String(shown.characters) }
+                    Button(Words.Chat.report) { report(String(shown.characters)) }
+                }
+            #endif
+    }
+
+    // A bad answer goes to xenon's makers by mail, which the person sends.
+    private func report(_ answer: String) {
+        var mail = URLComponents()
+        mail.scheme = "mailto"
+        mail.path = "contact.us@heyxenon.com"
+        mail.queryItems = [
+            URLQueryItem(name: "subject", value: Words.Chat.reportSubject),
+            URLQueryItem(name: "body", value: Words.Chat.reportBody(String(answer.prefix(1500)))),  // a mail link stays short
+        ]
+        if let url = mail.url {
+            openURL(url)
+        }
     }
 }
 
