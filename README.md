@@ -12,6 +12,7 @@
 
 [![licence: AGPL-3.0](https://img.shields.io/badge/licence-AGPL--3.0-3366e6)](LICENSE)
 [![openssf scorecard](https://img.shields.io/ossf-scorecard/github.com/heyxenon/xenon-apple)](https://scorecard.dev/viewer/?uri=github.com/heyxenon/xenon-apple)
+[![openssf best practices](https://www.bestpractices.dev/projects/18392/badge)](https://www.bestpractices.dev/projects/18392)
 
 </div>
 
