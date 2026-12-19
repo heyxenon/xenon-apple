@@ -14,8 +14,7 @@
                 throw ToolError(word: "tools.missing", ["name": "command"])
             }
             let files = FileManager.default
-            // Go keeps the xenon folder in the network folder the app gives it.
-            let folder = Device.folder.appending(path: "network/xenon")
+            let folder = Device.received
             try files.createDirectory(at: folder, withIntermediateDirectories: true)
             let log = files.temporaryDirectory.appending(path: UUID().uuidString)
             defer { try? files.removeItem(at: log) }

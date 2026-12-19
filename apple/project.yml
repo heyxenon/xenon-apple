@@ -98,6 +98,7 @@ targets:
         NSLocationAlwaysAndWhenInUseUsageDescription: xenon runs your plugins as this Mac arrives at or leaves a place.
         ATSApplicationFontsPath: .
         NSBluetoothAlwaysUsageDescription: xenon on this Mac wakes xenon on your iPhone and types on it over Bluetooth when it needs the iPhone.
+        NSDownloadsFolderUsageDescription: xenon saves the files your other devices send to this Mac in Downloads.
         # Sparkle checks once a day and downloads a newer xenon quietly; the list and
         # the download are signed by the key in core/libxenon/xenon.jsonc.
         SUFeedURL: https://heyxenon.com/files/appcast.xml
@@ -169,6 +170,9 @@ targets:
         NSContactsUsageDescription: xenon finds people when you ask.
         NSLocationWhenInUseUsageDescription: xenon tells you where you are when you ask.
         NSLocationAlwaysAndWhenInUseUsageDescription: xenon tells you where you are when you ask, and runs your plugins as you arrive at or leave a place.
+        # Files sent to the iPhone arrive in Documents, which the Files app shows as xenon.
+        UIFileSharingEnabled: true
+        LSSupportsOpeningDocumentsInPlace: true
         ITSAppUsesNonExemptEncryption: false # only the standard encryption of TLS and WireGuard
     settings:
       base:

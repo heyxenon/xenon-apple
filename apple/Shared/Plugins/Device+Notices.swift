@@ -39,7 +39,7 @@ private func isNotice(_ notification: UNNotification) -> Bool {
 
 extension Device {
     @MainActor
-    func show(_ notice: Notice) async {
+    func show(_ notice: Notice) async -> Bool {
         let content = UNMutableNotificationContent()
         content.title = Word.say(notice.title)
         content.body = Word.say(notice.text)
@@ -47,7 +47,7 @@ extension Device {
         content.categoryIdentifier = notice.id
         setCategory(
             UNNotificationCategory(identifier: notice.id, actions: actions(notice), intentIdentifiers: [], options: .customDismissAction))
-        await showNotification(content, as: notice.id)
+        return await showNotification(content, as: notice.id)
     }
 
     // Tapping the notice itself only opens xenon; any answer, or closing it,
