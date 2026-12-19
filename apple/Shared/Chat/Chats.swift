@@ -66,9 +66,6 @@ final class Chats {
         didSet { open.xenon = xenon }
     }
     @ObservationIgnored var thisDevice = ""
-    // Each chat's last message that failed to send, a new chat's under "",
-    // resent with the same ID so no device answers it twice.
-    @ObservationIgnored private var unsent: [String: Queued] = [:]
     // A chats event is newer than a list read under way.
     @ObservationIgnored private var listHeard = false
 
@@ -97,31 +94,23 @@ final class Chats {
         Task { await chat.load() }
     }
 
-    // Starts the chat if it's new, and reports whether the text went.
-    @MainActor
-    @discardableResult
-    func send(_ text: String) async -> Bool {
-        let chat = open
-        let key = chat.id
-        var message = Queued(id: UUID().uuidString, text: text, from: thisDevice)
-        if let earlier = unsent[key], earlier.text == text {
-            message = earlier
-        }
-        let sent = await chat.send(message)
-        unsent[key] = sent ? nil : message
-        return sent
-    }
-
-    // The box empties at once and gets the text back if it didn't go.
+    // Starts the chat if it's new. The box empties at once and gets the text
+    // back if it didn't go, keeping its ID unless more was typed meanwhile.
     @MainActor
     func sendDraft() async {
         let chat = open
         let text = chat.draft.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty, chat.sending == nil else { return }
+        let id = chat.draftID
         chat.draft = ""
-        let sent = await send(text)
+        let sent = await chat.send(Queued(id: id, text: text, from: thisDevice))
         if !sent {
-            chat.draft = chat.draft.isEmpty ? text : text + "\n" + chat.draft
+            if chat.draft.isEmpty {
+                chat.draft = text
+                chat.draftID = id
+            } else {
+                chat.draft = text + "\n" + chat.draft
+            }
         }
     }
 
@@ -180,7 +169,12 @@ final class OpenChat {
     // stores it.
     private(set) var thinking = ""
     private(set) var reply = ""
-    var draft = ""
+    // Edited, the draft is a new message; kept as it was, sending it again
+    // after a failed send never gets it answered twice.
+    var draft = "" {
+        didSet { if draft != oldValue { draftID = UUID().uuidString } }
+    }
+    @ObservationIgnored var draftID = UUID().uuidString
     private(set) var loading: Bool
     // The message on its way; send can take about 20 seconds when another
     // device runs the chat.
