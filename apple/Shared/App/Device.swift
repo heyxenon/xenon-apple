@@ -242,6 +242,13 @@ final class Device: NSObject, BindHostProtocol {
         _ = try await Task.detached { try xenon.call("leave", args: args) }.value
     }
 
+    // Deletes the network for good: every device of it and the person's
+    // account. Go then says "removed", which starts afresh to sign in.
+    @MainActor
+    func deleteAccount() async throws {
+        try await xenon?.runInBackground("network.delete")
+    }
+
     // Takes another device off the network for good, such as a lost phone.
     func remove(_ peer: Peer) {
         call("devices.remove", ["device": peer.name])

@@ -38,6 +38,11 @@ struct ChatView: View {
                     Composer(chat: chat, needsModel: needsModel, voice: voice) {
                         Task { await chats.sendDraft() }
                     }
+                    #if os(iOS)
+                        Text(Words.Chat.fromAi)
+                            .font(.look(.caption))
+                            .foregroundStyle(Look.quiet)
+                    #endif
                 }
                 .frame(maxWidth: 760)
                 .padding(Look.Space.m)
