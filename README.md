@@ -23,6 +23,8 @@ On the Mac, xenon reads the screen and acts through accessibility, runs commands
 | Device | Needs | Get it |
 |---|---|---|
 | Mac | macOS 15 | [xenon-mac.dmg](https://github.com/heyxenon/xenon-apple/releases/download/v0.1.0/xenon-mac.dmg), signed and notarized; updates itself with Sparkle |
+
+From v0.2.0 on, every download has a signature file beside it. To check one, see [Verify a download](https://github.com/heyxenon/heyxenon/blob/main/docs/RELEASING.md#verify-a-download).
 | iPhone | iOS 17 | build from source, with your own Apple developer team |
 | Apple Watch | watchOS 10 | build from source, with your own Apple developer team |
 
