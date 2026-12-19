@@ -25,18 +25,18 @@ jobs:
             core/libxenon/go.sum
             core/common/generate/go.sum
       - run: xcodebuild -version && brew install xcodegen
-      # The xcodebuild steps need only iOS and macOS, and fewer parallel Go
-      # builds keep the runner within its memory.
+      # Only the Mac app is built here, so only its arm64 library, one package at a
+      # time: gomobile drops GOFLAGS, and each AI SDK package takes ~3 GB to compile.
       - name: Go library (llama-server is left out)
         env:
-          GOFLAGS: -p=2
+          GOMAXPROCS: 1
         run: |
           go install golang.org/x/mobile/cmd/gomobile@latest
           gomobile init
           cd core/libxenon
-          gomobile bind -target=ios,macos -tags=ts_omit_peerapiserver -o ../../apple/Vendor/Xenon.xcframework ./bind
+          gomobile bind -target=macos/arm64 -tags=ts_omit_peerapiserver -o ../../apple/Vendor/Xenon.xcframework ./bind
       - run: cd core/common/generate && go run .
       - run: cd apple && xcodegen
       # The iPhone and watch apps link llama, speech and the watch core, which are
       # long native builds made on our own Macs; the Mac app compiles all shared code.
-      - run: cd apple && xcodebuild -project Xenon.xcodeproj -scheme XenonMac -configuration Release -destination 'generic/platform=macOS' CODE_SIGNING_ALLOWED=NO build
+      - run: cd apple && xcodebuild -project Xenon.xcodeproj -scheme XenonMac -configuration Release -destination 'generic/platform=macOS' ARCHS=arm64 CODE_SIGNING_ALLOWED=NO build
