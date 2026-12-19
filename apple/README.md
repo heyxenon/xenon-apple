@@ -26,3 +26,14 @@ Then open `Xenon.xcodeproj`. It targets macOS 15, iOS 17 and watchOS 10.
 The release Mac build updates itself with [Sparkle](https://sparkle-project.org); Debug and Test builds don't. It checks `https://heyxenon.com/files/appcast.xml` daily, downloads a newer build quietly and installs it on quit or from General's Restart to update. The release tool writes the appcast and signs it as well as each build, and xenon takes only a signed appcast. Build a release with `CURRENT_PROJECT_VERSION=$(( $(git log -1 --format=%ct) / 60 ))`, the build number the appcast compares; see [update](../core/libxenon/internal/update/README.md).
 
 iOS lets xenon press on the phone only through a Bluetooth keyboard of another device, which the person pairs in Settings. See [control](../core/libxenon/control/README.md).
+
+## The store build
+
+The `Store` configuration builds the iPhone and watch apps for the App Store from the same code. Its Swift condition `STORE` leaves out what the store doesn't allow: plugins written by xenon, with their place triggers and Shortcuts action, asking for location all the time, and the iPhone's AssistiveTouch help. It links the Go library built with xenon-core's `store` tag, which leaves the matching tools out, from `Vendor/store`:
+
+```sh
+core/libxenon/build.sh apple-store
+xcodebuild -project apple/Xenon.xcodeproj -scheme XenonPhone -configuration Store -destination generic/platform=iOS
+```
+
+The Mac isn't in the store, as the store's sandbox rules out reading and pressing on the screen. It stays a notarized Developer ID app.

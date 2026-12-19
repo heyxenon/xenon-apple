@@ -18,9 +18,11 @@ struct SidebarFoot: View {
             FootRow(icon: "permissions", title: Words.Permissions.title, selected: page == .permissions) {
                 open(.permissions)
             }
-            FootRow(icon: "plugins", title: Words.Plugins.title, selected: page == .plugins) {
-                open(.plugins)
-            }
+            #if !STORE
+                FootRow(icon: "plugins", title: Words.Plugins.title, selected: page == .plugins) {
+                    open(.plugins)
+                }
+            #endif
             FootRow(icon: "settings", title: Words.General.title, selected: page == .general) {
                 open(.general)
             }

@@ -6,6 +6,8 @@ configs:
   Debug: debug
   Release: release
   Test: release
+  # The App Store's iPhone and watch apps: README.md#the-store-build.
+  Store: release
 packages:
   Valet:
     url: https://github.com/square/Valet
@@ -30,8 +32,8 @@ targetTemplates:
         script: cd "$SRCROOT/../core/common/generate" && PATH="$PATH:/usr/local/go/bin:/opt/homebrew/bin" go run .
         basedOnDependencyAnalysis: false
     dependencies:
-      # Built by core/libxenon/build.sh apple.
-      - framework: Vendor/Xenon.xcframework
+      # Built by core/libxenon/build.sh apple; the store build's is in Vendor/store.
+      - framework: $(XENON_GO)/Xenon.xcframework
         embed: false
       - sdk: libresolv.tbd
       - package: Valet
@@ -43,6 +45,7 @@ targetTemplates:
     settings:
       base:
         KEYCHAIN_GROUP: dev.xenon
+        XENON_GO: Vendor
       configs:
         # Debug and Test builds hear recordings for tests: Voice.hearFile.
         Debug: { SWIFT_ACTIVE_COMPILATION_CONDITIONS: $(inherited) HEARS_FILES }
@@ -170,12 +173,23 @@ targets:
         NSLocationWhenInUseUsageDescription: xenon tells you where you are when you ask.
         NSLocationAlwaysAndWhenInUseUsageDescription: xenon tells you where you are when you ask, and runs your plugins as you arrive at or leave a place.
         ITSAppUsesNonExemptEncryption: false # only the standard encryption of TLS and WireGuard
+    # The store build asks only for location while in use, as it has no place triggers.
+    postBuildScripts:
+      - name: Leave out what the store build doesn't ask for
+        script: |
+          [ "$CONFIGURATION" = Store ] || exit 0
+          /usr/libexec/PlistBuddy -c "Delete :NSLocationAlwaysAndWhenInUseUsageDescription" "$TARGET_BUILD_DIR/$INFOPLIST_PATH"
+        basedOnDependencyAnalysis: false
     settings:
       base:
         PRODUCT_NAME: Xenon
         APP_DISPLAY_NAME: xenon
         PRODUCT_MODULE_NAME: XenonApp
         PRODUCT_BUNDLE_IDENTIFIER: dev.xenon.ios # dev.xenon.phone belongs to another Apple team
+      configs:
+        Store:
+          SWIFT_ACTIVE_COMPILATION_CONDITIONS: $(inherited) STORE
+          XENON_GO: Vendor/store
   # The Apple Watch's app, the iPhone app's companion. Go can't build for
   # watchOS, so it runs a small Rust core of its own; build-watch-core.sh
   # builds it into Vendor.
@@ -222,6 +236,7 @@ targets:
       configs:
         # Debug builds hear recordings for tests: Talk.hearFiles.
         Debug: { SWIFT_ACTIVE_COMPILATION_CONDITIONS: $(inherited) HEARS_FILES }
+        Store: { SWIFT_ACTIVE_COMPILATION_CONDITIONS: $(inherited) STORE }
   # Captures this iPhone's screen once the person starts it, as iOS allows only
   # a broadcast extension to, and hands the frames to the app.
   XenonBroadcast:

@@ -77,6 +77,11 @@
     enum Access: CaseIterable {
         case calendar, reminders, contacts, location, locationAlways
 
+        #if STORE
+            // Only place triggers need Always, and the store build has no plugins.
+            static let allCases: [Access] = [.calendar, .reminders, .contacts, .location]
+        #endif
+
         // The model reads this in a tool's error, so it stays in English.
         var what: String {
             switch self {
@@ -134,8 +139,10 @@
                 _ = try? await CNContactStore().requestAccess(for: .contacts)
             case .location where locations.authorizationStatus == .notDetermined:
                 locations.requestWhenInUseAuthorization()
-            case .locationAlways where locations.authorizationStatus == .notDetermined:
-                locations.requestAlwaysAuthorization()
+            #if !STORE
+                case .locationAlways where locations.authorizationStatus == .notDetermined:
+                    locations.requestAlwaysAuthorization()
+            #endif
             default:
                 await UIApplication.shared.open(URL(string: UIApplication.openSettingsURLString)!)
             }

@@ -43,15 +43,17 @@ extension Device: CLLocationManagerDelegate {
     // circles start, so the list changing after each run leaves the rest be.
     // A circle can't start without Always, so none does until it's on.
     func watchPlaces() {
-        guard locations.authorizationStatus == .authorizedAlways else { return }
-        let circles = placeCircles
-        let watched = locations.monitoredRegions.compactMap { $0 as? CLCircularRegion }
-        for region in locations.monitoredRegions where !circles.contains(where: { $0.identifier == region.identifier }) {
-            locations.stopMonitoring(for: region)
-        }
-        for circle in circles where !watched.contains(where: { same($0, circle) }) {
-            locations.startMonitoring(for: circle)
-        }
+        #if !STORE  // the store build has no plugins, so it never asks for Always
+            guard locations.authorizationStatus == .authorizedAlways else { return }
+            let circles = placeCircles
+            let watched = locations.monitoredRegions.compactMap { $0 as? CLCircularRegion }
+            for region in locations.monitoredRegions where !circles.contains(where: { $0.identifier == region.identifier }) {
+                locations.stopMonitoring(for: region)
+            }
+            for circle in circles where !watched.contains(where: { same($0, circle) }) {
+                locations.startMonitoring(for: circle)
+            }
+        #endif
     }
 
     // A plugin has one place at most.
@@ -79,6 +81,8 @@ extension Device: CLLocationManagerDelegate {
 // The events Go may wait for here, told to it as it starts.
 #if os(macOS)
     let hears = ["power", "screen", "place"]  // macOS lets no app read another's notices
+#elseif STORE
+    let hears: [String] = []  // the store build has no plugins
 #else
     let hears = ["power", "place"]  // iOS lets no app read another's notices, nor tells a suspended one of the screen
 #endif
