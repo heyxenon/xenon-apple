@@ -6,7 +6,13 @@
       "package-name": "xenon-apple",
       "include-component-in-tag": false,
       "prerelease": false,
-      "draft": false
+      "draft": false,
+      "extra-files": [
+        {
+          "type": "generic",
+          "path": "apple/project.yml"
+        }
+      ]
     }
   }
 }
