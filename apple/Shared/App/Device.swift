@@ -54,6 +54,7 @@ final class Device: NSObject, BindHostProtocol {
         let device: String
         let online: Bool
         let busy: String  // the device controlling through this keyboard now, or ""
+        let stopped: Bool  // the person stopped this keyboard here; it presses again only once allowed
         var id: String { device }
     }
 

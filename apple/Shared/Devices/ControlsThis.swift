@@ -11,7 +11,9 @@ struct ControlsThis: View {
         if !rows.isEmpty || showsHelp {
             Section {
                 ForEach(rows) { row in
-                    KeyboardRow(row: row, name: device.shownName(of: row.device), busy: busyThroughThis(device.shownName(of: row.busy)))
+                    KeyboardRow(row: row, name: device.shownName(of: row.device), busy: busyThroughThis(device.shownName(of: row.busy))) {
+                        device.allowControl(row.device)
+                    }
                 }
                 if showsHelp {
                     Text(pairHelp)
@@ -24,14 +26,22 @@ struct ControlsThis: View {
     }
 }
 
-// One device that controls this one, and who controls this one through it now.
+// One device that controls this one, and who controls this one through it
+// now, or Allow once the person stopped it here.
 private struct KeyboardRow: View {
     let row: Device.Row
     let name: String  // the device's, as people call it
     let busy: String
+    let allow: () -> Void
 
     var body: some View {
-        Text(name).foregroundStyle(row.online ? Look.ink : Look.quiet)
+        LabeledContent {
+            if row.stopped {
+                Button(Words.Common.allow, action: allow)
+            }
+        } label: {
+            Text(name).foregroundStyle(row.online ? Look.ink : Look.quiet)
+        }
         if !row.busy.isEmpty {
             Text(busy)
                 .font(.look(.caption))
