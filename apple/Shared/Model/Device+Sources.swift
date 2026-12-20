@@ -22,10 +22,10 @@ extension Device {
         sources.first { $0.inUse && $0.kind == "local" }
     }
 
-    // This device's own model, offered while the device lending the one in
-    // use is offline.
+    // This device's own model, offered while the borrowed one in use can't
+    // answer: its device is offline, stopped it, or stopped lending it.
     var fallbackHere: Source? {
-        guard sources.contains(where: { $0.inUse && $0.kind == "device" && $0.state == "offline" }) else { return nil }
+        guard sources.contains(where: { $0.inUse && $0.kind == "device" && ["offline", "stopped"].contains($0.state) }) else { return nil }
         return sources.first { $0.kind == "local" && $0.notDownloaded != true }
     }
 

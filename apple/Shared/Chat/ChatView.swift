@@ -10,7 +10,7 @@ struct ChatView: View {
     let shownName: (String) -> String  // what people call a device, as Devices shows it
     let local: Source?  // the model on this device in use, while there is one
     let runModel: (_ start: Bool) -> Void
-    let fallback: Source?  // this device's model, while the device lending the one in use is offline
+    let fallback: Source?  // this device's model, while the borrowed one in use can't answer
     let use: (Source) -> Void
     let voice: Voice
     let chooseModel: () -> Void
