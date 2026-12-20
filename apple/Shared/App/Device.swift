@@ -173,6 +173,8 @@ final class Device: NSObject, BindHostProtocol {
                 [weak self] _ in
                 self?.tellFront(false)
             }
+            // A keyboard whose rings go unheard tells the person why.
+            doorbell.told = { [weak self] in self?.tell(["listens": $0, "noBluetooth": Doorbell.denied]) }
             if Doorbell.allowed {
                 doorbell.start()  // at launch, as iOS relaunches xenon for a ring after ending it
             }
@@ -207,7 +209,8 @@ final class Device: NSObject, BindHostProtocol {
             settings["buddy"] = true  // an iPhone's Bluetooth keyboard and mouse (Keyboard)
             settings["touch"] = false  // a keyboard and mouse, not a touchscreen
         #else
-            settings["listens"] = true  // it listens for doorbells, which wake its paused xenon
+            settings["listens"] = doorbell.listens  // it listens for doorbells, which wake its paused xenon
+            settings["noBluetooth"] = Doorbell.denied
         #endif
         var failed: NSError?
         let json = try! JSONSerialization.data(withJSONObject: settings)
