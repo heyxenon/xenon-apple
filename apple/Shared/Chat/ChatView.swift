@@ -103,7 +103,7 @@ private struct EmptyChat: View {
                 Text(status)
                     .font(.look(.title2))
                 Button(Words.Model.useHere) { use(fallback) }
-                    .buttonStyle(.primary)
+                    .buttonStyle(.borderedProminent)
             } else if let status {
                 Text(status)
                     .font(.look(.title2))
