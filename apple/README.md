@@ -4,7 +4,7 @@ The Mac, iPhone and Apple Watch apps, in Swift. The Xcode project is generated b
 
 - `Shared/`: the screens and code the Mac and iPhone share, in folders by page (`Chat`, `Devices`, `Model`, `Plugins`, ...) and `Tools/` for what the model can do on the device.
 - `Mac/`, `Phone/`: what only one has. The Mac acts as an iPhone's Bluetooth keyboard and mouse, clicks and types for xenon, rings an iPhone's doorbell, shares its screen and updates itself. The iPhone hears the doorbell, runs the screen broadcast and the local model server, and has the Siri "Talk to xenon" action.
-- `MacStore/`: what only the Mac App Store's xenon has: the folders the person chose, llama-server's sandbox entitlements and the export options.
+- `MacStore/`: what only the Mac App Store's xenon has: the folders the person chose, its privacy manifest, llama-server's sandbox entitlements and the export options.
 - `Broadcast/`, `Screen/`: the iPhone's screen broadcast extension, and the video encoder it shares with the Mac.
 - `Watch/`, `WatchCore/`: the watch app, and its network core in Rust. Go can't build for watchOS, so `WatchCore` is a small Rust core. It joins your network itself, using tailscale-rs. watchOS lets an app open no network sockets of its own, so all of its traffic goes over HTTPS through [xenon-relay](https://github.com/heyxenon/xenon-core/blob/main/libxenon/cmd/xenon-relay/README.md) on xenon's server.
 

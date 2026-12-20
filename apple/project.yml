@@ -155,7 +155,7 @@ targets:
         # Sparkle, and the Bluetooth keyboard, which needs a private IOBluetooth call.
         excludes: [Updater.swift, Keyboard.swift, Bell.swift]
       - MacStore/ChosenFolders.swift
-      - Phone/PrivacyInfo.xcprivacy
+      - MacStore/PrivacyInfo.xcprivacy
     postBuildScripts:
       # llama-server runs in xenon's sandbox only when signed with just these two entitlements;
       # exporting for the store re-signs it and keeps them.
@@ -171,7 +171,7 @@ targets:
         com.apple.security.network.client: true # the user's private network, the account and the models
         com.apple.security.network.server: true # the other devices reach this Mac on that network; llama-server on localhost
         com.apple.security.device.microphone: true # talking to xenon
-        com.apple.security.files.user-selected.read-write: true # the folders chosen in Permissions
+        com.apple.security.files.user-selected.read-only: true # the folders chosen in Permissions, and a photo picked to send
         com.apple.security.files.bookmarks.app-scope: true # those folders stay chosen across launches
         com.apple.security.files.downloads.read-write: true # files the other devices send arrive in Downloads
         com.apple.security.personal-information.location: true # place plugins
