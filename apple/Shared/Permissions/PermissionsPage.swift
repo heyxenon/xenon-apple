@@ -3,6 +3,7 @@ import SwiftUI
 #if os(macOS)
     import ServiceManagement
 #else
+    import CoreBluetooth
     import UserNotifications
 #endif
 
@@ -32,6 +33,7 @@ struct PermissionsPage: View {
                     OpenAtLoginRow()
                 #else
                     NotificationsRow()
+                    BluetoothRow(device: device)
                 #endif
             }
             #if !STORE  // the store build never sends usage counts
@@ -170,6 +172,35 @@ private struct ShareUsageRow: View {
 
         private func refresh() async {
             status = await UNUserNotificationCenter.current().notificationSettings().authorizationStatus
+        }
+    }
+
+    // Bluetooth lets the network's keyboards ring xenon and learn which pairing is this iPhone's.
+    private struct BluetoothRow: View {
+        let device: Device
+        @State private var status = CBCentralManager.authorization
+
+        var body: some View {
+            if device.peers.contains(where: \.state.doorbell) {
+                row
+            }
+        }
+
+        private var row: some View {
+            let denied = [.denied, .restricted].contains(status)
+            return OnRow(
+                icon: "keyboard", title: Words.Permissions.bluetooth,
+                allowed: status == .allowedAlways, then: denied ? Words.Common.openSettings : nil
+            ) {
+                if denied {
+                    UIApplication.shared.open(URL(string: UIApplication.openSettingsURLString)!)
+                } else {
+                    device.doorbell.start()  // asks the first time
+                }
+            }
+            .onReceive(NotificationCenter.default.publisher(for: appBecameActive)) { _ in
+                status = CBCentralManager.authorization
+            }
         }
     }
 #endif

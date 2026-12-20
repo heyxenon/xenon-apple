@@ -17,6 +17,18 @@ final class Doorbell: NSObject {
     // Whether the person allowed Bluetooth, so starting asks nothing.
     static var allowed: Bool { CBCentralManager.authorization == .allowedAlways }
 
+    // Whether the person refused Bluetooth, which iOS then never asks again.
+    static var denied: Bool { [.denied, .restricted].contains(CBCentralManager.authorization) }
+
+    // Bluetooth allowed and on; until iOS says, anything but a refusal, so Go fetches the doorbells' secrets in time.
+    var listens: Bool {
+        guard let central, central.state != .unknown, central.state != .resetting else { return !Self.denied }
+        return central.state == .poweredOn
+    }
+
+    // told hears listens each time Bluetooth changes, for the network to know.
+    var told: (Bool) -> Void = { _ in }
+
     // What Go keeps in the keychain for the doorbells (control/bell.go): this
     // iPhone's name and each doorbell's secret, by its device. A relaunch for
     // a ring reads it before Go is up.
@@ -109,6 +121,7 @@ extension Doorbell: CBCentralManagerDelegate, CBPeripheralDelegate {
     }
 
     func centralManagerDidUpdateState(_ central: CBCentralManager) {
+        told(listens)
         if central.state == .poweredOn {
             look(central)
         }
