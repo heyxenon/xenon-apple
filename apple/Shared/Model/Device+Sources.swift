@@ -22,6 +22,13 @@ extension Device {
         sources.first { $0.inUse && $0.kind == "local" }
     }
 
+    // This device's own model, offered while the device lending the one in
+    // use is offline.
+    var fallbackHere: Source? {
+        guard sources.contains(where: { $0.inUse && $0.kind == "device" && $0.state == "offline" }) else { return nil }
+        return sources.first { $0.kind == "local" && $0.notDownloaded != true }
+    }
+
     // The models xenon offers to run on this device, once models() read them.
     var offeredHere: [Provider.Model] {
         knownModels.first { $0.id == "local" }?.models ?? []

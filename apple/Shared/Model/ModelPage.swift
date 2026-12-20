@@ -104,6 +104,9 @@ private struct ThisDevice: View {
                     }
                     .disabled(source.state == "offline")
                 }
+                if let here = device.fallbackHere {
+                    Button(Words.Model.useHere) { use(here) }
+                }
             } header: {
                 Text(Words.Model.fromDevices)
             } footer: {
