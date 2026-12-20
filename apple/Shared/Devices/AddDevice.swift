@@ -14,6 +14,7 @@ struct AddDevice: View {
         } label: {
             Label(Words.Devices.addTitle, image: "add")
         }
+        .accessibilityLabel(Words.Devices.addTitle)
         .alert(Words.Devices.addTitle, isPresented: $asking) {
             TextField(Words.Devices.addCode, text: $code)
                 #if os(iOS)
