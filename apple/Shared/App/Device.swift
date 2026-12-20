@@ -531,6 +531,10 @@ final class Device: NSObject, BindHostProtocol {
                 chats.thisDevice = name ?? ""
                 chats.account = (up?["Account"] as? [String: Any])?["Email"] as? String ?? ""
                 voice.joined()
+                #if os(iOS)
+                    // Bluetooth may have changed before the network was up to hear it.
+                    tell(["listens": doorbell.listens, "noBluetooth": Doorbell.denied])
+                #endif
             case "peers":
                 peers = (try? JSONDecoder().decode([Peer].self, from: body)) ?? []
                 #if os(iOS)
