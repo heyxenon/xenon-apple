@@ -7,8 +7,8 @@ import AVFoundation
 // Sound is xenon's ears and mouth on this device: one audio engine whose mic,
 // while open, runs through the system's echo cancelling and goes to heard in
 // 16 kHz mono float32 blocks; and which plays xenon's natural voice and its
-// device voice, so the echo canceller hears all xenon says. Go calls it from
-// its own threads.
+// device voice, so the echo canceller hears all xenon says. Go, or the
+// watch's core, calls it from its own threads.
 final class Sound: NSObject, @unchecked Sendable {
     var heard: (Data) -> Void = { _ in }
     var reopened: (_ cantHear: String?) -> Void = { _ in }  // the mic opened again, after a call, a new mic or a switch

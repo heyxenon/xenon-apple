@@ -2,7 +2,8 @@ import Foundation
 
 // BroadcastLink is the line between the iPhone app and its broadcast
 // extension: a Unix socket in their App Group. The extension sends each
-// encoded frame; the app says what Go asks for. Each message is its length,
+// encoded frame after the time it was encoded, 8 bytes big-endian in
+// microseconds; the app says what Go asks for. Each message is its length,
 // 4 bytes big-endian, then itself.
 final class BroadcastLink {
     static let group = "group.dev.xenon.ios"

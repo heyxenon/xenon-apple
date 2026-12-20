@@ -2,7 +2,7 @@
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset=".github/media/header-dark.svg">
-  <img src=".github/media/header-light.svg" width="720" alt="xenon for Mac, iPhone and Apple Watch">
+  <img src=".github/media/header-light.svg" width="720" alt="xenon for Mac, iPhone, iPad and Apple Watch">
 </picture>
 
 # xenon for Apple
@@ -18,10 +18,12 @@
 
 This is the xenon app for Apple devices: the Mac, the iPhone and iPad, and the Apple Watch. New to xenon? Start with the [overview](https://github.com/heyxenon/heyxenon).
 
+Android, Linux and Windows have their own repos, which the [overview](https://github.com/heyxenon/heyxenon) links. The shared library, its Go tests and xenon's server (including xenon-relay, which the Apple Watch uses) are in [xenon-core](https://github.com/heyxenon/xenon-core).
+
 ## What it does here
 
-- **On a Mac**, xenon uses your apps the way you would: it reads the screen, clicks, types and handles app windows. It runs commands and Shortcuts, locks the screen, controls media, and can be your iPhone's Bluetooth keyboard.
-- **On an iPhone**, you chat and talk with xenon, and it handles your calendar, reminders, contacts, location and Shortcuts. iOS doesn't let any app act on other apps, so another device of yours, such as your Mac, acts as the iPhone's Bluetooth keyboard and taps for xenon. An iPad runs the iPhone app, so everything here goes for the iPad too.
+- **On a Mac**, xenon uses your apps the way you would: it reads the screen, clicks, types and handles app windows. It runs commands and Shortcuts, locks the screen, controls media, and can be your iPhone's Bluetooth keyboard. xenon stays in the menu bar when you close its window, because your other devices reach the Mac only while it runs. The menu shows who is watching or controlling the Mac, with a Stop button for each.
+- **On an iPhone**, you chat and talk with xenon, and it handles your calendar, reminders, contacts, location and Shortcuts. iOS doesn't let any app act on other apps, so another device of yours, such as your Mac, acts as the iPhone's Bluetooth keyboard and taps for xenon. An iPad runs the iPhone app, so this page should hold for it too, but it hasn't been tried on one yet.
 - **On an Apple Watch**, you ask by voice or text, and another device answers and does the work.
 
 ## Get it
@@ -30,13 +32,19 @@ This is the xenon app for Apple devices: the Mac, the iPhone and iPad, and the A
 |---|---|---|---|
 | Mac | macOS 15 | direct download from [releases](https://github.com/heyxenon/xenon-apple/releases); updates itself | none |
 | iPhone, iPad | iOS 17 | [build from source](#build) | coming |
-| Apple Watch | watchOS 10 | comes with the iPhone app | coming, with the iPhone app |
+| Apple Watch | watchOS 10 | installs with the iPhone app | coming, with the iPhone app |
 
 Or pick your devices at [heyxenon.com/download](https://heyxenon.com/download/). There's no iPhone download yet, so for now you build it yourself.
 
-A Mac or iPhone joins your network when you sign in. The Apple Watch shows a six-digit join code instead, and you type it on a device that's already in.
+Every file on a release page has a `.sigstore.json` signature beside it. [How to check it](https://github.com/heyxenon/heyxenon/blob/main/docs/RELEASING.md#verify-a-download).
+
+This is version 0.2.0, an early release: some parts aren't tried on a real device yet, as listed [below](#why-some-things-are-limited).
+
+A Mac or iPhone joins your network when you sign in. The Apple Watch runs its own small xenon, so it joins on its own: it shows a six-digit join code, and you type it on a device that's already in.
 
 The **App Store build** is coming. Its one big difference: it never reads or taps the screen of the device it's installed on. You can still show that screen to your other devices, and it still works on them as usual ([what changes](https://github.com/heyxenon/heyxenon/blob/main/docs/platforms.md#store-builds-coming)).
+
+None of the App Store build is in this repo yet, so its column and the ⊘ marks below are planned, not built.
 
 ## What works here
 
@@ -46,8 +54,9 @@ Which permission each S needs is in [permissions](https://github.com/heyxenon/he
 
 | Feature | Mac | iPhone | iPhone, App Store (coming) | Apple Watch |
 |---|:-:|:-:|:-:|:-:|
-| Your other devices can act on it | ✓ | ✓ | ✓ | —¹ |
+| Your other devices can act on it | ✓ | ✓ | ✓ | ✗¹ |
 | Type to ask | ✓ | ✓ | ✓ | B² |
+| Quick-ask panel | ✓²¹ | — | — | — |
 | Talk | S³ | S | S | B |
 | "Hey xenon" | S³ | F | F | — |
 | Answer only my voice | ✓³ | ✓ | ✓ | —⁴ |
@@ -56,6 +65,7 @@ Which permission each S needs is in [permissions](https://github.com/heyxenon/he
 | Model on this device | ✓³ | ✓⁵ | ✓⁵ | — |
 | Another device answers | ✓ | ✓ | ✓ | B |
 | Use apps | S⁶ | B⁷ | B⁸ | ✗ |
+| Won't tap on permission or password prompts | ✓²² | — | — | — |
 | Open an app | S⁹ | B⁷ | B⁸ | ✗ |
 | App windows | S⁹ | — | — | — |
 | Run commands | ✓ | — | — | — |
@@ -67,19 +77,19 @@ Which permission each S needs is in [permissions](https://github.com/heyxenon/he
 | Where am I | — | S | S¹⁴ | — |
 | Vibrate | — | F | F | — |
 | Show this screen | S¹⁵ | S¹⁶ | S¹⁶ | ✗ |
-| See a screen | ✓ | ✓ | ✓ | — |
+| See a screen | ✓ | ✓²³ | ✓²³ | — |
 | Take control | ✓ | ✓¹⁷ | ✓¹⁷ | — |
 | Be controlled by your other devices | S⁹ | B⁷ | B⁸ | ✗ |
 | Be a Bluetooth keyboard | S | ✗ | ✗ | ✗ |
-| Ring an iPhone's doorbell | S | — | — | — |
-| Hear the doorbell | — | S | S | — |
+| Ring an iPhone's doorbell | ?²⁴ | — | — | — |
+| Hear the doorbell | — | ?²⁴ | ?²⁴ | — |
 | Read and answer notifications | ✗ | ✗ | ✗ | — |
 | Plugins | ✓ | F¹⁸ | ⊘ | — |
 | Place triggers | S | S | ⊘ | — |
 | Send files | ✓ | ✓¹⁹ | ✓¹⁹ | — |
 | Starts with the device | S²⁰ | ✗ | ✗ | ✗ |
 
-1. The Apple Watch has no tools. You only ask from it, by voice or text.
+1. The Apple Watch can't run xenon-core, so it has no tools. You only ask from it, by voice or text.
 2. One question at a time, sent to the answering device. The watch keeps no chats.
 3. Macs with Apple silicon. Not built for Intel Macs.
 4. xenon doesn't learn your voice on a watch. When you talk through a watch, the answering device answers anyone.
@@ -99,12 +109,16 @@ Which permission each S needs is in [permissions](https://github.com/heyxenon/he
 18. Only while xenon is open, or when a place trigger wakes it. A plugin started only by time runs on another device instead ([why](https://github.com/heyxenon/heyxenon/blob/main/docs/platforms.md#plugins)).
 19. Only files in xenon's own folder, which you see in the Files app.
 20. Turn on "Open at login".
+21. ⌥⇧Space, which you can change, opens a panel over any app, on every Space. The panel stays out of screen captures.
+22. Taps and keys are refused while a permission, password or Touch ID prompt is on screen, or while System Settings shows xenon's own pane. Those are for you.
+23. On iPhone the picture can keep playing in a small window over other apps.
+24. Not tried on a real device yet.
 
 Every device side by side, and every permission: [what works where](https://github.com/heyxenon/heyxenon/blob/main/docs/platforms.md).
 
 ## Why some things are limited
 
-- **iOS doesn't let any app act on other apps.** A Bluetooth keyboard is the only way in: your Mac or an Android phone, paired once in the iPhone's Bluetooth settings, with AssistiveTouch (the iPhone setting that lets a mouse tap the screen) turned on. A Linux computer is written to do it too, but it hasn't been tried with an iPhone yet. Windows can't ([why](https://github.com/heyxenon/heyxenon/blob/main/docs/platforms.md#why-some-devices-can-do-less)).
+- **iOS doesn't let any app act on other apps.** A Bluetooth keyboard is the only way in: your Mac or an Android phone, paired once in the iPhone's Bluetooth settings, with AssistiveTouch (the iPhone setting that lets a mouse tap the screen) turned on. A Linux computer is written to do it too, but it hasn't been tried on a real device yet. Windows can't ([why](https://github.com/heyxenon/heyxenon/blob/main/docs/platforms.md#why-some-devices-can-do-less)).
 - **iOS pauses xenon when it isn't on screen.** So the iPhone is reachable only while xenon is open, or after a **doorbell** wakes it: a Bluetooth signal a nearby device of yours sends. The keyboard then opens xenon. A locked iPhone can't be opened; the details are in [reaching an iPhone](https://github.com/heyxenon/heyxenon/blob/main/docs/platforms.md#reaching-an-iphone).
 - **The iPhone sees only its own folder** of files, and iOS asks each time before it shows the iPhone's screen.
 - **The Apple Watch can't run xenon-core**, the shared library, so it runs a smaller xenon of its own. It reaches your network through xenon's server. It has no tools and no voice of its own, and keeps no chats.
@@ -123,7 +137,7 @@ git clone --recurse-submodules https://github.com/heyxenon/xenon-apple.git
 
 `core/` is [xenon-core](https://github.com/heyxenon/xenon-core), pinned to the commit this app was built and tested with. After a pull, run `git submodule update`.
 
-You'll need a Mac with Xcode, [XcodeGen](https://github.com/yonaskolb/XcodeGen), Go 1.27.4 or newer, gomobile and CMake. The middle step writes the shared words, icons and colours as Swift; those files aren't in git.
+You'll need a Mac with Xcode, [XcodeGen](https://github.com/yonaskolb/XcodeGen), Go 1.27.4 or newer, gomobile and CMake, and [rustup](https://rustup.rs) for the watch app. The middle step writes the app's text, icons and look as Swift; those files aren't in git.
 
 ```sh
 core/libxenon/build.sh apple
@@ -147,7 +161,7 @@ The app's text, icons and look are written in from `core/common/` during the bui
 
 ## Contributing
 
-Pull requests are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md). Build both `XenonMac` and `XenonPhone` before you open one. Please report vulnerabilities privately, as in [SECURITY.md](https://github.com/heyxenon/.github/blob/main/SECURITY.md).
+Pull requests are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md). Build both `XenonMac` and `XenonPhone` before you open one. Report a bug or an idea in this repo's [issues](https://github.com/heyxenon/xenon-apple/issues/new/choose); a problem that isn't only about Apple devices goes to the [xenon tracker](https://github.com/heyxenon/heyxenon/issues/new/choose). Please report vulnerabilities privately, as in [SECURITY.md](SECURITY.md).
 
 ## Licence
 

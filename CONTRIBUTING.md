@@ -1,6 +1,6 @@
 # Contributing
 
-Build as in the [README](README.md#build), and build both `XenonMac` and `XenonPhone` before a pull request. Go tests live in [xenon-core](https://github.com/heyxenon/xenon-core).
+Build as in the [README](README.md#build), and build both `XenonMac` and `XenonPhone` before a pull request. Before you push, run `swift format lint --strict -r apple`. If you changed `apple/WatchCore`, also run `cargo fmt --check` there, after `sh fetch-tailscale-rs.sh`. CI runs both. Go tests live in [xenon-core](https://github.com/heyxenon/xenon-core).
 
 ## Branches and pull requests
 

@@ -1,0 +1,11 @@
+# Sorts generated release notes by pull request label.
+changelog:
+  categories:
+    - title: New
+      labels: [feature, enhancement, idea]
+    - title: Fixes
+      labels: [bug, fix]
+    - title: Platforms
+      labels: [platform, macos, ios, watchos]
+    - title: Docs
+      labels: [docs, documentation]

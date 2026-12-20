@@ -1,11 +1,14 @@
 blank_issues_enabled: false
 contact_links:
-  - name: Bug or feature request
+  - name: Bug or idea for every platform
     url: https://github.com/heyxenon/heyxenon/issues/new/choose
-    about: xenon's issues are kept in one place, for every platform.
-  - name: Question or idea
+    about: A problem or idea that isn't only about Apple devices goes to the xenon tracker.
+  - name: Question or help
+    url: https://heyxenon.com/support/
+    about: How to reach us, delete your account, and common questions.
+  - name: Question or idea to talk over
     url: https://github.com/heyxenon/heyxenon/discussions
     about: Ask in Discussions, not in an issue.
-  - name: Security report
-    url: https://github.com/heyxenon/heyxenon/security/policy
-    about: Report a vulnerability privately, not in an issue.
+  - name: Security problem
+    url: https://github.com/heyxenon/xenon-apple/security/advisories/new
+    about: Please report security problems privately, not as an issue.
