@@ -26,3 +26,10 @@ jobs:
         run: |
           sh fetch-tailscale-rs.sh
           cargo fmt --check
+      # The Mac App Store refuses Sparkle and updates from our own site, so the store app's target never names them.
+      - name: Mac store app has no updater
+        run: |
+          store=$(yq -o=json '[.targetTemplates.App, .targetTemplates.Mac, .targets.XenonMacStore]' apple/project.yml)
+          if echo "$store" | grep -inE 'sparkle|SUFeedURL|SUPublicEDKey|appcast|heyxenon\.com'; then exit 1; fi
+          yq -e '.targets.XenonMacStore.sources[] | select(.path == "Mac") | .excludes[] | select(. == "Updater.swift")' apple/project.yml
+          yq -e '.targets.XenonMacStore.entitlements.properties."com.apple.security.app-sandbox" == true' apple/project.yml
