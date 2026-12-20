@@ -239,13 +239,14 @@ private struct LendToggle: View {
     }
 
     let device: Device
-    @State private var on = true
+    @State private var on: Bool?  // nil until Go says
 
     var body: some View {
-        Toggle(isOn: Binding(get: { on }, set: lend)) {
+        Toggle(isOn: Binding(get: { on == true }, set: lend)) {
             Text(Words.Model.lend)
             Text(Words.Model.lendAbout)
         }
+        .disabled(on == nil)
         .task {
             if let xenon = device.xenon, let read: Answer = try? await xenon.callInBackground("lending") {
                 on = read.on
