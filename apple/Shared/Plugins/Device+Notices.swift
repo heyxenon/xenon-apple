@@ -18,6 +18,11 @@ private let replyAction = "reply"  // a button's action is its index
 extension Device: UNUserNotificationCenterDelegate {
     @MainActor
     func userNotificationCenter(_: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
+        #if os(iOS)
+            if response.actionIdentifier == typingNotice {
+                return stopControl()
+            }
+        #endif
         if isNotice(response.notification) {
             answered(response)
         } else {

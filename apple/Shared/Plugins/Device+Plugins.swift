@@ -22,9 +22,12 @@ extension Device {
         try await xenon?.runInBackground("plugins.pause", ["on": on])
     }
 
+    // reviewed is the review of the plugin as the person saw it, so Go turns
+    // on nothing that changed since.
     @MainActor
     func turn(_ plugin: Plugin, on: Bool, device: String) async throws {
-        try await xenon?.runInBackground("plugin.on", PluginArgs(device: device, name: plugin.name, on: on))
+        let args = PluginArgs(device: device, name: plugin.name, on: on, reviewed: plugin.review ?? "")
+        try await xenon?.runInBackground("plugin.on", args)
     }
 
     @MainActor
@@ -65,4 +68,5 @@ private struct PluginArgs: Encodable {
     let device: String
     let name: String
     let on: Bool
+    let reviewed: String
 }

@@ -36,3 +36,8 @@ extension BindXenon {
 
     private struct Empty: Decodable {}
 }
+
+#if STORE
+    // Only Go built with the store tag has Store, so a store build can't link the full library.
+    private let storeLibrary = BindStore
+#endif

@@ -4,6 +4,7 @@ import SwiftUI
 // screen opens in a floating panel on the Mac and full screen on iPhone.
 struct MainView: View {
     let device: Device
+    @AppStorage("aiAgreed") private var aiAgreed = false
     #if os(iOS)
         @State private var splashing = true  // only at launch, since the view lives as long as the app
     #endif
@@ -15,7 +16,11 @@ struct MainView: View {
             } else if !device.welcomed {
                 Onboarding(device: device)
             } else if device.name != nil && device.link == nil {
-                Joined(device: device)
+                if needsAINotice {
+                    AINotice(device: device) { aiAgreed = true }
+                } else {
+                    Joined(device: device)
+                }
             } else {
                 JoinScreen(device: device)
             }
@@ -30,6 +35,7 @@ struct MainView: View {
             Button(question.yes.said, role: .destructive) { device.answer(true, to: question.id) }
         }
         #if os(iOS)
+            .safeAreaInset(edge: .top, spacing: 0) { ControlledBanner(device: device) }
             .environment(\.splashing, splashing)
             .overlayPreferenceValue(MarkSpot.self) { spot in
                 if splashing {
@@ -42,6 +48,17 @@ struct MainView: View {
             {
                 WatchView(device: device)
             }
+        #endif
+    }
+}
+
+extension MainView {
+    // The App Store asks for it, and the Mac isn't in the store.
+    private var needsAINotice: Bool {
+        #if os(iOS)
+            !aiAgreed
+        #else
+            false
         #endif
     }
 }

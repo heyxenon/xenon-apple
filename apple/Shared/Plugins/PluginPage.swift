@@ -7,7 +7,9 @@ struct PluginPage: View {
     let plugin: Plugin
     let place: String  // "" for this device
     let paused: Bool
+    let reload: () async -> Void  // the list this page shows a plugin of
     @State private var removing = false
+    @State private var reviewing = false
     @State private var runs: [Ran]?
     @State private var failure: String?
     @Environment(\.dismiss) private var dismiss
@@ -33,9 +35,7 @@ struct PluginPage: View {
                 }
             }
             Section {
-                Toggle(
-                    Words.Plugins.on,
-                    isOn: Binding(get: { plugin.on }, set: { on in attempt { try await device.turn(plugin, on: on, device: place) } }))
+                Toggle(Words.Plugins.on, isOn: Binding(get: { plugin.on }, set: turn))
                 if paused {
                     Text(Words.Plugins.pausedAll)
                         .font(.look(.caption))
@@ -61,6 +61,9 @@ struct PluginPage: View {
         .readableWidth()
         .navigationTitle(plugin.title)
         .task(id: plugin.ran) { await loadRuns() }
+        .sheet(isPresented: $reviewing) {
+            PluginReview(plugin: plugin) { attempt { try await device.turn(plugin, on: true, device: place) } }
+        }
         .confirmationDialog(Words.Plugins.removeAsk(plugin.title), isPresented: $removing, titleVisibility: .visible) {
             Button(Words.Common.remove, role: .destructive) {
                 attempt {
@@ -73,12 +76,21 @@ struct PluginPage: View {
         }
     }
 
+    private func turn(_ on: Bool) {
+        if on && reviewsBeforeOn {
+            reviewing = true
+        } else {
+            attempt { try await device.turn(plugin, on: on, device: place) }
+        }
+    }
+
     // A call's failure shows on this page, not the list's.
     private func attempt(_ action: @escaping () async throws -> Void) {
         Task {
             do {
                 try await action()
                 failure = nil
+                await reload()
             } catch {
                 failure = error.said
             }
