@@ -66,6 +66,10 @@ final class Chats {
         didSet { open.xenon = xenon }
     }
     @ObservationIgnored var thisDevice = ""
+    // The email this device signed in with, which a report names; "" when unknown.
+    @ObservationIgnored var account = "" {
+        didSet { open.account = account }
+    }
     // Each chat's last message that failed to send, a new chat's under "",
     // resent with the same ID so no device answers it twice.
     @ObservationIgnored private var unsent: [String: Queued] = [:]
@@ -93,6 +97,7 @@ final class Chats {
         let id = id ?? ""
         guard id != open.id else { return }
         let chat = OpenChat(id: id, turn: list.first { $0.id == id }?.turn, xenon: xenon)
+        chat.account = account
         open = chat
         Task { await chat.load() }
     }
@@ -188,6 +193,7 @@ final class OpenChat {
     private(set) var readFailure: String?  // why the chat couldn't be read
     private(set) var failure: String?  // why the last send, stop or unqueue failed
     @ObservationIgnored var xenon: BindXenon?
+    @ObservationIgnored var account = ""
     // Events that came before a new chat's first send answered with its ID.
     @ObservationIgnored private var early: [(topic: String, body: Data)] = []
     // A queue event, or a whole history, is newer than what load reads.
@@ -274,6 +280,13 @@ final class OpenChat {
     @MainActor
     func stop() async {
         failure = await run(xenon, "stop", ["chat": id], failed: Words.Chat.stopFailed)
+    }
+
+    // Sends a bad answer and the person's note to xenon's makers, only as they press Send.
+    @MainActor
+    func report(_ answer: String, note: String) async throws {
+        guard let xenon else { throw ToolError(Words.Join.couldnt) }
+        try await xenon.runInBackground("report", ["answer": answer, "note": note])
     }
 
     // Fails once the message's turn has started.

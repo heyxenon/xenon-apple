@@ -34,9 +34,11 @@ struct PermissionsPage: View {
                     NotificationsRow()
                 #endif
             }
-            Section {
-                ShareUsageRow(device: device)
-            }
+            #if !STORE  // the store build never sends usage counts
+                Section {
+                    ShareUsageRow(device: device)
+                }
+            #endif
         }
         .formStyle(.grouped)
         .readableWidth()
@@ -60,18 +62,30 @@ struct PermissionsPage: View {
 
 // Go keeps the choice, so every start of xenon here hears it.
 private struct ShareUsageRow: View {
-    private struct Answer: Decodable { let share: Bool }
+    private struct Answer: Decodable {
+        let share: Bool
+        let offered: Bool?  // false in a library that never sends counts
+    }
 
     let device: Device
+    private let offered: Bool
     @State private var on: Bool
 
     init(device: Device) {
         self.device = device
-        let answer = try? device.xenon?.call("usage", args: "{}")
-        _on = State(initialValue: answer.flatMap { try? JSONDecoder().decode(Answer.self, from: Data($0.utf8)) }?.share ?? false)
+        let read = try? device.xenon?.call("usage", args: "{}")
+        let answer = read.flatMap { try? JSONDecoder().decode(Answer.self, from: Data($0.utf8)) }
+        offered = answer?.offered ?? true
+        _on = State(initialValue: answer?.share ?? false)
     }
 
     var body: some View {
+        if offered {
+            toggle
+        }
+    }
+
+    private var toggle: some View {
         Toggle(isOn: $on) {
             VStack(alignment: .leading) {
                 Text(Words.Permissions.shareUsage)

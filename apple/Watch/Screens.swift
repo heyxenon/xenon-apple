@@ -2,9 +2,12 @@ import SwiftUI
 
 struct Home: View {
     let device: Device
+    @AppStorage("aiAgreed") private var aiAgreed = false
 
     var body: some View {
-        if device.name != nil {
+        if device.name != nil && !aiAgreed {
+            AINotice { aiAgreed = true }
+        } else if device.name != nil {
             Joined(device: device)
         } else if let error = device.error {
             Note(Words.Join.couldnt, action: Words.Watch.tryNow, act: device.start) {
@@ -37,6 +40,18 @@ private struct AddByCode: View {
                 .accessibilityLabel(code.map(String.init).joined(separator: " "))
             Hint(Words.Watch.codeHow)
             Hint(Words.Watch.getXenon)
+        }
+    }
+}
+
+// Before the first question: where it goes, and that AI can be wrong.
+private struct AINotice: View {
+    let agree: () -> Void
+
+    var body: some View {
+        Note(Words.Start.aiTitle, action: Words.Start.aiAgree, act: agree) {
+            Hint(Words.Start.aiAnswerer)
+            Hint(Words.Start.aiWrong)
         }
     }
 }
@@ -180,6 +195,7 @@ struct Ask: View {
                 if !chat.asked.isEmpty && !chat.answering {
                     Button(Words.Chat.new, action: chat.new)
                 }
+                Hint(Words.Chat.fromAi)
             }
         }
         .navigationTitle(answerer)

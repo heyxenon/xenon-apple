@@ -19,6 +19,11 @@ struct GeneralPage: View {
                     } label: {
                         Label(Words.General.licences, image: "document")
                     }
+                    #if os(iOS)
+                        Link(destination: URL(string: "https://heyxenon.com/privacy/")!) {
+                            Label(Words.General.privacy, image: "lock")
+                        }
+                    #endif
                 }
             }
             .formStyle(.grouped)
