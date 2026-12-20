@@ -56,6 +56,7 @@ targetTemplates:
         CFBundleDisplayName: $(APP_DISPLAY_NAME)
         CFBundleName: $(APP_DISPLAY_NAME) # the Mac's menu bar shows this, so it's lower-case too
         CFBundleVersion: $(CURRENT_PROJECT_VERSION) # each TestFlight upload needs a higher one
+        CFBundleShortVersionString: $(MARKETING_VERSION)
         # macOS and iOS show this when xenon first reaches a device on the local network.
         NSLocalNetworkUsageDescription: xenon connects straight to your other devices on this network, so their screens and control stay quick.
         NSMicrophoneUsageDescription: xenon hears you when you talk to it or say “Hey xenon”.
@@ -217,6 +218,7 @@ targets:
       properties:
         CFBundleDisplayName: xenon
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        CFBundleShortVersionString: $(MARKETING_VERSION)
         WKApplication: true
         WKCompanionAppBundleIdentifier: dev.xenon.ios
         WKRunsIndependentlyOfCompanionApp: true # it joins the network itself
@@ -249,6 +251,8 @@ targets:
       path: build/Info-XenonBroadcast.plist
       properties:
         CFBundleDisplayName: xenon
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION) # an extension's versions match its app's
+        CFBundleShortVersionString: $(MARKETING_VERSION)
         NSExtension:
           NSExtensionPointIdentifier: com.apple.broadcast-services-upload
           NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).SampleHandler
