@@ -1,13 +1,13 @@
 import SwiftUI
 
-// The version, on the Mac its updates, and the licences; the iPhone updates from the App Store.
+// The version, on the full Mac its updates, and the licences; store builds update from the App Store.
 struct GeneralPage: View {
     var body: some View {
         NavigationStack {
             Form {
                 Section {
                     Label(Words.General.version(Bundle.main.shortVersion), image: "info")
-                    #if os(macOS)
+                    #if os(macOS) && !STORE
                         if Updater.enabled {
                             UpdateRows()
                         }
@@ -39,7 +39,7 @@ extension Bundle {
     }
 }
 
-#if os(macOS)
+#if os(macOS) && !STORE
     // Check for updates with how the person's check went, then, once Sparkle has
     // downloaded one, the new version with Restart to update.
     private struct UpdateRows: View {

@@ -4,6 +4,7 @@ The Mac, iPhone and Apple Watch apps, in Swift. The Xcode project is generated b
 
 - `Shared/`: the screens and code the Mac and iPhone share, in folders by page (`Chat`, `Devices`, `Model`, `Plugins`, ...) and `Tools/` for what the model can do on the device.
 - `Mac/`, `Phone/`: what only one has. The Mac acts as an iPhone's Bluetooth keyboard and mouse, clicks and types for xenon, rings an iPhone's doorbell, shares its screen and updates itself. The iPhone hears the doorbell, runs the screen broadcast and the local model server, and has the Siri "Talk to xenon" action.
+- `MacStore/`: what only the Mac App Store's xenon has: the folders the person chose, llama-server's sandbox entitlements and the export options.
 - `Broadcast/`, `Screen/`: the iPhone's screen broadcast extension, and the video encoder it shares with the Mac.
 - `Watch/`, `WatchCore/`: the watch app, and its network core in Rust. Go can't build for watchOS, so `WatchCore` is a small Rust core. It joins your network itself, using tailscale-rs. watchOS lets an app open no network sockets of its own, so all of its traffic goes over HTTPS through [xenon-relay](https://github.com/heyxenon/xenon-core/blob/main/libxenon/cmd/xenon-relay/README.md) on xenon's server.
 
@@ -40,4 +41,14 @@ core/libxenon/build.sh apple-store
 xcodebuild -project apple/Xenon.xcodeproj -scheme XenonPhone -configuration Store -destination generic/platform=iOS
 ```
 
-The Mac isn't in the store, as the store's sandbox rules out reading and pressing on the screen. It stays a notarized Developer ID app.
+The Mac App Store's xenon is the `XenonMacStore` target, with the iPhone app's id, `dev.xenon.ios`, so one purchase covers both. It is sandboxed and has no Sparkle. Built with `STORE` and the same Go library, it acts on nothing of the Mac's own: it serves none of the Mac's tools, doesn't show or press on its screen, and isn't a Bluetooth keyboard, which needs a private IOBluetooth call. It still uses and shows your other devices. It reads only the folders chosen in Permissions, and receives files in Downloads. Its llama-server is signed to inherit the sandbox. To build it for App Store Connect, with a build number that only grows:
+
+```sh
+xcodebuild -project apple/Xenon.xcodeproj -scheme XenonMacStore -configuration Store -destination generic/platform=macOS \
+  -archivePath build/xenon-mac.xcarchive -allowProvisioningUpdates DEVELOPMENT_TEAM=VZ3YCHJYKZ CODE_SIGN_STYLE=Automatic \
+  CURRENT_PROJECT_VERSION=$(( $(git log -1 --format=%ct) / 60 )) archive
+xcodebuild -exportArchive -archivePath build/xenon-mac.xcarchive -exportOptionsPlist apple/MacStore/ExportOptions.plist \
+  -exportPath build/xenon-mac -allowProvisioningUpdates
+```
+
+The full Mac app stays a notarized Developer ID app.

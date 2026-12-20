@@ -7,6 +7,11 @@
     enum Access: CaseIterable {
         case accessibility, screenRecording, locationAlways
 
+        #if STORE
+            // The store build never clicks, types or reads the screen on this Mac, so it never asks for those.
+            static let allCases: [Access] = [.locationAlways]
+        #endif
+
         // The model reads this in a tool's error, so it stays in English.
         var what: String {
             switch self {

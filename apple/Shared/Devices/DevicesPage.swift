@@ -50,7 +50,7 @@ struct DevicesPage: View {
             }
             ControlsThis(device: device)
             LeaveNetwork(alone: peers.isEmpty, leave: device.leave)
-            #if os(iOS)
+            #if os(iOS) || STORE
                 DeleteAccount(delete: device.deleteAccount)
             #endif
         }
