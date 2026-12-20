@@ -18,7 +18,11 @@ extension Tool {
 
 // Tools are the tools this app offers, one per line in alphabetical order.
 enum Tools {
-    #if os(macOS)
+    #if os(macOS) && STORE
+        // The store Mac acts on nothing of its own. It has only Go's calls that
+        // read the folders the person chose, which the model never sees as tools.
+        private static let all: [any Tool] = [ListChosen(), ListFolder(), OpenFile(), PickPhoto()]
+    #elseif os(macOS)
         private static let elements = Elements()
         private static let all: [any Tool] = [
             DeviceState(),
@@ -55,7 +59,11 @@ enum Tools {
         ]
     #endif
 
-    static var names: [String] { all.map(\.name) }
+    #if os(macOS) && STORE
+        static let names: [String] = []
+    #else
+        static var names: [String] { all.map(\.name) }
+    #endif
 
     @MainActor
     static func run(_ name: String, _ args: [String: Any], gate: Gate) async throws -> [String: Any] {

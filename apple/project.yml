@@ -9,7 +9,7 @@ configs:
   Debug: debug
   Release: release
   Test: release
-  # The App Store's iPhone and watch apps: README.md#the-store-build.
+  # The App Store's iPhone, watch and Mac apps: README.md#the-store-build.
   Store: release
 packages:
   Valet:
@@ -67,12 +67,11 @@ targetTemplates:
         CFBundleURLTypes:
           - CFBundleURLSchemes: [xenon]
         # No ITSAppUsesNonExemptEncryption: standard algorithms outside France need no declaration, so each build answers in App Store Connect.
-targets:
-  XenonMac:
+  # What the full Mac app and the store one share.
+  Mac:
     platform: macOS
     templates: [App]
     sources:
-      - Mac
       - Screen/Encoder.swift
       # llama-server for local models and its libraries, from core/libxenon/build.sh apple:
       # xenon runs it from the Frameworks folder.
@@ -97,16 +96,28 @@ targets:
       - package: Subprocess
       # The xenon shortcut, ⌥⇧Space, which brings xenon forward from any app.
       - package: KeyboardShortcuts
-      # Updates outside the App Store; see README.md.
-      - package: Sparkle
     info:
       properties:
         NSLocationUsageDescription: xenon runs your plugins as this Mac arrives at or leaves a place.
         NSLocationWhenInUseUsageDescription: xenon runs your plugins as this Mac arrives at or leaves a place.
         NSLocationAlwaysAndWhenInUseUsageDescription: xenon runs your plugins as this Mac arrives at or leaves a place.
         ATSApplicationFontsPath: .
-        NSBluetoothAlwaysUsageDescription: xenon on this Mac wakes xenon on your iPhone and types on it over Bluetooth when it needs the iPhone.
         NSDownloadsFolderUsageDescription: xenon saves the files your other devices send to this Mac in Downloads.
+    settings:
+      base:
+        PRODUCT_NAME: xenon
+        APP_DISPLAY_NAME: xenon
+        PRODUCT_MODULE_NAME: XenonApp
+targets:
+  XenonMac:
+    templates: [Mac]
+    sources: [Mac]
+    dependencies:
+      # Updates outside the App Store; see README.md.
+      - package: Sparkle
+    info:
+      properties:
+        NSBluetoothAlwaysUsageDescription: xenon on this Mac wakes xenon on your iPhone and types on it over Bluetooth when it needs the iPhone.
         # Sparkle checks once a day and downloads a newer xenon quietly; the list and
         # the download are signed by the key in core/libxenon/xenon.jsonc.
         SUFeedURL: https://heyxenon.com/files/appcast.xml
@@ -118,9 +129,6 @@ targets:
         SUAutomaticallyUpdate: $(SELF_UPDATE)
     settings:
       base:
-        PRODUCT_NAME: xenon
-        APP_DISPLAY_NAME: xenon
-        PRODUCT_MODULE_NAME: XenonApp
         PRODUCT_BUNDLE_IDENTIFIER: dev.xenon.mac
         SELF_UPDATE: NO # a dev or test build would take a release over itself
       configs:
@@ -139,6 +147,45 @@ targets:
           APP_DISPLAY_NAME: xenon test
           PRODUCT_BUNDLE_IDENTIFIER: dev.xenon.mac.test
           KEYCHAIN_GROUP: dev.xenon.test
+  # The Mac App Store's xenon, sandboxed and built with Go's store tag: README.md#the-store-build.
+  XenonMacStore:
+    templates: [Mac]
+    sources:
+      - path: Mac
+        # Sparkle, and the Bluetooth keyboard, which needs a private IOBluetooth call.
+        excludes: [Updater.swift, Keyboard.swift, Bell.swift]
+      - MacStore/ChosenFolders.swift
+      - MacStore/PrivacyInfo.xcprivacy
+    postBuildScripts:
+      # llama-server runs in xenon's sandbox only when signed with just these two entitlements;
+      # exporting for the store re-signs it and keeps them.
+      - name: Sign llama-server for the sandbox
+        script: |
+          tool="$TARGET_BUILD_DIR/$FRAMEWORKS_FOLDER_PATH/llama-server"
+          [ -f "$tool" ] || exit 0
+          codesign --force --sign "${EXPANDED_CODE_SIGN_IDENTITY:--}" -i "$PRODUCT_BUNDLE_IDENTIFIER.llama-server" --entitlements "$SRCROOT/MacStore/llama-server.entitlements" "$tool"
+        basedOnDependencyAnalysis: false
+    entitlements:
+      properties:
+        com.apple.security.app-sandbox: true
+        com.apple.security.network.client: true # the user's private network, the account and the models
+        com.apple.security.network.server: true # the other devices reach this Mac on that network; llama-server on localhost
+        com.apple.security.device.microphone: true # talking to xenon
+        com.apple.security.files.user-selected.read-only: true # the folders chosen in Permissions, and a photo picked to send
+        com.apple.security.files.bookmarks.app-scope: true # those folders stay chosen across launches
+        com.apple.security.files.downloads.read-write: true # files the other devices send arrive in Downloads
+        com.apple.security.personal-information.location: true # place plugins
+    info:
+      properties:
+        LSApplicationCategoryType: public.app-category.productivity
+    settings:
+      base:
+        # One App Store record for the iPhone and the Mac, so it has the iPhone's id; its own keychain group
+        # keeps its device apart from a full xenon on the same Mac.
+        PRODUCT_BUNDLE_IDENTIFIER: dev.xenon.ios
+        KEYCHAIN_GROUP: dev.xenon.ios
+        OTHER_SWIFT_FLAGS: $(inherited) -DSTORE
+        XENON_GO: Vendor/store
   XenonPhone:
     platform: iOS
     templates: [App]
