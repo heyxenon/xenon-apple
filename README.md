@@ -42,7 +42,7 @@ This is version 0.2.0, an early release: some parts aren't tried on a real devic
 
 A Mac or iPhone joins your network when you sign in. The Apple Watch runs its own small xenon, so it joins on its own: it shows a six-digit join code, and you type it on a device that's already in.
 
-The **App Store build** is coming. Its one big difference: it never reads or taps the screen of the device it's installed on. You can still show that screen to your other devices, and it still works on them as usual ([what changes](https://github.com/heyxenon/heyxenon/blob/main/docs/platforms.md#store-builds-coming)).
+The **App Store build** is coming. The main difference: it doesn't read or tap the screen of the device it's installed on. You can still show that screen to your other devices, and it still works on them as usual ([what changes](https://github.com/heyxenon/heyxenon/blob/main/docs/platforms.md#store-builds-coming)).
 
 None of the App Store build is in this repo yet, so its column and the ⊘ marks below are planned, not built.
 
