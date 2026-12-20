@@ -64,6 +64,8 @@ struct Sidebar: View {
                 Button(action: newChat) {
                     Label(Words.Chat.new, image: "add")
                 }
+                // The icon-only toolbar button has no name of its own.
+                .accessibilityLabel(Words.Chat.new)
             }
         }
         .confirmationDialog(Words.Chat.deleteAsk, isPresented: $confirming, presenting: deleting) { chat in
@@ -147,5 +149,7 @@ private struct ChatRow: View {
             }
         }
         .lineLimit(1)
+        // List cells otherwise reach VoiceOver without a name.
+        .accessibilityElement(children: .combine)
     }
 }

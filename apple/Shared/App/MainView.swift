@@ -123,6 +123,7 @@ private struct Joined: View {
                             Button(action: newChat) {
                                 Label(Words.Chat.new, image: "add")
                             }
+                            .accessibilityLabel(Words.Chat.new)
                         }
                     }
                 #endif
