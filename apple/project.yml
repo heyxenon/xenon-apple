@@ -66,8 +66,7 @@ targetTemplates:
         # The Shortcuts app calls back to xenon://shortcut/… with a shortcut's text; Debug and Test builds hear recordings from xenon://hear.
         CFBundleURLTypes:
           - CFBundleURLSchemes: [xenon]
-        # The network's WireGuard runs in xenon's own code, besides the system's TLS.
-        ITSAppUsesNonExemptEncryption: true
+        # No ITSAppUsesNonExemptEncryption: standard algorithms outside France need no declaration, so each build answers in App Store Connect.
 targets:
   XenonMac:
     platform: macOS
@@ -236,7 +235,6 @@ targets:
         WKRunsIndependentlyOfCompanionApp: true # it joins the network itself
         NSMicrophoneUsageDescription: xenon sends what you say to the device that answers you.
         UIBackgroundModes: [audio] # a talk goes on with the wrist down, while the audio session is active
-        ITSAppUsesNonExemptEncryption: true # the watch's own core runs WireGuard
     settings:
       base:
         PRODUCT_NAME: XenonWatch
