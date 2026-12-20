@@ -39,8 +39,8 @@ final class Player {
     }
 
     // spot is where point is on the picture the layer shows in bounds, 0..1
-    // across and down; without a picture, bounds stands for the whole screen.
-    // A buddy doesn't clamp, and a drag can leave the picture.
+    // across and down, clamped, since a buddy doesn't clamp and a drag can
+    // leave the picture. Without a picture, bounds stands for the whole screen.
     func spot(_ point: CGPoint, in bounds: CGRect) -> (x: CGFloat, y: CGFloat) {
         let shown = size.map { AVMakeRect(aspectRatio: $0, insideRect: bounds) } ?? bounds
         return (min(max((point.x - shown.minX) / shown.width, 0), 1), min(max((point.y - shown.minY) / shown.height, 0), 1))

@@ -14,7 +14,7 @@ use crate::network::{Failure, Net, word};
 /// Bounds a message's text, as Go does.
 const MOST_TEXT: usize = 64 << 10;
 
-/// A message for the device that runs its chat, as Go's chats.Handoff.
+/// A message for the device that runs its chat, as Go's chats.Forwarded.
 #[derive(Serialize)]
 struct Handoff<'a> {
     message: Queued<'a>,

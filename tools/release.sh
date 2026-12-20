@@ -1,6 +1,7 @@
 #!/bin/sh
 # Uploads release files: tools/release.sh <version> [files...]
 # release-please creates the release and its notes; this uploads the files onto it,
+# or creates the release with notes from git log if there is none yet,
 # then starts the sign-release workflow, which signs every file on GitHub.
 # Builds and app signing happen on our own machines; no keys go to GitHub.
 set -e

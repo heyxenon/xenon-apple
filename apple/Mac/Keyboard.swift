@@ -297,8 +297,8 @@ extension Keyboard: IOBluetoothL2CAPChannelDelegate {
     }
 
     // The iPhone's HID requests on the control channel: a get report gets an
-    // empty report of its id, a set report and the rest succeed, and anything
-    // unknown is unsupported.
+    // empty report of its id, or an invalid-id answer; a control message gets
+    // none; a set report and the rest succeed; anything unknown is unsupported.
     func l2capChannelData(_ channel: IOBluetoothL2CAPChannel!, data: UnsafeMutableRawPointer!, length: Int) {
         guard channel.psm == Self.controlPSM, let data, length > 0 else { return }
         let bytes = Array(UnsafeBufferPointer(start: data.assumingMemoryBound(to: UInt8.self), count: length))
