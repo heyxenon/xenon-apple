@@ -64,6 +64,7 @@ Which permission each S needs is in [permissions](https://github.com/heyxenon/he
 | "Talk to xenon" in Siri | — | ✓ | ✓ | — |
 | Model on this device | ✓³ | ✓⁵ | ✓⁵ | — |
 | Another device answers | ✓ | ✓ | ✓ | B |
+| Use another device's model, or lend this one | ? | ? | ? | — |
 | Use apps | S⁶ | B⁷ | B⁸ | ✗ |
 | Won't tap on permission or password prompts | ✓²² | — | — | — |
 | Open an app | S⁹ | B⁷ | B⁸ | ✗ |
