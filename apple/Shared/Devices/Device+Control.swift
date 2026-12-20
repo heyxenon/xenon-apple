@@ -79,6 +79,11 @@ extension Device {
     func stopControl() {
         call("stopControl", [String: String]())
     }
+
+    // Lets a keyboard stopped here press on this device again.
+    func allowControl(_ keyboard: String) {
+        call("allowControl", ["device": keyboard])
+    }
 }
 
 // Go's "encode", which asks this device for its screen.
