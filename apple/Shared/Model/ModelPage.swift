@@ -179,6 +179,7 @@ private struct ThisDevice: View {
         case "busy": return Words.Model.onDeviceBusy(on)
         case "starting": return Words.Model.onDeviceStarting(on)
         case "stopped": return Words.Model.onDeviceStopped(on)
+        case "notlent": return Words.Model.onDeviceNotLent(on)
         case "offline": return Words.Model.onDeviceOffline(on)
         default: return Words.Model.onDevice(on)
         }

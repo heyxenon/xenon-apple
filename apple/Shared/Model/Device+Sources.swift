@@ -25,7 +25,7 @@ extension Device {
     // This device's own model, offered while the borrowed one in use can't
     // answer: its device is offline, stopped it, or stopped lending it.
     var fallbackHere: Source? {
-        guard sources.contains(where: { $0.inUse && $0.kind == "device" && ["offline", "stopped"].contains($0.state) }) else { return nil }
+        guard sources.contains(where: { $0.inUse && $0.kind == "device" && ["offline", "stopped", "notlent"].contains($0.state) }) else { return nil }
         return sources.first { $0.kind == "local" && $0.notDownloaded != true }
     }
 

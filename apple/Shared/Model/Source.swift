@@ -9,7 +9,7 @@ struct Source: Decodable, Identifiable {
     let device: String?  // the device that lends a model, for kind "device"
     let email: String?
     let model: String  // for an account or a provider, the one in use, else the one it used last, or ""
-    let state: String  // "ready" or "failed"; a local model also "starting" or "stopped"; a lent one also "starting", "stopped", "busy" or "offline"
+    let state: String  // "ready" or "failed"; a local model also "starting" or "stopped"; a lent one also "starting", "stopped", "notlent", "busy" or "offline"
     let why: String?
     let inUse: Bool
     let downloaded: Int?  // the percent of a local model downloaded, while it starts
