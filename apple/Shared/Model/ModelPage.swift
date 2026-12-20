@@ -29,6 +29,8 @@ struct ModelPage: View {
             case .another:
                 Section {
                     AnotherDevice(device: device)
+                } footer: {
+                    Text(Words.Model.anotherAbout)
                 }
             }
             if device.welcomed {
@@ -52,7 +54,8 @@ struct ModelPage: View {
 
 // This device's models under Your models, a tap to answer with one, and
 // Start or Stop on the row of the model on this device in use; Remove is in
-// a row's menu, or a swipe away on iPhone. Then the ways to add one.
+// a row's menu, or a swipe away on iPhone. Then lending the model here, the
+// models other devices lend, and the ways to add one.
 private struct ThisDevice: View {
     let device: Device
     @Binding var adding: AddSheet.Way?
@@ -86,12 +89,38 @@ private struct ThisDevice: View {
                     .foregroundStyle(Look.fail)
             }
         }
+        if yours.contains(where: { $0.kind == "local" }) {
+            Section {
+                LendToggle(device: device)
+            }
+        }
+        if !borrowed.isEmpty {
+            Section {
+                ForEach(borrowed) { source in
+                    ChoiceRow(
+                        icon: "chip", title: source.name, detail: lentDetail(source), failed: source.state == "failed", mark: mark(source)
+                    ) {
+                        use(source)
+                    }
+                    .disabled(source.state == "offline")
+                }
+            } header: {
+                Text(Words.Model.fromDevices)
+            } footer: {
+                Text(Words.Model.borrowAbout)
+            }
+        }
         AddSections(device: device, adding: $adding)
     }
 
     // One not downloaded yet shows with the models to download.
     private var yours: [Source] {
-        device.sources.filter { $0.notDownloaded != true }
+        device.sources.filter { $0.notDownloaded != true && $0.kind != "device" }
+    }
+
+    // Models other devices run and lend to this one.
+    private var borrowed: [Source] {
+        device.sources.filter { $0.kind == "device" }
     }
 
     // A check on the one answering, only while this device answers.
@@ -139,6 +168,19 @@ private struct ThisDevice: View {
         }
     }
 
+    // Why it failed, else the device it runs on and how it is there.
+    private func lentDetail(_ source: Source) -> String? {
+        let on = source.device ?? ""
+        switch source.state {
+        case "failed": return source.why.map(Word.say)
+        case "busy": return Words.Model.onDeviceBusy(on)
+        case "starting": return Words.Model.onDeviceStarting(on)
+        case "stopped": return Words.Model.onDeviceStopped(on)
+        case "offline": return Words.Model.onDeviceOffline(on)
+        default: return Words.Model.onDevice(on)
+        }
+    }
+
     // Go refuses to remove the one in use.
     @ViewBuilder private func removeButton(_ source: Source) -> some View {
         if !source.inUse {
@@ -183,6 +225,34 @@ private struct ThisDevice: View {
                 failure = error.said
             }
         }
+    }
+}
+
+// Lets the person's other devices use the model running here; Go keeps the
+// choice.
+private struct LendToggle: View {
+    private struct Answer: Decodable {
+        let on: Bool
+    }
+
+    let device: Device
+    @State private var on = true
+
+    var body: some View {
+        Toggle(isOn: Binding(get: { on }, set: lend)) {
+            Text(Words.Model.lend)
+            Text(Words.Model.lendAbout)
+        }
+        .task {
+            if let xenon = device.xenon, let read: Answer = try? await xenon.callInBackground("lending") {
+                on = read.on
+            }
+        }
+    }
+
+    private func lend(_ on: Bool) {
+        self.on = on
+        device.call("lending.set", ["on": on])
     }
 }
 
