@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.2.1](https://github.com/heyxenon/xenon-apple/compare/v0.2.0...v0.2.1) (2026-12-20)
+
+
+### Bug Fixes
+
+* **build:** stamp the release version ([#37](https://github.com/heyxenon/xenon-apple/issues/37)) ([e55c349](https://github.com/heyxenon/xenon-apple/commit/e55c349ec1f1d2adc899dbb080685dbf25a62e07))
+* **core:** update to xenon-core 0.2.1 ([#38](https://github.com/heyxenon/xenon-apple/issues/38)) ([c6f597d](https://github.com/heyxenon/xenon-apple/commit/c6f597d17fc406ccbf6e415305364b5b6cd0b041))
+* keep chats and state out of backups ([#32](https://github.com/heyxenon/xenon-apple/issues/32)) ([ea289a2](https://github.com/heyxenon/xenon-apple/commit/ea289a29a6c4ce4f117f5e0c8a5a19b51d9ad606))
+
 ## [0.2.0](https://github.com/heyxenon/xenon-apple/compare/v0.1.0...v0.2.0) (2026-12-19)
 
 
