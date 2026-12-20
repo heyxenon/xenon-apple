@@ -1,4 +1,3 @@
-<!-- v0.1.0 is a prerelease, so /releases/latest/ 404s; switch the links to /releases/latest/ after the first full release. -->
 <div align="center">
 
 <picture>
@@ -8,28 +7,113 @@
 
 # xenon for Apple
 
-**[xenon](https://github.com/heyxenon/heyxenon) on Mac, iPhone and Apple Watch.**
+**[xenon](https://github.com/heyxenon/heyxenon) on Mac, iPhone, iPad and Apple Watch.**
 
+[![checks](https://github.com/heyxenon/xenon-apple/actions/workflows/checks.yml/badge.svg)](https://github.com/heyxenon/xenon-apple/actions/workflows/checks.yml)
 [![licence: AGPL-3.0](https://img.shields.io/badge/licence-AGPL--3.0-3366e6)](LICENSE)
 [![openssf scorecard](https://img.shields.io/ossf-scorecard/github.com/heyxenon/xenon-apple)](https://scorecard.dev/viewer/?uri=github.com/heyxenon/xenon-apple)
 [![openssf best practices](https://www.bestpractices.dev/projects/18392/badge)](https://www.bestpractices.dev/projects/18392)
 
 </div>
 
-On the Mac, xenon reads the screen and acts through accessibility, runs commands and Shortcuts, and can act as a Bluetooth keyboard for an iPhone. On the iPhone it answers chats, listens for "Hey xenon", handles reminders, calendar, contacts, Shortcuts and files, runs plugins and broadcasts its screen. iOS lets no app control other apps, so another device does that as the iPhone's paired Bluetooth keyboard. The watch carries its own network core, so you can ask from your wrist with the phone in another room.
+This is the xenon app for Apple devices: the Mac, the iPhone and iPad, and the Apple Watch. New to xenon? Start with the [overview](https://github.com/heyxenon/heyxenon).
 
-## What it runs on
+## What it does here
 
-| Device | Needs | Get it |
-|---|---|---|
-| Mac | macOS 15 | [xenon-mac.dmg](https://github.com/heyxenon/xenon-apple/releases/download/v0.1.0/xenon-mac.dmg), signed and notarized; updates itself with Sparkle |
+- **On a Mac**, xenon uses your apps the way you would: it reads the screen, clicks, types and handles app windows. It runs commands and Shortcuts, locks the screen, controls media, and can be your iPhone's Bluetooth keyboard.
+- **On an iPhone**, you chat and talk with xenon, and it handles your calendar, reminders, contacts, location and Shortcuts. iOS doesn't let any app act on other apps, so another device of yours, such as your Mac, acts as the iPhone's Bluetooth keyboard and taps for xenon. An iPad runs the iPhone app, so everything here goes for the iPad too.
+- **On an Apple Watch**, you ask by voice or text, and another device answers and does the work.
 
-From v0.2.0 on, every download has a `.sigstore.json` signature beside it, made by this repository's `sign-release` workflow. To check one: `cosign verify-blob <file> --bundle <file>.sigstore.json --certificate-oidc-issuer https://token.actions.githubusercontent.com --certificate-identity https://github.com/heyxenon/xenon-apple/.github/workflows/sign-release.yml@refs/heads/main` ([more](https://github.com/heyxenon/heyxenon/blob/main/docs/RELEASING.md#verify-a-download)).
+## Get it
 
-| iPhone | iOS 17 | build from source, with your own Apple developer team |
-| Apple Watch | watchOS 10 | build from source, with your own Apple developer team |
+| Device | Needs | How | App Store build |
+|---|---|---|---|
+| Mac | macOS 15 | direct download from [releases](https://github.com/heyxenon/xenon-apple/releases); updates itself | none |
+| iPhone, iPad | iOS 17 | [build from source](#build) | coming |
+| Apple Watch | watchOS 10 | comes with the iPhone app | coming, with the iPhone app |
 
-There is no App Store or TestFlight listing yet. All builds are on the [releases page](https://github.com/heyxenon/xenon-apple/releases) and at [heyxenon.com/download](https://heyxenon.com/download/).
+Or pick your devices at [heyxenon.com/download](https://heyxenon.com/download/). There's no iPhone download yet, so for now you build it yourself.
+
+A Mac or iPhone joins your network when you sign in. The Apple Watch shows a six-digit join code instead, and you type it on a device that's already in.
+
+The **App Store build** is coming. Its one big difference: it never reads or taps the screen of the device it's installed on. You can still show that screen to your other devices, and it still works on them as usual ([what changes](https://github.com/heyxenon/heyxenon/blob/main/docs/platforms.md#store-builds-coming)).
+
+## What works here
+
+✓ works · S needs a setup or permission from you first · F only while xenon is open · B needs another device of yours · ✗ the OS doesn't allow it · ⊘ left out of store builds · — not built yet (not an OS limit) · ? not confirmed yet
+
+Which permission each S needs is in [permissions](https://github.com/heyxenon/heyxenon/blob/main/docs/platforms.md#permissions).
+
+| Feature | Mac | iPhone | iPhone, App Store (coming) | Apple Watch |
+|---|:-:|:-:|:-:|:-:|
+| Your other devices can act on it | ✓ | ✓ | ✓ | —¹ |
+| Type to ask | ✓ | ✓ | ✓ | B² |
+| Talk | S³ | S | S | B |
+| "Hey xenon" | S³ | F | F | — |
+| Answer only my voice | ✓³ | ✓ | ✓ | —⁴ |
+| Natural voice | ✓³ | — | — | — |
+| "Talk to xenon" in Siri | — | ✓ | ✓ | — |
+| Model on this device | ✓³ | ✓⁵ | ✓⁵ | — |
+| Another device answers | ✓ | ✓ | ✓ | B |
+| Use apps | S⁶ | B⁷ | B⁸ | ✗ |
+| Open an app | S⁹ | B⁷ | B⁸ | ✗ |
+| App windows | S⁹ | — | — | — |
+| Run commands | ✓ | — | — | — |
+| Shortcuts | ✓¹⁰ | ✓¹¹ | ✓¹¹ | — |
+| Lock the screen | S⁹ | ✗ | ✗ | — |
+| Media | S¹² | — | — | — |
+| Calendar and reminders | — | S¹³ | S¹³ | — |
+| Contacts | — | S | S | — |
+| Where am I | — | S | S¹⁴ | — |
+| Vibrate | — | F | F | — |
+| Show this screen | S¹⁵ | S¹⁶ | S¹⁶ | ✗ |
+| See a screen | ✓ | ✓ | ✓ | — |
+| Take control | ✓ | ✓¹⁷ | ✓¹⁷ | — |
+| Be controlled by your other devices | S⁹ | B⁷ | B⁸ | ✗ |
+| Be a Bluetooth keyboard | S | ✗ | ✗ | ✗ |
+| Ring an iPhone's doorbell | S | — | — | — |
+| Hear the doorbell | — | S | S | — |
+| Read and answer notifications | ✗ | ✗ | ✗ | — |
+| Plugins | ✓ | F¹⁸ | ⊘ | — |
+| Place triggers | S | S | ⊘ | — |
+| Send files | ✓ | ✓¹⁹ | ✓¹⁹ | — |
+| Starts with the device | S²⁰ | ✗ | ✗ | ✗ |
+
+1. The Apple Watch has no tools. You only ask from it, by voice or text.
+2. One question at a time, sent to the answering device. The watch keeps no chats.
+3. Macs with Apple silicon. Not built for Intel Macs.
+4. xenon doesn't learn your voice on a watch. When you talk through a watch, the answering device answers anyone.
+5. Small models only. On older iPhones, such as the SE, it runs on the processor rather than the graphics chip, so it's slower. The 2B model doesn't fit on an iPhone with 3 GB of memory.
+6. Accessibility and Screen Recording.
+7. Only through another device acting as the iPhone's Bluetooth keyboard.
+8. Same as note 7, and the iPhone's own xenon never does it. The App Store build shows how to pair the keyboard but skips the AssistiveTouch step. Whether taps work without it isn't confirmed yet.
+9. Accessibility.
+10. xenon asks you first.
+11. The iPhone switches to the Shortcuts app. xenon asks you first.
+12. Accessibility. The Mac can't pause.
+13. xenon asks you before it adds an event or reminder.
+14. Only while xenon is in use.
+15. Screen Recording, once.
+16. iOS asks each time: you tap Start Sharing. A Bluetooth keyboard can tap it for you.
+17. One finger.
+18. Only while xenon is open, or when a place trigger wakes it. A plugin started only by time runs on another device instead ([why](https://github.com/heyxenon/heyxenon/blob/main/docs/platforms.md#plugins)).
+19. Only files in xenon's own folder, which you see in the Files app.
+20. Turn on "Open at login".
+
+Every device side by side, and every permission: [what works where](https://github.com/heyxenon/heyxenon/blob/main/docs/platforms.md).
+
+## Why some things are limited
+
+- **iOS doesn't let any app act on other apps.** A Bluetooth keyboard is the only way in: your Mac or an Android phone, paired once in the iPhone's Bluetooth settings, with AssistiveTouch (the iPhone setting that lets a mouse tap the screen) turned on. A Linux computer is written to do it too, but it hasn't been tried with an iPhone yet. Windows can't ([why](https://github.com/heyxenon/heyxenon/blob/main/docs/platforms.md#why-some-devices-can-do-less)).
+- **iOS pauses xenon when it isn't on screen.** So the iPhone is reachable only while xenon is open, or after a **doorbell** wakes it: a Bluetooth signal a nearby device of yours sends. The keyboard then opens xenon. A locked iPhone can't be opened; the details are in [reaching an iPhone](https://github.com/heyxenon/heyxenon/blob/main/docs/platforms.md#reaching-an-iphone).
+- **The iPhone sees only its own folder** of files, and iOS asks each time before it shows the iPhone's screen.
+- **The Apple Watch can't run xenon-core**, the shared library, so it runs a smaller xenon of its own. It reaches your network through xenon's server. It has no tools and no voice of its own, and keeps no chats.
+- **Not yet tried on a real device:** an iPad, the Apple Watch app, and the doorbell waking an iPhone.
+- **The App Store build (coming)** leaves out plugins and Location "always", and doesn't show the AssistiveTouch step. It never reads or taps the iPhone's screen itself.
+
+## How it works inside
+
+The app does what only the OS can: the screen, Accessibility, screen capture and Bluetooth. Everything else, from your network to chats, tools, plugins, voice and the model calls, is [xenon-core](https://github.com/heyxenon/xenon-core), the shared library, built into the Mac and iPhone apps. How the parts fit together across devices is in [architecture](https://github.com/heyxenon/heyxenon/blob/main/docs/architecture.md).
 
 ## Build
 
@@ -37,9 +121,9 @@ There is no App Store or TestFlight listing yet. All builds are on the [releases
 git clone --recurse-submodules https://github.com/heyxenon/xenon-apple.git
 ```
 
-`core/` is [xenon-core](https://github.com/heyxenon/xenon-core) as a submodule, pinned to the commit this app was built and tested with. After a pull, run `git submodule update` to follow it.
+`core/` is [xenon-core](https://github.com/heyxenon/xenon-core), pinned to the commit this app was built and tested with. After a pull, run `git submodule update`.
 
-Needs a Mac with Xcode, [XcodeGen](https://github.com/yonaskolb/XcodeGen), Go 1.27.3 or newer and gomobile.
+You'll need a Mac with Xcode, [XcodeGen](https://github.com/yonaskolb/XcodeGen), Go 1.27.4 or newer, gomobile and CMake. The middle step writes the shared words, icons and colours as Swift; those files aren't in git.
 
 ```sh
 core/libxenon/build.sh apple
@@ -47,7 +131,7 @@ core/libxenon/build.sh apple
 cd apple && xcodegen
 ```
 
-Open `apple/Xenon.xcodeproj` and build `XenonMac` or `XenonPhone`. The watch app also needs its Rust core: `apple/build-watch-core.sh` (the nightly pinned in `apple/WatchCore/rust-toolchain.toml`, with `rust-src`).
+Open `apple/Xenon.xcodeproj` and build `XenonMac` or `XenonPhone`. To run it on an iPhone, sign it with your own Apple developer team. The watch app also needs its Rust core: run `apple/build-watch-core.sh`, with the Rust toolchain pinned in `apple/WatchCore/rust-toolchain.toml`. The App Store build is coming, with its own build steps.
 
 ## The code
 
@@ -55,18 +139,16 @@ Open `apple/Xenon.xcodeproj` and build `XenonMac` or `XenonPhone`. The watch app
 |---|---|
 | [`apple/Mac/`](apple/Mac), [`apple/Phone/`](apple/Phone) | the Mac and iPhone apps |
 | [`apple/Shared/`](apple/Shared) | what they share: screens, chat, tools |
-| [`apple/Broadcast/`](apple/Broadcast), [`apple/Screen/`](apple/Screen) | the iPhone's screen broadcast extension and its encoder |
-| [`apple/Watch/`](apple/Watch), [`apple/WatchCore/`](apple/WatchCore) | the watch app and its network core, in Rust, since Go can't build for watchOS |
-| [`core/`](https://github.com/heyxenon/xenon-core) | the shared Go library, words, icons and look |
+| [`apple/Broadcast/`](apple/Broadcast), [`apple/Screen/`](apple/Screen) | the iPhone's screen broadcast, for show this screen, and the video encoder the Mac and iPhone share |
+| [`apple/Watch/`](apple/Watch), [`apple/WatchCore/`](apple/WatchCore) | the watch app and its own smaller core, written in Rust |
+| [`core/`](https://github.com/heyxenon/xenon-core) | xenon-core: the shared library, and the app's text, icons and look |
 
-The look, icons, words, logo and font are generated from `core/common/` during the build. Edit them there.
+The app's text, icons and look are written in from `core/common/` during the build, so that's where you change them.
 
 ## Contributing
 
-Pull requests are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md). Build both `XenonMac` and `XenonPhone` before one. Report vulnerabilities privately, as in [SECURITY.md](https://github.com/heyxenon/.github/blob/main/SECURITY.md).
+Pull requests are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md). Build both `XenonMac` and `XenonPhone` before you open one. Please report vulnerabilities privately, as in [SECURITY.md](https://github.com/heyxenon/.github/blob/main/SECURITY.md).
 
 ## Licence
-
-Copyright (C) 2026 Gokul Adethya and Indresh P.
 
 [AGPL-3.0](LICENSE). Third-party licences are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
