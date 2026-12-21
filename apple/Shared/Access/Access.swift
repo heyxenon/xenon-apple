@@ -50,7 +50,7 @@
             }
         }
 
-        // ask lists xenon in the setting's pane, prompting the first time, and
+        // ask lists xenon in the setting's pane by prompting the first time, then
         // opens the pane; location asks in a dialog the first time instead.
         @MainActor
         func ask() async {
@@ -59,8 +59,12 @@
             case .accessibility:
                 AXIsProcessTrustedWithOptions([kAXTrustedCheckOptionPrompt.takeUnretainedValue(): true] as CFDictionary)
                 pane = "Privacy_Accessibility"
-            case .screenRecording:
+            case .screenRecording where !askedScreenRecording:
+                // macOS lists an app in the pane only after it has asked, and its prompt offers the pane itself.
+                askedScreenRecording = true
                 CGRequestScreenCaptureAccess()
+                return
+            case .screenRecording:
                 pane = "Privacy_ScreenCapture"
             case .locationAlways where locations.authorizationStatus == .notDetermined:
                 locations.requestAlwaysAuthorization()
@@ -70,6 +74,11 @@
             }
             NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?\(pane)")!)
         }
+    }
+
+    private var askedScreenRecording: Bool {
+        get { UserDefaults.standard.bool(forKey: "askedScreenRecording") }
+        set { UserDefaults.standard.set(newValue, forKey: "askedScreenRecording") }
     }
 #else
     import Contacts
