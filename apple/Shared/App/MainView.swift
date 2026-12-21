@@ -111,7 +111,8 @@ private struct Joined: View {
                 ChatView(
                     chats: device.chats, gate: device.gate, answerNeed: device.answerNeed, status: device.status?.said,
                     needsModel: device.needsModel, shownName: device.shownName(of:), local: device.local,
-                    runModel: { start in Task { try? await device.runModel(start: start) } }, voice: device.voice
+                    runModel: { start in Task { try? await device.runModel(start: start) } }, fallback: device.fallbackHere,
+                    use: { source in Task { try? await device.use(source) } }, voice: device.voice
                 ) { page = .model }
                 .navigationTitle(chatTitle)
                 #if os(iOS)

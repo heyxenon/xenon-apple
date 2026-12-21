@@ -10,6 +10,8 @@ struct ChatView: View {
     let shownName: (String) -> String  // what people call a device, as Devices shows it
     let local: Source?  // the model on this device in use, while there is one
     let runModel: (_ start: Bool) -> Void
+    let fallback: Source?  // this device's model, while the borrowed one in use can't answer
+    let use: (Source) -> Void
     let voice: Voice
     let chooseModel: () -> Void
 
@@ -26,6 +28,11 @@ struct ChatView: View {
                     }
                     if let local, !isEmpty {
                         StartStop(source: local, whileRunning: false, run: runModel)
+                            .frame(maxWidth: .infinity, alignment: .trailing)
+                    }
+                    if let fallback, !isEmpty {
+                        Button(Words.Model.useHere) { use(fallback) }
+                            .buttonStyle(.borderedProminent)
                             .frame(maxWidth: .infinity, alignment: .trailing)
                     }
                     if let failure = chat.failure {
@@ -63,7 +70,7 @@ struct ChatView: View {
                 Text(failure)
             }
         } else if isEmpty {
-            EmptyChat(status: status, local: local, runModel: runModel, chooseModel: chooseModel)
+            EmptyChat(status: status, local: local, runModel: runModel, fallback: fallback, use: use, chooseModel: chooseModel)
         } else {
             // One view per chat, so scroll position and turn state don't
             // carry over.
@@ -81,6 +88,8 @@ private struct EmptyChat: View {
     let status: String?
     let local: Source?
     let runModel: (_ start: Bool) -> Void
+    let fallback: Source?
+    let use: (Source) -> Void
     let chooseModel: () -> Void
 
     var body: some View {
@@ -90,6 +99,11 @@ private struct EmptyChat: View {
                 Text(status)
                     .font(.look(.title2))
                 StartStop(source: local, whileRunning: false, run: runModel)
+            } else if let status, let fallback {
+                Text(status)
+                    .font(.look(.title2))
+                Button(Words.Model.useHere) { use(fallback) }
+                    .buttonStyle(.borderedProminent)
             } else if let status {
                 Text(status)
                     .font(.look(.title2))
