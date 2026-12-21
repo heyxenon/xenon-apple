@@ -33,7 +33,7 @@ private struct AddByCode: View {
 
     var body: some View {
         Note(removed ? Words.Watch.removed : Words.Watch.addTitle) {
-            Text(code.prefix(3) + " " + code.suffix(3))
+            Text(code.prefix(code.count / 2) + " " + code.suffix(code.count - code.count / 2))
                 .font(.title2.monospacedDigit())
                 .foregroundStyle(Look.brand)
                 // Read digit by digit, not as two numbers.

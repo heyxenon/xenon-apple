@@ -54,16 +54,22 @@ async fn show_code(host: &Arc<dyn Host>, link: &str) -> Duration {
     }
 }
 
+/// How long a code is, as Go's network.CodeDigits; the join service gives
+/// older apps six.
+const CODE_DIGITS: usize = 8;
+
 /// Asks the join service for a code that adds the watch, waiting to sign in
 /// at link, to the network of whoever types it.
 async fn ask_code(host: &Arc<dyn Host>, link: &str) -> Result<Code, String> {
-    let asked = serde_json::json!({ "link": link, "device": device_id(host)? }).to_string().into_bytes();
+    let asked = serde_json::json!({ "link": link, "device": device_id(host)?, "digits": CODE_DIGITS })
+        .to_string()
+        .into_bytes();
     let answer = fetch(host, "POST", format!("{}/codes", config().join_url), asked).await;
     if answer.status != 200 {
         return Err(format!("join service: {}", answer.status));
     }
     let code: Code = serde_json::from_slice(&answer.body).map_err(|e| e.to_string())?;
-    let valid = code.code.len() == 6 && code.code.bytes().all(|b| b.is_ascii_digit()) && (1..=60).contains(&code.minutes);
+    let valid = [6, CODE_DIGITS].contains(&code.code.len()) && code.code.bytes().all(|b| b.is_ascii_digit()) && (1..=60).contains(&code.minutes);
     valid.then_some(code).ok_or_else(|| "join service: that isn't a code".to_string())
 }
 
