@@ -4,7 +4,7 @@ options:
   deploymentTarget: { iOS: "17.0", macOS: "15.0", watchOS: "10.0" }
 settings:
   base:
-    MARKETING_VERSION: 0.2.1 # x-release-please-version
+    MARKETING_VERSION: 0.3.0 # x-release-please-version
 configs:
   Debug: debug
   Release: release
