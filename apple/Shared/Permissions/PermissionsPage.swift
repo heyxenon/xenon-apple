@@ -31,6 +31,9 @@ struct PermissionsPage: View {
                 }
                 #if os(macOS)
                     OpenAtLoginRow()
+                    #if STORE
+                        ChosenFolders()
+                    #endif
                 #else
                     NotificationsRow()
                     BluetoothRow(device: device)
@@ -121,10 +124,13 @@ private struct ShareUsageRow: View {
         var body: some View {
             OnRow(
                 icon: "settings", title: Words.Devices.openAtLogin, allowed: status == .enabled,
-                then: status == .requiresApproval ? Words.Common.openSettings : nil
+                then: status == .requiresApproval ? Words.Common.openSettings : nil, turnsOff: true
             ) {
                 if status == .requiresApproval {
                     SMAppService.openSystemSettingsLoginItems()
+                } else if status == .enabled {
+                    try? SMAppService.mainApp.unregister()
+                    status = SMAppService.mainApp.status
                 } else {
                     turnOn()
                 }

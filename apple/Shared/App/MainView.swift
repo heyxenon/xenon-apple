@@ -53,9 +53,9 @@ struct MainView: View {
 }
 
 extension MainView {
-    // The App Store asks for it, and the Mac isn't in the store.
+    // The App Store asks for it.
     private var needsAINotice: Bool {
-        #if os(iOS)
+        #if os(iOS) || STORE
             !aiAgreed
         #else
             false

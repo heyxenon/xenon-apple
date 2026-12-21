@@ -45,7 +45,7 @@ struct ChatView: View {
                     Composer(chat: chat, needsModel: needsModel, voice: voice) {
                         Task { await chats.sendDraft() }
                     }
-                    #if os(iOS)
+                    #if os(iOS) || STORE
                         Text(Words.Chat.fromAi)
                             .font(.look(.caption))
                             .foregroundStyle(Look.quiet)

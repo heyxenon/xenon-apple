@@ -107,9 +107,11 @@ final class Device: NSObject, BindHostProtocol {
     private let pressing = DispatchQueue(label: "xenon-press")
     @ObservationIgnored @MainActor private lazy var signInPage = SignInPage()
     #if os(macOS)
-        private let presser = Presser()
-        private let bell = Bell()
-        private let keyboard = Keyboard()
+        #if !STORE
+            private let presser = Presser()
+            private let bell = Bell()
+            private let keyboard = Keyboard()
+        #endif
         @ObservationIgnored var sharing: Sharing?
         @ObservationIgnored var encoding = false  // while Go asks for frames
     #else
@@ -205,8 +207,10 @@ final class Device: NSObject, BindHostProtocol {
         // Hearing's libraries, and on the Mac llama-server for local models.
         settings["libs"] = Bundle.main.privateFrameworksPath
         #if os(macOS)
-            settings["doorbell"] = true  // it serves one for an iPhone's xenon (Bell)
-            settings["buddy"] = true  // an iPhone's Bluetooth keyboard and mouse (Keyboard)
+            #if !STORE  // the store build leaves out the keyboard, which needs a private IOBluetooth call
+                settings["doorbell"] = true  // it serves one for an iPhone's xenon (Bell)
+                settings["buddy"] = true  // an iPhone's Bluetooth keyboard and mouse (Keyboard)
+            #endif
             settings["touch"] = false  // a keyboard and mouse, not a touchscreen
         #else
             settings["listens"] = doorbell.listens  // it listens for doorbells, which wake its paused xenon
@@ -284,7 +288,7 @@ final class Device: NSObject, BindHostProtocol {
     // A Mac presses on itself once Accessibility is on; an iPhone can't.
 
     private func announce(_ xenon: BindXenon) {
-        #if os(macOS)
+        #if os(macOS) && !STORE
             xenon.setPresses(AXIsProcessTrusted())
         #endif
     }
@@ -293,7 +297,9 @@ final class Device: NSObject, BindHostProtocol {
         // macOS sends no notice when Accessibility changes, so this checks again
         // on activation.
         @objc private func activated() {
-            xenon?.setPresses(AXIsProcessTrusted())
+            #if !STORE
+                xenon?.setPresses(AXIsProcessTrusted())
+            #endif
         }
 
         // Stops xenon before the app quits, so a model's llama-server, a program
@@ -312,7 +318,7 @@ final class Device: NSObject, BindHostProtocol {
     // A Mac is an iPhone's Bluetooth keyboard, with a doorbell for the
     // iPhone's xenon beside it; an iPhone is neither.
     func radio(_ op: String?) throws {
-        #if os(macOS)
+        #if os(macOS) && !STORE
             let op = try JSONDecoder().decode(RadioOp.self, from: Data((op ?? "").utf8))
             let device = op.device ?? ""
             switch op.action {
@@ -339,8 +345,10 @@ final class Device: NSObject, BindHostProtocol {
     }
 
     func press(_ input: String?) throws {
-        #if os(macOS)
+        #if os(macOS) && !STORE
             try presser.press(Data((input ?? "").utf8))
+        #elseif os(macOS)
+            throw ToolError("The store build never presses on this Mac.")
         #else
             throw ToolError("An iPhone can't press on itself.")
         #endif

@@ -198,10 +198,10 @@ private struct Reply: View {
             .textSelection(.enabled)
             .frame(maxWidth: .infinity, alignment: .leading)
             .accessibilityLabel(Words.Chat.xenonSaid(String(shown.characters)))
-            #if os(iOS)
+            #if os(iOS) || STORE
                 // The menu takes the place of the copy menu that selection shows.
                 .contextMenu {
-                    Button(Words.Common.copy) { UIPasteboard.general.string = String(shown.characters) }
+                    Button(Words.Common.copy) { copy(String(shown.characters)) }
                     Button(Words.Chat.report) { reporting = true }
                 }
                 .sheet(isPresented: $reporting) {
@@ -209,6 +209,15 @@ private struct Reply: View {
                 }
             #endif
     }
+}
+
+private func copy(_ text: String) {
+    #if os(macOS)
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(text, forType: .string)
+    #else
+        UIPasteboard.general.string = text
+    #endif
 }
 
 // Reporting an answer stays in the app and names the account sending it: the
