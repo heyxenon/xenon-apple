@@ -1,6 +1,6 @@
 # Contributing
 
-Build as in the [README](README.md#build), and build both `XenonMac` and `XenonPhone` before a pull request. Before you push, run `swift format lint --strict -r apple`. If you changed `apple/WatchCore`, also run `cargo fmt --check` there, after `sh fetch-tailscale-rs.sh`. CI runs both. Go tests live in [xenon-core](https://github.com/heyxenon/xenon-core).
+Build as in the [README](README.md#build), and build `XenonMac`, `XenonMacStore` and `XenonPhone` before a pull request. Before you push, run `swift format lint --strict -r apple`. If you changed `apple/WatchCore`, also run `cargo fmt --check` there, after `sh fetch-tailscale-rs.sh`. CI runs both, and checks that `XenonMacStore` never names Sparkle. Go tests live in [xenon-core](https://github.com/heyxenon/xenon-core).
 
 ## Branches and pull requests
 
@@ -14,7 +14,7 @@ Build as in the [README](README.md#build), and build both `XenonMac` and `XenonP
 
 - Plain code: small functions, plain control flow, names that say what a thing is.
 - A comment says why, in one plain line. It does not narrate what the code does or its history.
-- Every word the apps show lives in `common/words/en.json` in xenon-core, and only that file is edited by hand. Other languages come from Weblate. Generated files are gitignored.
+- Every word the apps show lives in `common/words/en.json` in xenon-core. To translate, edit `common/words/<language>.json` (such as `es.json`, or a new file named by the language's tag) with the same keys, and send a pull request. A word left out shows in English. Generated files are gitignored in the apps. In xenon-core, `libxenon/internal/words/english.go` is generated but committed: after you change `en.json`, run `common/generate` and commit it too.
 - Write "xenon" in lower case in the apps and in text.
 - Add a test for logic of ours that nothing else checks. Skip tests of thin wrappers or of library behaviour.
 - Prefer a maintained library to new code of your own.

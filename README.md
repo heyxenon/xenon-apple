@@ -30,7 +30,7 @@ Android, Linux and Windows have their own repos, which the [overview](https://gi
 
 | Device | Needs | How | App Store build |
 |---|---|---|---|
-| Mac | macOS 15 | direct download from [releases](https://github.com/heyxenon/xenon-apple/releases); updates itself | none |
+| Mac | macOS 15 | direct download from [releases](https://github.com/heyxenon/xenon-apple/releases); updates itself | coming |
 | iPhone, iPad | iOS 17 | [build from source](#build) | coming |
 | Apple Watch | watchOS 10 | installs with the iPhone app | coming, with the iPhone app |
 
@@ -38,13 +38,13 @@ Or pick your devices at [heyxenon.com/download](https://heyxenon.com/download/).
 
 Every file on a release page has a `.sigstore.json` signature beside it. [How to check it](https://github.com/heyxenon/heyxenon/blob/main/docs/RELEASING.md#verify-a-download).
 
-This is version 0.2.0, an early release: some parts aren't tried on a real device yet, as listed [below](#why-some-things-are-limited).
+This is version 0.2.1, an early release: some parts aren't tried on a real device yet, as listed [below](#why-some-things-are-limited).
 
-A Mac or iPhone joins your network when you sign in. The Apple Watch runs its own small xenon, so it joins on its own: it shows a six-digit join code, and you type it on a device that's already in.
+A Mac or iPhone joins your network when you sign in. The Apple Watch runs its own small xenon, so it joins on its own: it shows a short join code, and you type it on a device that's already in.
 
-The **App Store build** is coming. The main difference: it doesn't read or tap the screen of the device it's installed on. You can still show that screen to your other devices, and it still works on them as usual ([what changes](https://github.com/heyxenon/heyxenon/blob/main/docs/platforms.md#store-builds-coming)).
+The **App Store build** is coming. The main difference: it doesn't read or tap the screen of the device it's installed on. On an iPhone, you can still show that screen to your other devices. The Mac App Store build doesn't show the Mac's screen. Either way, it still works on your other devices as usual ([what changes](https://github.com/heyxenon/heyxenon/blob/main/docs/platforms.md#store-builds-coming)).
 
-None of the App Store build is in this repo yet, so its column and the ⊘ marks below are planned, not built.
+The App Store build is in this repo ([how to build it](#the-store-build)), but it isn't released yet.
 
 ## What works here
 
@@ -64,13 +64,13 @@ Which permission each S needs is in [permissions](https://github.com/heyxenon/he
 | "Talk to xenon" in Siri | — | ✓ | ✓ | — |
 | Model on this device | ✓³ | ✓⁵ | ✓⁵ | — |
 | Another device answers | ✓ | ✓ | ✓ | B |
-| Use another device's model, or lend this one | ? | ? | ? | — |
+| Use another device's model, or lend this one | ?²⁵ | ?²⁵ | ?²⁵ | — |
 | Use apps | S⁶ | B⁷ | B⁸ | ✗ |
 | Won't tap on permission or password prompts | ✓²² | — | — | — |
 | Open an app | S⁹ | B⁷ | B⁸ | ✗ |
 | App windows | S⁹ | — | — | — |
 | Run commands | ✓ | — | — | — |
-| Shortcuts | ✓¹⁰ | ✓¹¹ | ✓¹¹ | — |
+| Shortcuts | ✓¹⁰ | ✓¹¹ | ⊘ | — |
 | Lock the screen | S⁹ | ✗ | ✗ | — |
 | Media | S¹² | — | — | — |
 | Calendar and reminders | — | S¹³ | S¹³ | — |
@@ -85,8 +85,8 @@ Which permission each S needs is in [permissions](https://github.com/heyxenon/he
 | Ring an iPhone's doorbell | ?²⁴ | — | — | — |
 | Hear the doorbell | — | ?²⁴ | ?²⁴ | — |
 | Read and answer notifications | ✗ | ✗ | ✗ | — |
-| Plugins | ✓ | F¹⁸ | ⊘ | — |
-| Place triggers | S | S | ⊘ | — |
+| Plugins | ✓ | F¹⁸ | F²⁶ | — |
+| Place triggers | S | S | S²⁷ | — |
 | Send files | ✓ | ✓¹⁹ | ✓¹⁹ | — |
 | Starts with the device | S²⁰ | ✗ | ✗ | ✗ |
 
@@ -114,6 +114,9 @@ Which permission each S needs is in [permissions](https://github.com/heyxenon/he
 22. Taps and keys are refused while a permission, password or Touch ID prompt is on screen, or while System Settings shows xenon's own pane. Those are for you.
 23. On iPhone the picture can keep playing in a small window over other apps.
 24. Not tried on a real device yet.
+25. Coming in the next release.
+26. As note 18, and a plugin turns on only on this iPhone, after xenon shows you its code or prompt, its tools and its triggers.
+27. xenon asks for Location "always" only when a place trigger needs it.
 
 Every device side by side, and every permission: [what works where](https://github.com/heyxenon/heyxenon/blob/main/docs/platforms.md).
 
@@ -124,7 +127,8 @@ Every device side by side, and every permission: [what works where](https://gith
 - **The iPhone sees only its own folder** of files, and iOS asks each time before it shows the iPhone's screen.
 - **The Apple Watch can't run xenon-core**, the shared library, so it runs a smaller xenon of its own. It reaches your network through xenon's server. It has no tools and no voice of its own, and keeps no chats.
 - **Not yet tried on a real device:** an iPad, the Apple Watch app, and the doorbell waking an iPhone.
-- **The App Store build (coming)** leaves out plugins and Location "always", and doesn't show the AssistiveTouch step. It never reads or taps the iPhone's screen itself.
+- **The App Store build (coming)** doesn't run Shortcuts, asks for Location "always" only when a place trigger needs it, and doesn't show the AssistiveTouch step. It never reads or taps the iPhone's screen itself.
+- **The Mac App Store build (coming)** never reads, clicks or types on that Mac, and doesn't show its screen. It has no Bluetooth keyboard or doorbell, the App Store updates it, and it reads files only in folders you choose.
 
 ## How it works inside
 
@@ -146,7 +150,20 @@ core/libxenon/build.sh apple
 cd apple && xcodegen
 ```
 
-Open `apple/Xenon.xcodeproj` and build `XenonMac` or `XenonPhone`. To run it on an iPhone, sign it with your own Apple developer team. The watch app also needs its Rust core: run `apple/build-watch-core.sh`, with the Rust toolchain pinned in `apple/WatchCore/rust-toolchain.toml`. The App Store build is coming, with its own build steps.
+Open `apple/Xenon.xcodeproj` and build `XenonMac` or `XenonPhone`. To run it on an iPhone, sign it with your own Apple developer team. The watch app also needs its Rust core: run `apple/build-watch-core.sh`, with the Rust toolchain pinned in `apple/WatchCore/rust-toolchain.toml`. The App Store build has its own steps, [below](#the-store-build).
+
+## The store build
+
+The App Store build uses xenon-core's store library. Build the full one first, since the store apps use the llama and hearing frameworks it puts in `apple/Vendor`:
+
+```sh
+core/libxenon/build.sh apple
+core/libxenon/build.sh apple-store
+(cd core/common/generate && go run .)
+cd apple && xcodegen
+```
+
+Build `XenonPhone` in the `Store` configuration for the iPhone and the Apple Watch, and `XenonMacStore` for the Mac. The Mac store app has no updater; the App Store updates it.
 
 ## The code
 
